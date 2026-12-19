@@ -61,9 +61,9 @@ function run(command, args, env = process.env) {
 }
 
 async function verifyWorker(workerUrl, pin) {
-  const status = await fetch(new URL("/api/building/status", workerUrl), { signal: AbortSignal.timeout(10000) });
-  const health = status.ok ? await status.json() : null;
-  if (!health || typeof health !== "object" || !("reading" in health)) {
+  const status = await fetch(new URL("/api/status", workerUrl), { signal: AbortSignal.timeout(10000) });
+  const body = status.ok ? await status.json() : null;
+  if (!body || typeof body !== "object" || !("status" in body) || !("day" in body)) {
     throw new Error(`Dashboard verification failed (HTTP ${status.status}).`);
   }
 

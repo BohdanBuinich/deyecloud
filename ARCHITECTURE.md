@@ -2,79 +2,113 @@
 
 [Overview](README.md) · [Deployment](DEPLOY.md)
 
-One Worker monitors one configured Deye station. React renders the dashboard, Hono handles HTTP, and Cloudflare D1 stores measurements. The Worker never needs a Deye connection to render a dashboard screen.
+One Durable Object, `Station`, monitors one Deye station. It owns the station's SQLite storage, collects from its own alarm, serves the whole HTTP API with Hono, and holds the dashboards' WebSockets. The Worker in front of it only routes. React renders the dashboard.
 
 ```mermaid
 flowchart TD
-    Cron["Cron or operator poll"] --> Collect["Telemetry collection"]
+    Alarm["Alarm, every 60 s"] --> Collect["Collection"]
     Collect --> Deye["Deye Open API v1.0"]
-    Collect --> Store[("D1")]
-    Visitor["Public dashboard"] --> Read["HTTP read models"]
-    Operator["Signed-in operator"] --> Read
-    Bot["Telegram status menu"] --> Read
-    Read --> Store
+    Collect --> Store[("Station SQLite")]
+    Collect --> Push["WebSocket push"]
+    Collect --> Jobs["Due jobs"]
     Collect --> Alerts["Telegram alerts"]
-    Alerts <--> Store
+    Visitor["Dashboard"] -->|/api/live, /api/history| Station["Station routes"]
+    Bot["Telegram webhook"] --> Station
+    Station --> Store
+    Cron["Cron, every 30 min"] -->|restart a lost alarm| Alarm
 ```
+
+## Request path
+
+The Worker sends `/api/*`, including the WebSocket upgrade, to the station named by `DEYE_STATION_ID` (`ctx.exports.Station.getByName`). Everything else is the app's static files. The Worker's cron only checks that the station's alarm is set. The object's input gates serialise requests and the alarm, so the code needs no locks, claim rows or single-flight promises.
 
 ## Collection
 
-The Worker runs every two minutes; Deye publishes a new reading about every minute, and the slower schedule keeps the Worker within the Free plan. Each run reads station power and daily energy separately from the inverter measurements. The device inventory identifies the inverter; the same device response supplies its live power, phase readings, and diagnostic snapshot. Device history is sampled roughly every fifteen minutes.
+Every minute the alarm re-arms itself first, so an error never stops collection. Then it:
 
-A run is sized for the Free plan's 10 ms of CPU. It reads its collection state from `meta` in one query and the last two hours of samples in another; it reads three days only when the stored summary is more than an hour old. The sample, the building summary, and the day's outage minutes are written in one batch. D1 computes outage minutes with SQL window functions, so per-sample rows do not enter the Worker. Periodic work runs one task per run, in turn: retrying a data gap, settling yesterday's totals, checking last month, the six-hourly battery analysis, and the daily battery settings. A failed battery settings request is cached for a day as well. A detected gap is filled immediately from Deye's history.
+1. reads `station/latest` and `device/latest`; the device inventory is cached for an hour, the alarm list and today's energy totals for five minutes, and inverter history is stored every fifteen minutes;
+2. stores the reading, today's totals, the inverter snapshot and collection health in one transaction; a reading with a stale timestamp only marks the station frozen;
+3. rebuilds grid state (on or off mains) from the new sample;
+4. schedules a gap refill when the previous sample is more than 12 minutes old;
+5. runs the jobs that are due, each recording its own error;
+6. queues and sends Telegram alerts;
+7. pushes a `tick` to open dashboards.
 
-The [EU Swagger reference](https://eu1-developer.deyecloud.com/v2/api-docs) describes the `/v1.0` API. The Worker uses only these operations:
+The adapter normalizes offset-bearing timestamps and Unix seconds or milliseconds to Unix seconds. For power and charge it uses inverter readings when available and station readings as a fallback; sources more than five minutes apart are not combined. Missing power stays `null`; a measured zero stays zero.
+
+Grid presence uses the highest reported phase voltage, above 150 V, when available; otherwise power flow can provide evidence in a backup-only installation. A sample holds its state for at most ten minutes; longer gaps are unknown time, not outages.
 
 | Deye endpoint | Purpose |
 | --- | --- |
-| `POST /account/token` | Obtain a bearer token. The Worker hashes the account password before sending it. |
-| `POST /station/latest` | Read the station's current measurements. |
-| `POST /station/history` | Read intraday frames and daily energy totals. |
-| `POST /station/device` | List the configured station's devices. |
-| `POST /device/latest` | Read inverter measurements; batches contain at most ten device serial numbers. |
-| `POST /station/alertList` | Read the inverter's reported alarms. |
-| `POST /config/battery` | Read the battery reserve settings when the application has access. |
+| `POST /account/token` | Obtain a bearer token. The password is sent hashed. Failed sign-ins back off from 60 s to 6 h. |
+| `POST /station/latest` | The station's current measurements. |
+| `POST /station/history` | Intraday frames (granularity 1) and daily energy totals for a day or a month (granularity 2). |
+| `POST /station/device` | The station's devices. |
+| `POST /device/latest` | Inverter measurements, at most ten serial numbers per call. |
+| `POST /station/alertList` | The inverter's alarms. |
+| `POST /config/battery` | Battery reserve settings, when the application has access. |
 
-The adapter normalizes offset-bearing timestamps and Unix seconds or milliseconds to Unix seconds. For power and charge, it uses inverter readings when available and station readings as a fallback. Sources more than five minutes apart are not combined. The oldest contributing timestamp bounds freshness. Missing power stays `null`; a measured zero stays zero. Neither a missing timestamp nor a stale measurement can create a fresh history point.
+## Jobs
 
-Grid presence uses the highest reported phase voltage when available. The 150 V threshold detects presence; it is not a voltage quality limit. When no voltage is available, power flow can provide evidence in a backup-only installation. Outage summaries count known intervals separately from gaps.
+Periodic work is a row in the `jobs` table with its next run time and state.
+
+| Job | Does | Next run |
+| --- | --- | --- |
+| `prune` | Deletes samples older than 90 days and inverter history older than 180. | Next station midnight |
+| `gap` | Refills a hole in the samples from Deye's history; gives up after 24 h. | Hourly while pending |
+| `settle` | Re-reads yesterday's totals after midnight and once more after 08:00. | Hourly until done |
+| `month` | Compares last month with Deye's month list on days 2–8 after 09:00. | Hourly until done |
+| `battery` | Battery health over 60 days. | Every 6 h |
+| `batteryConfig` | Reads the battery reserve settings. | Daily |
 
 ## Storage
 
-| D1 table | Contents |
-| --- | --- |
-| `samples` | Time-stamped power, charge, and grid voltage. Kept for 90 days. |
-| `daily` | Station-local energy totals and outage coverage. Retained when intraday data expires. |
-| `device_samples` | Inverter measurements for trends. Kept for 180 days. |
-| `meta` | Latest snapshots, collection state, configuration, and session revocation state. |
-| `telegram_alert_delivery` | Pending Telegram deliveries and recent delivery records, keyed by event and recipient. |
+All tables live in the object's SQLite database and are created by ordered migrations.
 
-The Worker adds missing columns without replacing existing tables. A D1 database is bound to its station and time zone; mismatches are rejected. Historical imports fill gaps without replacing existing intraday readings. Daily totals are matched by station-local date. Check Deye's reporting calendar before collecting or backfilling.
+| Table | Contents |
+| --- | --- |
+| `samples` | Minute samples: power, charge, grid voltage. 90 days. |
+| `daily` | Station-local energy totals and outage minutes. Kept forever. |
+| `grid_spans` | Stretches of known grid state (`start`, `end`, `on_grid`). Kept forever. |
+| `device_samples`, `device` | Inverter history (180 days), the latest snapshot, battery channels seen, battery settings. |
+| `reading`, `health` | The latest building reading; collection health and caches. |
+| `jobs` | Periodic work. |
+| `deye_auth`, `auth`, `settings` | Deye token and sign-in backoff; session epoch and PIN guard; operator settings. |
+| `alert_state`, `alert_outbox` | Alert baselines; pending and recent Telegram deliveries. |
+
+The database is bound to its station and time zone; a mismatch fails every request. Imports fill gaps without replacing stored readings and rebuild grid state from the earliest imported sample.
+
+## Live data
+
+`GET /api/live` upgrades to a WebSocket. The station sends a `snapshot` (status and all of today) on connect and when the client sends `resync`, a `tick` (status, the samples stored from that minute on, today's grid spans and totals) after each collection, and a `day` when an import changed today. The client asks for a resync when a tick names another date, after reconnecting, and when the page comes back to the foreground. It reconnects with backoff from 1 s to 30 s and closes the socket after a minute in the background. `GET /api/status` returns the same status and day over plain HTTP.
 
 ## Access
 
-- **Public:** `GET /api/building/status` and `GET /api/history` read building data from D1. Anyone with the dashboard URL can see it. The dashboard keeps today's samples in memory: its status request each minute passes the newest sample it holds (`day`, `after`, `rev`) and receives only newer samples, or the whole day after a history import changed the stored revision.
-- **Operator:** A signed session is required for inverter reads, settings, diagnostics, manual polling, and history imports. Only scheduled collection and explicit operator commands contact Deye.
-- **Telegram:** The webhook verifies its secret before handling commands or callbacks. The private menu reads the same stored building measurements as the dashboard. The optional group card answers only in its configured group and shows the charge to the person who pressed the button. Scheduled alerts go to the configured Telegram user IDs in private chats.
-
-The scheduled poll tracks new battery and Deye fault observations. It writes notification state and pending deliveries together in D1, then claims and sends each delivery separately. Normal polling and retry runs share the same event and recipient keys. A Telegram timeout after the service accepted a message can result in a duplicate on retry.
+- **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`. Anyone with the dashboard URL can read building data.
+- **Operator:** a signed session (PIN) for inverter reads, settings, events, health, manual polling, imports, exports and purges. Unknown API paths answer 401 until signed in.
+- **Telegram:** the webhook verifies its secret first. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
 
 ## Source map
 
 | Path | Responsibility |
 | --- | --- |
-| [`src/worker/index.ts`](src/worker/index.ts), [`http.ts`](src/worker/http.ts) | Worker entry point, routes, and access policy. |
-| [`src/worker/session.ts`](src/worker/session.ts) | PIN attempts, signed sessions, and revocation. |
-| [`src/worker/deye.ts`](src/worker/deye.ts), [`deyeHttp.ts`](src/worker/deyeHttp.ts) | Deye response normalization, authentication, and transport. |
-| [`src/worker/collector/`](src/worker/collector/), [`device.ts`](src/worker/device.ts) | Collection, observation provenance, outage minutes, periodic upkeep, and device snapshots. |
-| [`src/worker/historySync.ts`](src/worker/historySync.ts), [`readings.ts`](src/worker/readings.ts) | Historical imports and stored projections for the dashboard. |
-| [`src/worker/schema.ts`](src/worker/schema.ts) | Schema initialization and database scope. |
-| [`src/client/`](src/client/) | API client, screen models, charts, and UI. |
-| [`src/client/i18n/`](src/client/i18n/) | React Intl messages, language selection, and typed message IDs. |
-| [`src/shared/`](src/shared/) | Common telemetry types, power calculations, calendar, and locale catalogs. |
+| [`src/worker/index.ts`](src/worker/index.ts) | Worker: routing, cron watchdog, exports `Station`. |
+| [`src/worker/station/Station.ts`](src/worker/station/Station.ts) | The Durable Object shell: storage, alarm, WebSockets. |
+| [`src/worker/station/tick.ts`](src/worker/station/tick.ts), [`collect.ts`](src/worker/station/collect.ts), [`observe.ts`](src/worker/station/observe.ts) | One collection cycle. |
+| [`src/worker/station/grid.ts`](src/worker/station/grid.ts) | Grid spans, outage minutes per day, events. |
+| [`src/worker/station/jobs/`](src/worker/station/jobs/) | The job runner and each job. |
+| [`src/worker/station/history.ts`](src/worker/station/history.ts) | Day, month and year reads; imports; export and import of tables; purge. |
+| [`src/worker/station/routes.ts`](src/worker/station/routes.ts), [`session.ts`](src/worker/station/session.ts) | HTTP API, access policy, PIN and sessions. |
+| [`src/worker/station/live.ts`](src/worker/station/live.ts), [`alerts.ts`](src/worker/station/alerts.ts) | Live messages; Telegram alerts. |
+| [`src/worker/deye/`](src/worker/deye/) | Deye client (auth, relay, timeouts) and API calls. |
+| [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
+| [`src/client/`](src/client/) | Live socket, screen models, charts, UI. |
+| [`src/shared/`](src/shared/) | Telemetry types, power calculations, calendar, locale catalogs. |
+
+Station modules take a small synchronous `Sql` interface; tests run them on Node's built-in SQLite.
 
 ## Languages
 
-Ukrainian and English use the same components. The browser stores its language choice; changing it re-renders messages, charts, and diagnostics without reloading data. Login responses carry an error code and retry interval, and the dashboard renders the message in the selected language. The Telegram bot uses Ukrainian.
+Ukrainian and English use the same components. The browser stores its language choice; changing it re-renders messages, charts and diagnostics without reloading data. Login responses carry an error code and retry interval, and the dashboard renders the message in the selected language. The Telegram bot uses Ukrainian.
 
-To add a language, extend [`localeSettings`](src/shared/locales/config.ts), add a [dashboard catalog](src/client/i18n/), and translate the [shared catalogs](src/shared/locales/). React Intl handles message interpolation and plurals; the browser's `Intl` APIs format numbers and dates. `VITE_APP_LOCALE` sets the build default and the installable app's manifest language, not the calendar or the user's saved choice. `VITE_APP_SHORT_NAME` overrides the home-screen label; keep a building-specific value in an ignored `.env.local`.
+To add a language, extend [`localeSettings`](src/shared/locales/config.ts), add a [dashboard catalog](src/client/i18n/), and translate the [shared catalogs](src/shared/locales/). `VITE_APP_LOCALE` sets the build default and the installable app's manifest language, not the calendar or the user's saved choice. `VITE_APP_SHORT_NAME` overrides the home-screen label; keep a building-specific value in an ignored `.env.local`.

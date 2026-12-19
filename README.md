@@ -5,7 +5,7 @@
 # Deye Backup Power Monitor
 
 [![CI](https://github.com/botnick/deyecloud/actions/workflows/ci.yml/badge.svg)](https://github.com/botnick/deyecloud/actions/workflows/ci.yml)
-![Cloudflare Workers + D1](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-F38020?logo=cloudflare&logoColor=white)
+![Cloudflare Workers + Durable Objects](https://img.shields.io/badge/Cloudflare-Durable%20Objects-F38020?logo=cloudflare&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Dashboard languages: Ukrainian and English](https://img.shields.io/badge/Language-Ukrainian%20%2F%20English-0057B7)
 
@@ -29,13 +29,12 @@ Use Node.js 22.19 or newer and a Deye Cloud developer application with Station M
 
 ```mermaid
 flowchart LR
-    Deye["Deye Cloud"] -->|Scheduled or manual collection| Worker["Cloudflare Worker"]
-    Worker --> D1[("D1")]
-    D1 -->|Stored readings| Dashboard["Dashboard"]
-    D1 -->|Stored readings and alerts| Telegram["Optional Telegram bot"]
+    Deye["Deye Cloud"] -->|Every minute| Station["Station object<br/>(SQLite)"]
+    Station -->|Live over WebSocket| Dashboard["Dashboard"]
+    Station -->|Status and alerts| Telegram["Optional Telegram bot"]
 ```
 
-Opening any dashboard screen reads from D1, not Deye Cloud. The Worker collects and stores readings on a schedule or when an operator requests it. It never sends inverter control commands. GitHub Pages hosts the documentation only.
+One Cloudflare Durable Object per station reads Deye Cloud every minute, stores the readings in its own SQLite database, and pushes each new reading to open dashboards over a WebSocket. Opening a screen never contacts Deye. The station never sends inverter control commands. GitHub Pages hosts the documentation only.
 
 ## Screenshots
 

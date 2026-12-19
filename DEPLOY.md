@@ -21,33 +21,56 @@
    | `APP_PIN` | A random 6–8 digit PIN for operators. Residents do not use it. |
    | `SESSION_SECRET` | An independent secret of at least 32 characters. Generate one with `openssl rand -hex 32`. |
 
-3. Run `npm run dev`. Open [http://127.0.0.1:5174](http://127.0.0.1:5174), select **Інвертор**, enter the PIN, and press **Опитати Deye зараз**. Compare the observation time and charge with Deye Cloud.
-4. Open a private window. Confirm **Зараз** and **Історія** are public, and **Інвертор** requires a PIN.
+3. Run `npm run dev` and open [http://127.0.0.1:5174](http://127.0.0.1:5174). The local station starts collecting within a second of its first request and then every minute; **Зараз** updates without a reload.
+4. Select **Інвертор**, enter the PIN, and compare the observation time and charge with Deye Cloud. Open a private window and confirm **Зараз** and **Історія** are public and **Інвертор** requires the PIN.
 
-The local Worker uses a separate D1 database. Cron does not run automatically in development. Opening or refreshing a page does not collect data; the manual poll contacts Deye but does not deploy anything.
+The local station keeps its own SQLite storage under `.cloudflare/state`. Delete that folder to start over.
 
 ## Deploy to Cloudflare
 
 1. Run `npx cf auth login` and `npx cf auth whoami` to confirm the Cloudflare account.
-2. Create `.env.vars` from the same [template](.dev.vars.example) used for local development. Set `WORKER_URL` to the public HTTPS dashboard origin and set the production `APP_PIN`. Both `.env.vars` and `.dev.vars` are ignored by Git.
-3. Check the Deye station and D1 binding in [`cloudflare.config.ts`](cloudflare.config.ts). The building Worker uses the `deye-monitor-building` database and a five-minute collection schedule.
-4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, uploads the Worker and configured secrets, and verifies the dashboard, operator login, and Telegram webhook.
+2. Create `.env.vars` from the same [template](.dev.vars.example). Set `WORKER_URL` to the public HTTPS dashboard origin and set the production `APP_PIN`. Both `.env.vars` and `.dev.vars` are ignored by Git.
+3. Check [`cloudflare.config.ts`](cloudflare.config.ts): the Worker exports the `Station` Durable Object with SQLite storage, and its cron runs every 30 minutes only to restart a lost alarm.
+4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, uploads the Worker and configured secrets, and verifies the dashboard, operator login and Telegram webhook.
 
-Use `npm run tail` for Worker logs. Production uses [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) from `.env.vars`. The deploy command updates the supplied secrets and retains existing Cloudflare secrets that are omitted.
+Use `npm run tail` for logs. The deploy command updates the supplied secrets and keeps existing Cloudflare secrets that are omitted.
+
+### Free plan
+
+One station fits the Workers Free plan: one alarm a minute (about 1,440 requests a day), roughly ten rows written per collection, and a single object that stays in memory, about 11,000 of the 13,000 GB-s a day the plan includes. Each open dashboard holds one WebSocket; messages to it do not count as requests.
+
+### Moving data from the old D1 database
+
+A deployment that used D1 copies its history once, after the first deploy of the station:
+
+```sh
+node --env-file=.env.vars scripts/migrate-from-d1.mjs <d1-database-id> "$WORKER_URL"
+```
+
+The script signs in with `APP_PIN`, copies day totals, samples, inverter history, settings and battery channels, and prints row counts from both sides. It does not change D1. Delete the D1 database by hand once the dashboard shows the expected history.
 
 ## Station time zone
 
-The default Deye endpoint is EU. If your Deye account is in another region, set `DEYE_BASE_URL` in `cloudflare.config.ts` to that region's `/v1.0` endpoint. Organization accounts can add `DEYE_COMPANY_ID` to `.env.vars` when needed.
+The default Deye endpoint is EU. For another region set `DEYE_BASE_URL` in `cloudflare.config.ts` to that region's `/v1.0` endpoint. Organization accounts can add `DEYE_COMPANY_ID` to `.env.vars`.
 
-The default calendar is `Europe/Kyiv`. Check that it agrees with Deye's station calendar, especially at midnight and during a daylight-saving transition. If you change it before setup, align `SITE_TIME_ZONE` on the Worker and `VITE_SITE_TIME_ZONE` for the dashboard build. Do not rebind an existing database to a different station or time zone.
+The default calendar is `Europe/Kyiv`. Check that it agrees with Deye's station calendar, especially at midnight and during a daylight-saving change. If you change it before setup, align `SITE_TIME_ZONE` on the Worker and `VITE_SITE_TIME_ZONE` for the dashboard build. A station's storage is bound to its station ID and time zone; it refuses requests after either changes.
 
-## History and diagnostics
+## Operator API
 
-The dashboard never retrieves history from Deye in the background. Previously cached intraday readings remain visible only to signed-in operators, and only when no regular samples exist for that day. An operator can explicitly `POST /api/_backfill?from=YYYY-MM-DD&to=YYYY-MM-DD` within the 90-day sample window. Use `nextFrom` to continue and `retryFrom` to retry failed days.
+All of these need the operator session cookie from `POST /api/login`.
 
-`POST /api/_refresh_month?month=YYYY-MM` compares daily totals. Add `confirm=1` only after reviewing the differences. An authenticated `GET /api/_health` reports collection and observation times and the last error. Check it or the Worker logs if readings stop.
+| Request | Does |
+| --- | --- |
+| `GET /api/_health` | Collection time, last error, frozen readings, Deye sign-in backoff, sample age and every job's state. |
+| `POST /api/_poll` | Collects now; at most once a minute. |
+| `POST /api/_backfill?from=YYYY-MM-DD&to=YYYY-MM-DD` | Refills up to 31 days inside the 90-day sample window from Deye's history. |
+| `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
+| `POST /api/_purge?from=&to=` | Counts samples and inverter history in a window of Unix seconds (up to 31 days); add `confirm=1` to delete them. Day totals are kept. |
+| `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
+| `POST /api/_import?table=` | Stores NDJSON rows from an export. Existing samples are kept. |
+| `POST /api/_logout_all` | Signs every device out. |
 
-If the Worker receives a non-JSON Deye CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control. The relay handles Deye authentication traffic; do not use a third-party relay.
+If Deye answers with a non-JSON CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control ([`scripts/deye-relay.mjs`](scripts/deye-relay.mjs)). Do not use a third-party relay.
 
 ## Optional Telegram bot
 
@@ -56,15 +79,13 @@ Create a bot with `@BotFather` and keep Privacy Mode enabled. Add its token and 
 | Variable | Value |
 | --- | --- |
 | `TELEGRAM_BUILDING_BOT_TOKEN` | Token from BotFather. |
-| `TELEGRAM_BUILDING_WEBHOOK_SECRET` | Independent random secret, for example one from `openssl rand -hex 32`. |
-| `TELEGRAM_ALERT_USER_IDS` | Add this comma-separated list of positive Telegram user IDs when enabling private alarms. |
+| `TELEGRAM_BUILDING_WEBHOOK_SECRET` | Independent random secret, for example from `openssl rand -hex 32`. |
+| `TELEGRAM_ALERT_USER_IDS` | Comma-separated positive Telegram user IDs that receive private alerts. |
 | `TELEGRAM_BUILDING_STATISTICS_URL` | Optional HTTPS dashboard URL. The private menu defaults to the webhook's site. |
-| `TELEGRAM_BUILDING_GROUP_ID` | Optional negative chat ID for the existing group status card. |
+| `TELEGRAM_BUILDING_GROUP_ID` | Optional negative chat ID for the group status card. |
 
-Open the bot in Telegram and press **Start**. The private menu shows the building's grid status and battery readings. Anyone can use the menu to see the same building data as the public dashboard. Ask each intended alarm recipient to send `/id` after starting the bot, then put the IDs in `TELEGRAM_ALERT_USER_IDS`. `/id` also shows whether that account is on the list. Leave the webhook accessible if you use Cloudflare Access.
+Open the bot in Telegram and press **Start**. The private menu shows the building's grid status and battery. Anyone can use it to see the same data as the public dashboard. Ask each intended alert recipient to send `/id` after starting the bot, then add the IDs to `TELEGRAM_ALERT_USER_IDS`. `/id` also shows whether that account is on the list. Leave the webhook reachable if you use Cloudflare Access.
 
-The five-minute scheduled poll sends a DM when fresh charge falls below the dashboard's low-charge setting or a new active Deye fault is observed. The first observations establish the starting state silently. A low-battery warning can fire again once charge climbs 3 percentage points above the threshold. Telegram retries are limited to two hours after an alert is recorded.
+The station sends a private message when a fresh charge reading falls below the dashboard's low-charge setting or a new active Deye fault appears. The first readings set the starting state silently. A low-battery warning can fire again once charge climbs 3 percentage points above the threshold. Telegram retries stop two hours after an alert was recorded.
 
-To post the existing on-demand card, add the bot to the private residents' group, provide `TELEGRAM_BUILDING_GROUP_ID` in `.env.vars`, deploy, then run `npm run telegram:card`. The statistics button uses `WORKER_URL` unless you set `TELEGRAM_BUILDING_STATISTICS_URL`.
-
-Pin the card. The charge button replies only to the person who presses it. Automatic alerts are delivered to private chats.
+To post the group card, add the bot to the private residents' group, set `TELEGRAM_BUILDING_GROUP_ID` in `.env.vars`, deploy, then run `npm run telegram:card`. Pin the card. Its charge button answers only the person who presses it.

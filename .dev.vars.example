@@ -1,19 +1,22 @@
 # Copy to .dev.vars for local development or .env.vars for production releases.
 # Keep both real files out of Git.
 
-# Deye Cloud account (developer.deyecloud.com) — all four required
+# Deye Cloud account (developer.deyecloud.com)
 DEYE_APP_ID=your_app_id_here
 DEYE_EMAIL=your_deyecloud_login_email
 DEYE_APP_SECRET=your_app_secret_here
 DEYE_PASSWORD=your_deyecloud_login_password
+# The numeric Plants ID; it also names the station's Durable Object.
 DEYE_STATION_ID=
 # Building statistics are public. For operator access use a random 6–8 digit PIN
 # and a separate session secret of at least 32 characters.
 APP_PIN=
 SESSION_SECRET=
+BUILDING_NAME=
 BUILDING_ADDRESS=
-# Public HTTPS dashboard origin for production smoke checks.
+# Public HTTPS dashboard origin, for release checks and the Telegram webhook.
 WORKER_URL=
-# Telegram bot credentials. The webhook uses WORKER_URL.
+# Optional Telegram bot.
 TELEGRAM_BUILDING_BOT_TOKEN=
 TELEGRAM_BUILDING_WEBHOOK_SECRET=
+TELEGRAM_ALERT_USER_IDS=
