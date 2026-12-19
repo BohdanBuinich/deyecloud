@@ -1,5 +1,3 @@
-# CI: typecheck + unit tests + build on every push/PR to main.
-# Deploy stays with Cloudflare Workers Builds — this workflow only guards quality.
 name: ci
 on:
   push:
@@ -20,7 +18,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
+      - run: npm run check
       - run: npm run build

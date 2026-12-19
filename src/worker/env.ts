@@ -22,6 +22,8 @@ export interface Env {
   TELEGRAM_BUILDING_BOT_TOKEN?: string;
   TELEGRAM_BUILDING_GROUP_ID?: string;
   TELEGRAM_BUILDING_WEBHOOK_SECRET?: string;
+  TELEGRAM_BUILDING_STATISTICS_URL?: string;
+  TELEGRAM_ALERT_USER_IDS?: string;
 }
 
 export const stationZone = (env: Env) => selectSiteTimeZone(env.SITE_TIME_ZONE || SITE_TIME_ZONE);

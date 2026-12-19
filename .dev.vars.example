@@ -1,22 +1,19 @@
-# Copy to ".dev.vars" for local `wrangler dev`. NEVER commit the real file.
-# In production set these with: wrangler secret put <NAME>  (or the Cloudflare dashboard / Deploy button)
+# Copy to .dev.vars for local development or .env.vars for production releases.
+# Keep both real files out of Git.
 
 # Deye Cloud account (developer.deyecloud.com) — all four required
 DEYE_APP_ID=your_app_id_here
 DEYE_EMAIL=your_deyecloud_login_email
 DEYE_APP_SECRET=your_app_secret_here
 DEYE_PASSWORD=your_deyecloud_login_password
+DEYE_STATION_ID=
 # Building statistics are public. For operator access use a random 6–8 digit PIN
-# and a random secret of at least 32 characters. Set the building's station ID.
+# and a separate session secret of at least 32 characters.
 APP_PIN=
 SESSION_SECRET=
-DEYE_STATION_ID=
-# Grid nominals for the inverter health checks — optional. Describe YOUR site
-# (for example, 230 V / 50 Hz). Unset = absolute voltage/frequency alarms
-# stay silent; relative phase-balance checks still run. Never inferred from data.
-GRID_NOMINAL_V=
-GRID_NOMINAL_HZ=
-# Optional private-group Telegram status card.
+BUILDING_ADDRESS=
+# Public HTTPS dashboard origin for production smoke checks.
+WORKER_URL=
+# Telegram bot credentials. The webhook uses WORKER_URL.
 TELEGRAM_BUILDING_BOT_TOKEN=
-TELEGRAM_BUILDING_GROUP_ID=
 TELEGRAM_BUILDING_WEBHOOK_SECRET=

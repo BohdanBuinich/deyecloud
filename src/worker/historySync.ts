@@ -5,9 +5,10 @@ import { monthDiff, monthGaps, parseMonth, type DayTotals } from "./monthCheck";
 import { addDays, calendarDayMs, dayBounds, monthBounds } from "../shared/siteTime";
 
 const D1_BUDGET = 50, D1_FIXED = 29, D1_PER_DAY = 2;
+const IMPORT_COVERAGE_D1 = 2;
 const FETCH_BUDGET = 50, FETCH_FIXED = 2, FETCH_PER_DAY = 2;
 const BACKFILL_MAX_DAYS = Math.max(1, Math.min(
-  Math.floor((D1_BUDGET - D1_FIXED) / D1_PER_DAY),
+  Math.floor((D1_BUDGET - D1_FIXED - IMPORT_COVERAGE_D1) / D1_PER_DAY),
   Math.floor((FETCH_BUDGET - FETCH_FIXED) / FETCH_PER_DAY),
 ));
 // Keep part of the collection budget available for the live snapshot and rollups.
@@ -16,6 +17,14 @@ export const SELF_HEAL_MAX_DAYS = Math.max(1, Math.min(
   Math.floor((D1_BUDGET - D1_FIXED - CRON_TICK_D1) / D1_PER_DAY),
   Math.floor((FETCH_BUDGET - FETCH_FIXED - CRON_TICK_FETCH) / FETCH_PER_DAY),
 ));
+
+export const HISTORY_REV_KEY = "history_rev";
+/** Imported samples can land anywhere in a day: clients that keep a day in memory
+ *  reload it once this revision changes. */
+export const historyRevisionStatement = (db: D1Database) =>
+  db.prepare(`INSERT INTO meta (k,v) VALUES ('${HISTORY_REV_KEY}','1')
+    ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(meta.v AS INTEGER) + 1 AS TEXT)`);
+export const bumpHistoryRevision = (db: D1Database) => historyRevisionStatement(db).run();
 
 // Deye answers with HTTP 200 even when the call failed, so both shapes have to be
 // checked explicitly or a failure reads back as an empty-but-successful day.
@@ -121,6 +130,7 @@ export async function backfillRange(env: Env, from: string, to: string, maxDays 
           wrote = (r && r.meta && r.meta.changes) || 0;
         }
       }
+      if (wrote) await bumpHistoryRevision(env.DB);
       samplesWritten += wrote;
       if (t) daysWritten++;
       if (tErr) { failed++; if (firstFailedMs == null) firstFailedMs = ms; }

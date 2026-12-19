@@ -31,6 +31,8 @@ export const ICONS = {
   moon: <path d="M19.6 14.6A8 8 0 0 1 9.4 4.4a8 8 0 1 0 10.2 10.2Z" />,
   split: <><circle cx="12" cy="12" r="8.6" /><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2Z" fill="currentColor" /></>,
   lock: <><rect x="4.8" y="10.4" width="14.4" height="10.4" rx="2.8" /><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6" /><path d="M12 14.4v2.4" /></>,
+  // Small badges: a solid body stays legible at 10–12 px.
+  lockSolid: <><path d="M8.4 10.6V8.2a3.6 3.6 0 0 1 7.2 0v2.4" strokeWidth={2.4} /><rect x="5.2" y="10.2" width="13.6" height="10.4" rx="2.6" fill="currentColor" stroke="none" /></>,
   erase: <><path d="M9.2 5.5h10.3c.8 0 1.5.7 1.5 1.5v10c0 .8-.7 1.5-1.5 1.5H9.2L3 12l6.2-6.5Z" /><path d="m11.8 9.6 4.8 4.8M16.6 9.6l-4.8 4.8" /></>,
   gear: <><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9" /><circle cx="15" cy="7.5" r="2.2" /><circle cx="9" cy="16.5" r="2.2" /></>,
   list: <><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" strokeWidth={2.6} /></>,

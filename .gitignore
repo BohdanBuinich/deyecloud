@@ -1,8 +1,6 @@
 node_modules/
-# transient secrets file written by scripts/setup.mjs — must never be committed
-.secrets.tmp.json
-# local Worker/D1 state (Miniflare)
-.wrangler/
+# Cloudflare build output and local Worker state
+.cloudflare/
 # local secrets (keep example templates tracked)
 .dev.vars
 .dev.vars.*

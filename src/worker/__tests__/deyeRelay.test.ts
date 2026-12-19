@@ -6,6 +6,7 @@ function fakeDb() {
   const stmt = (sql: string, args: any[] = []) => ({
     bind: (...a: any[]) => stmt(sql, a),
     first: async () => (/SELECT v FROM meta/.test(sql) && meta.has(args[0]) ? { v: meta.get(args[0]) } : null),
+    all: async () => ({ results: /SELECT k, v FROM meta WHERE k IN/.test(sql) ? args.filter((k) => meta.has(k)).map((k) => ({ k, v: meta.get(k) })) : [] }),
     run: async () => {
       if (/INSERT INTO meta/.test(sql)) { const m = /VALUES \('([a-z_]+)',\s*\?\)/.exec(sql); if (m) meta.set(m[1], String(args[0])); else meta.set(args[0], String(args[1])); }
       return {};

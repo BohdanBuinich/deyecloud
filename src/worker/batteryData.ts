@@ -2,13 +2,18 @@ import { batteryHealth, sohIdentity } from "../shared/battery";
 import { deviceBatteryConfig } from "./deye";
 import { stationZone, type Env } from "./env";
 
-const BATT_HEALTH_TTL_MS = 6 * 3600 * 1000;
+export const BATT_HEALTH_TTL_MS = 6 * 3600 * 1000;
+export const BATT_CONFIG_TTL_MS = 24 * 3600 * 1000;
+const HEALTH_STEP_S = 300;
 export async function batteryHealthCached(env: Env, days = 60, persist = false): Promise<any> {
   const ck = `batt_health_${days}`;
   const cached = (await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(ck).first()) as { v: string } | null;
   if (cached) { try { const cc = JSON.parse(cached.v); if (Date.now() - cc._at < BATT_HEALTH_TTL_MS) return cc.data; } catch {} }
   const from = Math.floor(Date.now() / 1000) - days * 86400;
-  const { results } = await env.DB.prepare("SELECT ts, batt_power p, soc FROM samples WHERE ts >= ? ORDER BY ts").bind(from).all();
+  // The model works on 5-minute readings: take the first sample of each 5 minutes,
+  // which also bounds the rows a 60-day window brings into the Worker.
+  const { results } = await env.DB.prepare(`SELECT MIN(ts) AS ts, batt_power AS p, soc FROM samples WHERE ts >= ?
+    GROUP BY ts / ${HEALTH_STEP_S} ORDER BY ts`).bind(from).all();
   const pts = (results as any[]).map((r) => ({ ts: Number(r.ts), p: Number(r.p) || 0, soc: r.soc == null ? null : Number(r.soc) }));
   // rated Ah from the latest device snapshot; nominal V measured at mid-SOC
   // Rating and voltage must describe the SAME inverter (multi-inverter sites
@@ -49,19 +54,14 @@ export async function batteryHealthCached(env: Env, days = 60, persist = false):
   return data;
 }
 
-// Battery settings from the inverter (cut-off SOC), refreshed at most once a day.
-export async function batteryConfigCached(env: Env, sn: string | null): Promise<{ shutdown: number | null; low: number | null } | null> {
-  const row = (await env.DB.prepare("SELECT v FROM meta WHERE k='batt_config'").first()) as { v: string } | null;
-  let cached: any = null;
-  try { cached = row ? JSON.parse(row.v) : null; } catch {}
-  if (cached && Date.now() - cached._at < 24 * 3600 * 1000) return cached.data;
-  if (!sn) return cached?.data ?? null;
-  try {
-    const data = await deviceBatteryConfig(env, sn);
-    await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('batt_config',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ _at: Date.now(), data })).run();
-    return data;
-  } catch (e) {
-    console.warn("battery config unavailable", (e as Error).message);
-    return cached?.data ?? null;
-  }
+type BatteryConfig = { shutdown: number | null; low: number | null };
+
+// Battery settings from the inverter (cut-off SOC), asked for at most once a day. A
+// refusal is remembered too: some inverters never expose them.
+export async function refreshBatteryConfig(env: Env, sn: string, cached: { data?: BatteryConfig | null } | null): Promise<void> {
+  let data = cached?.data ?? null;
+  try { data = await deviceBatteryConfig(env, sn); }
+  catch (e) { console.warn("battery config unavailable", (e as Error).message); }
+  await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('batt_config',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v")
+    .bind(JSON.stringify({ _at: Date.now(), data })).run();
 }

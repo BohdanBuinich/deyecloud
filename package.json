@@ -5,15 +5,17 @@
   "type": "module",
   "description": "PWA realtime solar monitor for Deye Cloud — Vite + React + Cloudflare Workers + D1",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "cf dev",
+    "build": "cf build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "setup": "node scripts/setup.mjs",
-    "deploy": "npm run build && wrangler deploy --keep-vars",
-    "db:create": "wrangler d1 create deye-monitor-building",
-    "db:init": "wrangler d1 execute DB --remote --file=./schema.sql",
-    "tail": "wrangler tail",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "predeploy": "npm run check",
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:check": "node scripts/deploy.mjs --dry-run",
+    "telegram:webhook": "node --env-file=.env.vars scripts/setup-building-telegram.mjs webhook",
+    "telegram:card": "node --env-file=.env.vars scripts/setup-building-telegram.mjs card",
+    "tail": "cf observability tail --worker deyecloud-building",
     "test": "vitest run",
     "lint": "eslint ."
   },
@@ -27,25 +29,25 @@
     "react-intl": "^13.0.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.64.0",
+    "@cloudflare/vite-plugin": "^2.2.0",
     "@cloudflare/workers-types": "^5.20261018.1",
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^4.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "cf": "^1.2.0",
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
     "puppeteer-core": "^25.14.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.72.0",
-    "vite": "^6.4.6",
-    "vite-plugin-pwa": "^0.21.0",
-    "vitest": "^4.1.11",
-    "wrangler": "^4.151.1"
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.11"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   }
 }

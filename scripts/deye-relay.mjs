@@ -1,11 +1,8 @@
 #!/usr/bin/env node
 /**
- * Deye relay — a tiny forwarder for when Deye's CloudFront refuses Cloudflare
- * Workers addresses (it 403s every Workers egress since 2026-10-15, whatever the
- * headers). Run it on any always-on machine whose address Deye accepts, publish
- * it over HTTPS, and set DEYE_RELAY_URL in wrangler.jsonc to that address: the
- * Worker still calls Deye directly first and only goes through here when it gets
- * the CloudFront block page.
+ * Deye relay for the Worker's upstream requests. Publish the relay over HTTPS
+ * and set DEYE_RELAY_URL in .env.vars. Set DEYE_BASE_URL on the relay for a Deye
+ * region other than EU.
  *
  *   node scripts/deye-relay.mjs            (DEYE_* from env or .dev.vars; PORT env, default 47812)
  *
@@ -24,8 +21,7 @@ const vars = Object.fromEntries(
     .filter((l) => /^[A-Z_]+=/.test(l))
     .map((l) => { const i = l.indexOf("="); return [l.slice(0, i), l.slice(i + 1).trim().replace(/^"|"$/g, "")]; }),
 );
-const wr = readOpt("../wrangler.jsonc");
-const BASE = process.env.DEYE_BASE_URL || vars.DEYE_BASE_URL || /"DEYE_BASE_URL":\s*"([^"]+)"/.exec(wr)?.[1];
+const BASE = process.env.DEYE_BASE_URL || vars.DEYE_BASE_URL || "https://eu1-developer.deyecloud.com/v1.0";
 const SECRET = process.env.DEYE_APP_SECRET || vars.DEYE_APP_SECRET;
 if (!BASE || !SECRET) { console.error("deye-relay: DEYE_BASE_URL / DEYE_APP_SECRET missing"); process.exit(1); }
 const KEY = Buffer.from(createHash("sha256").update("deye-relay:" + SECRET).digest("hex"));

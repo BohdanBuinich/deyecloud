@@ -6,16 +6,38 @@ import { readBuildingReading } from "./buildingTelemetry";
 import { readPower } from "./buildingPower";
 import { pointValue, toSec } from "./deye";
 import { stationZone, type Env } from "./env";
+import { HISTORY_REV_KEY } from "./historySync";
 import { readSettings } from "./settings";
 
-export async function readStatus(env: Env, station: string) {
-  const [reading, power, meta] = await Promise.all([
+const DAY_COLS = "ts, use_power, grid_power, batt_power, soc, grid_v";
+const dayPoints = (env: Env, from: number, to: number) =>
+  env.DB.prepare(`SELECT ${DAY_COLS} FROM samples WHERE ts>=? AND ts<? ORDER BY ts`).bind(from, to).all<Sample>();
+const dayTotals = (env: Env, day: string) =>
+  env.DB.prepare("SELECT gen,use,buy,sell,charge,discharge FROM daily WHERE day=?").bind(day).first();
+
+/** A day the client keeps in memory: the samples from `after` (inclusive, so an updated
+ *  newest sample is sent again), or the whole day when `after` is missing or the stored
+ *  history changed since revision `rev`. */
+export interface DayRequest { date: string; after: number | null; rev: string | null }
+
+export async function readStatus(env: Env, station: string, dayRequest?: DayRequest) {
+  const bounds = dayRequest ? dayBounds(dayRequest.date, stationZone(env)) : null;
+  const [reading, power, meta, points, totals] = await Promise.all([
     readBuildingReading(env.DB, station),
     readPower(env.DB),
-    env.DB.prepare("SELECT k, v FROM meta WHERE k IN ('settings','batt_health_60','batt_config','station_meta3')").all(),
+    env.DB.prepare(`SELECT k, v FROM meta WHERE k IN ('settings','batt_health_60','batt_config','station_meta3','${HISTORY_REV_KEY}')`).all(),
+    bounds && dayPoints(env, Math.max(bounds[0], dayRequest!.after ?? 0), bounds[1]),
+    dayRequest && dayTotals(env, dayRequest.date),
   ]);
   const m: Record<string, any> = {};
+  const rev = (meta.results as { k: string; v: string }[]).find((r) => r.k === HISTORY_REV_KEY)?.v ?? "0";
   for (const r of (meta.results || []) as { k: string; v: string }[]) { try { m[r.k] = JSON.parse(r.v); } catch {} }
+  let day = null;
+  if (dayRequest && bounds && points) {
+    const full = dayRequest.after == null || dayRequest.rev !== rev;
+    const rows = full && dayRequest.after != null ? (await dayPoints(env, bounds[0], bounds[1])).results : points.results;
+    day = { date: dayRequest.date, points: rows, totals, rev, full };
+  }
   const settings = readSettings(m.settings);
   const health = m.batt_health_60?.data ?? null;
   const cfg = m.batt_config?.data ?? null;
@@ -28,6 +50,7 @@ export async function readStatus(env: Env, station: string) {
     battery: { capKwh, floorSoc },
     lowSoc: settings.lowSoc,
     station: { name: env.BUILDING_NAME || null, address: env.BUILDING_ADDRESS || sm?.address || null },
+    ...(day && { day }),
   };
 }
 
@@ -44,9 +67,8 @@ export async function readHistory(env: Env, range: HistoryRange, dateStr: string
   const y = dateStr.slice(0, 4);
   if (range === "day") {
     const [{ results }, totals] = await Promise.all([
-      env.DB.prepare("SELECT ts, use_power, grid_power, batt_power, soc, grid_v FROM samples WHERE ts>=? AND ts<? ORDER BY ts")
-        .bind(...dayBounds(dateStr, stationZone(env))).all<Sample>(),
-      env.DB.prepare("SELECT gen,use,buy,sell,charge,discharge FROM daily WHERE day=?").bind(dateStr).first(),
+      dayPoints(env, ...dayBounds(dateStr, stationZone(env))),
+      dayTotals(env, dateStr),
     ]);
     return { range, date: dateStr, points: results, totals, source: "d1" };
   }

@@ -1,6 +1,6 @@
 import type { Env } from "./env";
 import { app } from "./http";
-import { scheduledPoll } from "./poll";
+import { scheduledPoll } from "./collector";
 
 export default {
   fetch: app.fetch,

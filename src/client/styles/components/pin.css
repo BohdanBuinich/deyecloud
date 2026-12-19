@@ -6,8 +6,8 @@
   padding-block: var(--s-6) var(--s-4);
   text-align: center;
 }
-.pin-badge { inline-size: 56px; block-size: 56px; display: grid; place-items: center; margin-block-end: var(--s-2); border-radius: 18px; background: var(--ink); color: var(--bg); }
-.pin-badge .i { inline-size: 26px; block-size: 26px; }
+.pin-badge { inline-size: 64px; block-size: 64px; display: grid; place-items: center; margin-block-end: var(--s-2); border-radius: var(--r-full); background: var(--accent-bg); color: var(--accent); }
+.pin-badge .i { inline-size: 30px; block-size: 30px; stroke-width: 1.8; }
 .pin h2 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; }
 .pin-lead { font-size: var(--text-md); color: var(--ink-2); }
 

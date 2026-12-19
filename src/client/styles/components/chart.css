@@ -35,8 +35,11 @@
   margin-block-start: var(--s-2);
   overflow: visible;
   touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .plot:focus-visible { outline-offset: 4px; }
+/* Touch and mouse never show the ring; the keyboard does. */
+.plot[data-pointer]:focus { outline: none; }
 .plot text { font: 500 11px var(--font-text); fill: var(--ink-3); }
 .plot .plot-title { font-weight: 600; fill: var(--ink-2); }
 .plot .now-label { font-weight: 700; fill: var(--ink-2); }

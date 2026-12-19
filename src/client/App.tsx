@@ -61,7 +61,7 @@ function Shell() {
 
   const badge = (t: Tab) => {
     if (t !== "inverter") return null;
-    if (!auth.operator) return <span className="nav-badge" data-kind="lock"><Icon name="lock" /></span>;
+    if (!auth.operator) return <span className="nav-badge" data-kind="lock"><Icon name="lockSolid" /></span>;
     return s.kind === "live" && s.alerts ? <span className="nav-badge" data-tone={s.fault ? "low" : "batt"}>{s.alerts}</span> : null;
   };
 
@@ -69,7 +69,7 @@ function Shell() {
   const screen = !auth.session ? <LoadingCard height={420} />
     : needsPin ? <PinScreen onDone={(x) => { auth.signedIn(x); toast("auth.signedIn"); }} onCancel={() => go("now")} />
     : tab === "inverter" ? <InverterScreen now={now} onLogout={() => void logout()} onSettings={(x) => { setSettings(x); void b.refresh(); }} />
-    : tab === "history" ? <HistoryScreen now={now} rate={auth.operator ? settings?.rate ?? null : null} />
+    : tab === "history" ? <HistoryScreen now={now} rate={auth.operator ? settings?.rate ?? null : null} today={b.day} />
     : <NowScreen s={s} now={now} offline={b.offline && !b.status} day={b.day} />;
 
   return (

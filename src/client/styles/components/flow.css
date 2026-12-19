@@ -5,10 +5,16 @@
 .wire[data-on="true"] .wire-track { stroke: color-mix(in srgb, var(--tone-fill) 28%, var(--track)); }
 .wire-flow {
   fill: none; stroke: var(--tone-fill); stroke-width: 4; stroke-linecap: round;
-  stroke-dasharray: 2 12;
-  animation: flow var(--dur, 1s) linear infinite;
+  stroke-dasharray: 6 14;
+  animation: wire-current var(--dur, 1s) linear infinite;
 }
-@keyframes flow { to { stroke-dashoffset: -14; } }
+@keyframes wire-current {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -20; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wire-flow { animation-duration: calc(var(--dur, 1s) * 2); }
+}
 
 .node-disc { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; transition: fill var(--t-base) var(--ease); }
 .node .i { color: var(--ink-3); }

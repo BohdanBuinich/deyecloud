@@ -1,19 +1,19 @@
 import { Hono } from "hono";
-import { getBuildingStatus } from "../shared/buildingStatus";
 import { calendarDayMs } from "../shared/siteTime";
 import { batteryHealthCached } from "./batteryData";
 import { isPublicBuildingRead } from "./buildingAccess";
-import { handleBuildingTelegramWebhook } from "./buildingTelegram";
 import { readBuildingReading } from "./buildingTelemetry";
 import { DeyeNonJsonError } from "./deyeHttp";
 import { DEVICE_RETENTION_DAYS, stationDay, type ApiEnv } from "./env";
 import { readHealth } from "./health";
 import { mountMaintenance } from "./maintenance";
-import { manualPoll } from "./poll";
+import { manualPoll } from "./collector";
 import { readArchivedDay, readDevice, readEvents, readHistory, readStatus, readTrends } from "./readings";
 import { ensureSchema, requireBuildingStation } from "./schema";
 import { isOperator, mountSessionRoutes, revokeSessions } from "./session";
 import { loadSettings, updateSettings } from "./settings";
+import { telegramAlertRecipients } from "./telegramAlerts";
+import { getTelegramStatus } from "./telegramMessages";
 
 export const app = new Hono<ApiEnv>();
 
@@ -22,14 +22,22 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-app.post("/api/telegram/building", (c) => {
+app.post("/api/telegram/building", async (c) => {
   const env = c.env;
-  const { TELEGRAM_BUILDING_BOT_TOKEN: botToken, TELEGRAM_BUILDING_GROUP_ID: groupId, TELEGRAM_BUILDING_WEBHOOK_SECRET: webhookSecret } = env;
-  if (!botToken || !groupId || !webhookSecret) return c.notFound();
-  return handleBuildingTelegramWebhook(c.req.raw, { botToken, groupId, webhookSecret }, async () => {
+  const { TELEGRAM_BUILDING_BOT_TOKEN: botToken, TELEGRAM_BUILDING_WEBHOOK_SECRET: webhookSecret } = env;
+  if (!botToken || !webhookSecret) return c.notFound();
+  const config = {
+    botToken, webhookSecret,
+    groupId: env.TELEGRAM_BUILDING_GROUP_ID,
+    statisticsUrl: env.TELEGRAM_BUILDING_STATISTICS_URL,
+    alertRecipients: telegramAlertRecipients(env.TELEGRAM_ALERT_USER_IDS),
+  };
+  // The Telegram client is loaded only for webhook calls, not for every Worker start.
+  const { handleBuildingTelegramWebhook } = await import("./buildingTelegram");
+  return handleBuildingTelegramWebhook(c.req.raw, config, async () => {
     await ensureSchema(env);
     const station = await requireBuildingStation(env);
-    return getBuildingStatus(await readBuildingReading(env.DB, station), Date.now() / 1000);
+    return getTelegramStatus(await readBuildingReading(env.DB, station), Date.now() / 1000);
   });
 });
 
@@ -50,7 +58,15 @@ app.get("/api/_health", async (c) => {
   return c.json(health, health.ok ? 200 : 503);
 });
 
-app.get("/api/building/status", async (c) => c.json(await readStatus(c.env, c.get("stationId"))));
+app.get("/api/building/status", async (c) => {
+  const date = c.req.query("day");
+  if (date == null) return c.json(await readStatus(c.env, c.get("stationId")));
+  const after = c.req.query("after"), rev = c.req.query("rev");
+  if (calendarDayMs(date) == null || (after != null && !/^\d{1,12}$/.test(after)) || (rev != null && !/^\d{1,12}$/.test(rev))) {
+    return c.json({ error: "bad day request" }, 400);
+  }
+  return c.json(await readStatus(c.env, c.get("stationId"), { date, after: after == null ? null : Number(after), rev: rev ?? null }));
+});
 
 app.get("/api/history", async (c) => {
   const range = c.req.query("range") || "day";

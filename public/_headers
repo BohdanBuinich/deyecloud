@@ -5,3 +5,6 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Strict-Transport-Security: max-age=31536000
+
+/sw.js
+  Cache-Control: no-cache

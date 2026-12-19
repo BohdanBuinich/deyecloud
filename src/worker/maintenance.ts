@@ -1,8 +1,10 @@
 import type { Hono } from "hono";
-import { addDays, calendarDayMs } from "../shared/siteTime";
+import { addDays, calendarDayMs, dayAt } from "../shared/siteTime";
+import { refreshOutages } from "./buildingPower";
 import { dayItem, dayRange, getHistory } from "./deye";
-import { SAMPLES_RETENTION_DAYS, stationDay, type ApiEnv } from "./env";
-import { backfillRange, deyeFailed, refreshMonthTotals } from "./historySync";
+import { SAMPLES_RETENTION_DAYS, stationDay, stationZone, type ApiEnv } from "./env";
+import { refreshSummary } from "./collector";
+import { backfillRange, deyeFailed, historyRevisionStatement, refreshMonthTotals } from "./historySync";
 
 export function mountMaintenance(app: Hono<ApiEnv>) {
   // Operator: compare a month's stored day totals with Deye and fix the differing days.
@@ -37,6 +39,8 @@ export function mountMaintenance(app: Hono<ApiEnv>) {
       return c.json({ ok: false, error: `from is older than the ${SAMPLES_RETENTION_DAYS}-day samples retention` }, 400);
 
     const r = await backfillRange(env, from, to);
+    const days = r.detail.filter(({ framesSeen, totals }) => framesSeen > 0 || totals).map(({ day }) => day);
+    await refreshOutages(env.DB, days, stationZone(env), Date.now() / 1000);
     return c.json(r, r.failed ? 207 : 200);
   });
   // Operator: prove the alert channels work (sends a test message, returns statuses).
@@ -57,7 +61,11 @@ export function mountMaintenance(app: Hono<ApiEnv>) {
       env.DB.prepare("DELETE FROM samples WHERE ts >= ? AND ts <= ?").bind(from, to),
       env.DB.prepare("DELETE FROM device_samples WHERE ts >= ? AND ts <= ?").bind(from, to),
       env.DB.prepare("DELETE FROM meta WHERE k LIKE 'hist_v3_day_%' OR k LIKE 'batt_health_%'"),
+      historyRevisionStatement(env.DB),
     ]);
+    const zone = stationZone(env), days: string[] = [];
+    for (let d = dayAt(from, zone), last = dayAt(to, zone); d <= last; d = addDays(d, 1)) days.push(d);
+    await refreshSummary(env, Date.now() / 1000, { days, keepSince: false });
     return c.json({ ok: true, dryRun: false, from, to, deleted: before });
   });
 

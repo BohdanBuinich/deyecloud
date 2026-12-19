@@ -4,8 +4,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 export function useNow(everyMs = 30_000): number {
   const [now, setNow] = useState(() => Date.now() / 1000);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now() / 1000), everyMs);
-    return () => clearInterval(id);
+    const sync = () => { if (!document.hidden) setNow(Date.now() / 1000); };
+    const id = setInterval(sync, everyMs);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pageshow", sync);
+    };
   }, [everyMs]);
   return now;
 }
@@ -26,43 +33,60 @@ export function useCountdown(until: number): number {
 /** `reload` resolves to the fresh data, or null when the request failed. */
 export interface Loaded<T> { data: T | null; error: boolean; loading: boolean; reload: () => Promise<T | null> }
 
-/** Load data for `key`; reload every `everyMs` while the page is visible and at once
- *  when it comes back. A new key starts empty; a failed reload keeps the last good
- *  data (with `error` set). `load = null` loads nothing. */
+/** Load data for `key`. Live views refresh in the foreground and on resume or reconnect.
+ *  A new key starts empty. A failed reload keeps the last good data. */
 export function useLoad<T>(load: (() => Promise<T>) | null, key: string, everyMs = 0): Loaded<T> {
   const [state, setState] = useState<{ key: string; data: T | null; error: boolean; loading: boolean }>({ key, data: null, error: false, loading: !!load });
-  const loadRef = useRef(load);
-  useLayoutEffect(() => { loadRef.current = load; });
-  const gen = useRef(0);
+  const request = useRef({ load, generation: 0 });
+  useLayoutEffect(() => { request.current.load = load; });
   const enabled = !!load;
 
   const run = useCallback(async (): Promise<T | null> => {
-    const fn = loadRef.current;
+    const active = request.current;
+    const fn = active.load;
     if (!fn) return null;
-    const me = ++gen.current;
+    const me = ++active.generation;
     setState((s) => ({ ...s, loading: true }));
     try {
       const data = await fn();
-      if (me === gen.current) setState({ key, data, error: false, loading: false });
+      if (me === active.generation) setState({ key, data, error: false, loading: false });
       return data;
     } catch {
-      if (me === gen.current) setState((s) => ({ ...s, key, error: true, loading: false }));
+      if (me === active.generation) setState((s) => ({ ...s, key, error: true, loading: false }));
       return null;
     }
   }, [key]);
 
   useEffect(() => {
     if (!enabled) return;
+    const active = request.current;
     setState((s) => (s.key === key ? s : { key, data: null, error: false, loading: true }));
-    void run();
-    if (!everyMs) return;
-    let id = setInterval(run, everyMs);
-    const onVisible = () => {
+    let lastRefresh = 0;
+    const refresh = () => { lastRefresh = Date.now(); void run(); };
+    refresh();
+    if (!everyMs) return () => { active.generation++; };
+
+    let id: ReturnType<typeof setInterval> | undefined;
+    const resume = () => {
       clearInterval(id);
-      if (document.visibilityState === "visible") { void run(); id = setInterval(run, everyMs); }
+      if (document.hidden) return;
+      // Focus, visibility and page restoration can be reported together.
+      if (Date.now() - lastRefresh > 500) refresh();
+      id = setInterval(refresh, everyMs);
     };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVisible); };
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", resume);
+    return () => {
+      active.generation++;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", resume);
+    };
   }, [key, everyMs, run, enabled]);
 
   const current = state.key === key;

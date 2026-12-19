@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["dist", "dev-dist", "node_modules", ".wrangler", "site/out", "tmp", "reports", ".inbox", "design", ".tmx-*"] },
+  { ignores: ["dist", "dev-dist", "node_modules", ".cloudflare", "site/out", "tmp", "reports", ".inbox", "design", ".tmx-*"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

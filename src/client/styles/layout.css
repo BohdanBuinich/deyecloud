@@ -74,9 +74,13 @@
   border-radius: var(--r-full);
   transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease);
 }
-.nav-icon .i { inline-size: 22px; block-size: 22px; }
+.nav-icon > .i { inline-size: 22px; block-size: 22px; }
 .nav button[aria-current="page"] { color: var(--ink); }
 .nav button[aria-current="page"] .nav-icon { background: var(--accent-bg); color: var(--accent); }
+@media (max-width: 767px) {
+  .nav button[aria-current="page"] .nav-icon > .i { animation: nav-select var(--t-base) var(--ease); }
+  @keyframes nav-select { from { transform: translateY(3px) scale(.88); } }
+}
 .nav-badge {
   position: absolute; inset-block-start: -4px; inset-inline-end: 6px;
   min-inline-size: 18px; block-size: 18px; padding: 0 4px;
@@ -86,8 +90,13 @@
   font: 700 var(--text-2xs)/1 var(--font-display);
   box-shadow: 0 0 0 2px var(--surface);
 }
-.nav-badge[data-kind="lock"] { background: var(--ink); color: var(--bg); }
-.nav-badge .i { inline-size: 11px; block-size: 11px; stroke-width: 2.4; }
+.nav-badge[data-kind="lock"] {
+  min-inline-size: 16px; block-size: 16px; padding: 0;
+  inset-block-start: -1px; inset-inline-end: 9px;
+  background: var(--surface-2); color: var(--ink-2);
+  box-shadow: 0 0 0 2px var(--surface), inset 0 0 0 1px var(--line);
+}
+.nav-badge[data-kind="lock"] .i { inline-size: 10px; block-size: 10px; }
 
 .screen {
   flex: 1;
@@ -147,8 +156,9 @@
   .nav button:hover { background: var(--surface-2); color: var(--ink); }
   .nav button[aria-current="page"] { background: var(--ink); color: var(--bg); }
   .nav-icon, .nav button[aria-current="page"] .nav-icon { inline-size: 30px; block-size: 30px; background: none; color: inherit; }
-  .nav-icon .i { inline-size: 20px; block-size: 20px; }
+  .nav-icon > .i { inline-size: 20px; block-size: 20px; }
   .nav-badge { inset-inline-end: -4px; box-shadow: 0 0 0 2px var(--surface); }
+  .nav-badge[data-kind="lock"] { inset-inline-end: -3px; }
   .nav button[aria-current="page"] .nav-badge[data-kind="lock"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 
   .screen { inline-size: 100%; max-inline-size: 760px; margin-inline: auto; gap: var(--s-4); padding-block: var(--s-2) var(--s-10); }

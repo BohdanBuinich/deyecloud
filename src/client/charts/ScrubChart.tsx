@@ -60,11 +60,13 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
         aria-valuemax={last}
         aria-valuenow={sel}
         aria-valuetext={cur?.text}
-        onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e.clientX); }}
+        onPointerDown={(e) => { e.currentTarget.dataset.pointer = ""; dragging.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e.clientX); }}
         onPointerMove={(e) => { if (dragging.current || e.pointerType === "mouse") fromPointer(e.clientX); }}
         onPointerUp={() => { dragging.current = false; }}
         onPointerCancel={() => { dragging.current = false; }}
+        onBlur={(e) => { delete e.currentTarget.dataset.pointer; }}
         onKeyDown={(e) => {
+          delete e.currentTarget.dataset.pointer;
           const next = { ArrowLeft: step(-1), ArrowRight: step(1), Home: first, End: last }[e.key];
           if (next != null) { e.preventDefault(); select(next); }
         }}

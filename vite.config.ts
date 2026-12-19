@@ -2,14 +2,19 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
-import { localized, selectLocale } from "./src/shared/locales/config";
-import { shellCatalog } from "./src/shared/locales/shell";
+import { localized, selectLocale } from "./src/shared/locales/config.ts";
+import { shellCatalog } from "./src/shared/locales/shell.ts";
 
 export default defineConfig(({ mode }) => {
-  const language = selectLocale(loadEnv(mode, process.cwd(), "VITE_").VITE_APP_LOCALE);
-  const { name, shortName, description } = localized(shellCatalog, language).app;
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const language = selectLocale(env.VITE_APP_LOCALE);
+  const shell = localized(shellCatalog, language).app;
+  const { name, description } = shell;
+  // Home-screen label; a building-specific one stays in an ignored .env.local.
+  const shortName = env.VITE_APP_SHORT_NAME?.trim() || shell.shortName;
   return {
     server: { host: "127.0.0.1", port: 5174, strictPort: true },
+    optimizeDeps: { entries: ["index.html"] },
     plugins: [
       {
         name: "app-language",

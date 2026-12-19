@@ -2,7 +2,7 @@ import { useI18n } from "../../i18n/Locale";
 /* "Історія": a day, a month or a year — summary tiles, an interactive chart and
    the outages. */
 import { useState } from "react";
-import { getDay, getMonth, getYear } from "../../api/endpoints";
+import { getDay, getMonth, getYear, type DayHistory } from "../../api/endpoints";
 import { dayModel } from "../../../shared/power";
 import { hourStarts, share, today } from "../../domain/format";
 import { longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary, type Period } from "../../domain/period";
@@ -17,7 +17,8 @@ import { DailyEnergyTotals, DayTiles, OutageList } from "../day/DaySummary";
 
 const PERIODS = ["day", "month", "year"] as const;
 
-export function HistoryScreen({ now, rate }: { now: number; rate: number | null }) {
+/** `today`: the live day the shell keeps up to date. */
+export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate: number | null; today: DayHistory | null }) {
   const { t: msg, format: { dayLabelWeek, monthLabel } } = useI18n();
   const [period, setPeriod] = useState<Period>("day");
   const [date, setDate] = useState(today);
@@ -32,15 +33,18 @@ export function HistoryScreen({ now, rate }: { now: number; rate: number | null 
         onPrev={() => setDate(shiftPeriod(period, date, -1))} onNext={() => setDate(shiftPeriod(period, date, 1))} />
       <Segmented label={msg("common.period")} options={PERIODS.map((p) => [p, msg(`period.${p}`)] as const)} value={period} onChange={choose} />
       {period === "day"
-        ? <DayView date={date} now={now} live={current} />
+        ? <DayView date={date} now={now} live={current} liveDay={liveDay} />
         : <PeriodView kind={period} date={date} live={current} rate={rate} />}
     </div>
   );
 }
 
-function DayView({ date, now, live }: { date: string; now: number; live: boolean }) {
+function DayView({ date, now, live, liveDay }: { date: string; now: number; live: boolean; liveDay: DayHistory | null }) {
   const { t: msg } = useI18n();
-  const { data, error, reload } = useLoad(() => getDay(date), `day:${date}`, live ? 5 * 60_000 : 0);
+  const shared = live && liveDay?.date === date ? liveDay : null;
+  const loaded = useLoad(shared ? null : () => getDay(date), `day:${date}`);
+  const { error, reload } = loaded;
+  const data = shared ?? loaded.data;
   if (!data) return error ? <FailedCard retry={reload} /> : <LoadingCard height={360} />;
   if (!data.points.length) {
     const totals = data.totals;

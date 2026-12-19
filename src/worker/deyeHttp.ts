@@ -9,6 +9,13 @@ async function metaGet(env: Env, k: string): Promise<string | null> {
   const row = await env.DB.prepare("SELECT v FROM meta WHERE k = ?").bind(k).first<{ v: string }>();
   return row ? row.v : null;
 }
+async function metaGetAll<K extends string>(env: Env, keys: readonly K[]): Promise<Record<K, string | null>> {
+  const { results } = await env.DB.prepare(`SELECT k, v FROM meta WHERE k IN (${keys.map(() => "?").join(",")})`)
+    .bind(...keys).all<{ k: K; v: string }>();
+  const found = new Map(results.map((r) => [r.k, r.v]));
+  return Object.fromEntries(keys.map((k) => [k, found.get(k) ?? null])) as Record<K, string | null>;
+}
+const LOGIN_FAIL_KEYS = ["deye_login_fails", "deye_login_fail_at", "deye_login_fail_msg"] as const;
 // The token and any login hold survive Worker restarts.
 export const DEYE_AUTH_HOLD = "DEYE_AUTH_HOLD";
 function authHoldError(msg: string): Error { const e: any = new Error(msg); e.code = DEYE_AUTH_HOLD; return e; }
@@ -25,8 +32,8 @@ const loginHoldFor = (fails: number, remaining: number | null) =>
   remaining != null && remaining <= 2 ? LOGIN_HOLD_MAX_S : Math.min(LOGIN_HOLD_MAX_S, LOGIN_HOLD_BASE_S * 2 ** Math.max(0, fails - 1));
 
 async function readTokenFromDb(env: Env): Promise<{ token: string; exp: number; at: number } | null> {
-  const [t, e, a] = await Promise.all([metaGet(env, "deye_token"), metaGet(env, "deye_token_exp"), metaGet(env, "deye_token_at")]);
-  return t ? { token: t, exp: parseInt(e || "0", 10), at: parseInt(a || "0", 10) } : null;
+  const m = await metaGetAll(env, ["deye_token", "deye_token_exp", "deye_token_at"] as const);
+  return m.deye_token ? { token: m.deye_token, exp: parseInt(m.deye_token_exp || "0", 10), at: parseInt(m.deye_token_at || "0", 10) } : null;
 }
 
 // Prefer any newer stored token before attempting to log in again.
@@ -47,9 +54,7 @@ async function getToken(env: Env, rejected?: string, explicitAuth = false): Prom
 
 async function login(env: Env, now: number): Promise<string> {
   // Honour a hold left by a previous failure.
-  const [failsRaw, failAtRaw, failMsg] = await Promise.all([
-    metaGet(env, "deye_login_fails"), metaGet(env, "deye_login_fail_at"), metaGet(env, "deye_login_fail_msg"),
-  ]);
+  const { deye_login_fails: failsRaw, deye_login_fail_at: failAtRaw, deye_login_fail_msg: failMsg } = await metaGetAll(env, LOGIN_FAIL_KEYS);
   const fails = Number(failsRaw) || 0;
   if (fails > 0) {
     const m = /(\d+)\s*attempt/i.exec(failMsg || "");
@@ -115,9 +120,7 @@ async function markRefreshUseless(env: Env, why: string) {
 
 // Login-health snapshot for /api/_health (never triggers a login).
 export async function loginStatus(env: Env): Promise<{ fails: number; failAt: number | null; msg: string | null; holdUntil: number | null }> {
-  const [failsRaw, failAtRaw, failMsg] = await Promise.all([
-    metaGet(env, "deye_login_fails"), metaGet(env, "deye_login_fail_at"), metaGet(env, "deye_login_fail_msg"),
-  ]);
+  const { deye_login_fails: failsRaw, deye_login_fail_at: failAtRaw, deye_login_fail_msg: failMsg } = await metaGetAll(env, LOGIN_FAIL_KEYS);
   const fails = Number(failsRaw) || 0;
   if (!fails) return { fails: 0, failAt: null, msg: null, holdUntil: null };
   const m = /(\d+)\s*attempt/i.exec(failMsg || "");

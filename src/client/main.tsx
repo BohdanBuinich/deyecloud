@@ -5,16 +5,22 @@ import App from "./App";
 import { LocaleProvider } from "./i18n/Locale";
 import "./styles/index.css";
 
-// autoUpdate reloads the page once a new service worker takes over — but a phone only
-// LOOKS for one on a fresh navigation. An installed app is mostly resumed from the
-// background, so also check whenever it comes back to the foreground and every 30 min.
+// Installed apps can resume without a navigation. Check when they return or reconnect.
 const UPDATE_EVERY_MS = 30 * 60 * 1000;
 registerSW({
   immediate: true,
   onRegisteredSW(_url, reg) {
     if (!reg) return;
-    const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    let lastCheck = 0;
+    const check = () => {
+      if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 5000) return;
+      lastCheck = Date.now();
+      void reg.update().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
+    window.addEventListener("online", check);
     setInterval(check, UPDATE_EVERY_MS);
   },
 });

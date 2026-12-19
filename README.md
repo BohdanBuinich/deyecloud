@@ -25,14 +25,14 @@ The dashboard opens in Ukrainian by default. Choose **Українська** or 
 
 ## Run it
 
-Use Node.js 22 or newer and a Deye Cloud developer application with Station Monitoring and Device Monitoring access. Follow the [local setup](DEPLOY.md#run-locally) before [deploying](DEPLOY.md#deploy-to-cloudflare).
+Use Node.js 22.19 or newer and a Deye Cloud developer application with Station Monitoring and Device Monitoring access. Follow the [local setup](DEPLOY.md#run-locally) before [deploying](DEPLOY.md#deploy-to-cloudflare).
 
 ```mermaid
 flowchart LR
     Deye["Deye Cloud"] -->|Scheduled or manual collection| Worker["Cloudflare Worker"]
     Worker --> D1[("D1")]
     D1 -->|Stored readings| Dashboard["Dashboard"]
-    D1 -->|Stored charge| Telegram["Optional Telegram card"]
+    D1 -->|Stored readings and alerts| Telegram["Optional Telegram bot"]
 ```
 
 Opening any dashboard screen reads from D1, not Deye Cloud. The Worker collects and stores readings on a schedule or when an operator requests it. It never sends inverter control commands. GitHub Pages hosts the documentation only.

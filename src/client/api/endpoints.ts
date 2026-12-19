@@ -27,17 +27,23 @@ export interface BuildingPower {
   fault: boolean;
   alerts: number;
 }
+export interface DayTotals { use: number | null; buy: number | null; charge: number | null; discharge: number | null }
+export interface DayHistory { date: string; points: Sample[]; totals: DayTotals | null }
+/** Part of a day: the samples from `after` on, or all of them when `full`. */
+export interface DayDelta extends DayHistory { rev: string; full: boolean }
+
 export interface BuildingStatus {
   reading: BuildingReading | null;
   power: BuildingPower | null;
   battery: { capKwh: number | null; floorSoc: number | null };
   lowSoc: number;
   station: { name: string | null; address: string | null };
+  day?: DayDelta;
 }
-export const getStatus = () => get<BuildingStatus>("/api/building/status");
-
-export interface DayTotals { use: number | null; buy: number | null; charge: number | null; discharge: number | null }
-export interface DayHistory { date: string; points: Sample[]; totals: DayTotals | null }
+export const getStatus = (day?: { date: string; after?: number; rev?: string }) => {
+  const query = day && new URLSearchParams({ day: day.date, ...(day.after != null && { after: String(day.after), rev: day.rev ?? "0" }) });
+  return get<BuildingStatus>(`/api/building/status${query ? `?${query}` : ""}`);
+};
 export interface MonthRow { day: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; outage_min: number | null; known_min: number | null }
 export interface YearRow { month: string; use: number | null; buy: number | null; discharge: number | null; days: number; outage_min: number | null; known_min: number | null }
 

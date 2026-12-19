@@ -2,8 +2,8 @@
 -- Free-tier shape (reviewed by codex + gemini + grok, verified vs CF docs):
 --   D1 free = 500 MB / database, 10 DBs, 5 GB total · 5M rows read/day · 100k written/day.
 -- Strategy: keep the small, important time-series FOREVER; keep the bulky inverter
--- telemetry on a short rolling window. No secondary indexes (PKs cover every query),
--- no manual VACUUM (D1 reuses free pages; the rolling window self-balances).
+-- telemetry on a short rolling window. Primary keys cover telemetry queries.
+-- D1 reuses free pages as the rolling window advances.
 
 -- Key/value store: cached Deye token, discovered stationId, response caches, etc.
 CREATE TABLE IF NOT EXISTS meta (
@@ -58,3 +58,17 @@ CREATE TABLE IF NOT EXISTS device_samples (
   data  TEXT,            -- JSON.stringify(dataList): [{key,value,unit}, ...]
   PRIMARY KEY (sn, ts)
 );
+
+-- Pending sends and recent delivery records for deduplication across Worker runs.
+CREATE TABLE IF NOT EXISTS telegram_alert_delivery (
+  event_id     TEXT NOT NULL,
+  chat_id      TEXT NOT NULL,
+  message      TEXT NOT NULL,
+  created_at   INTEGER NOT NULL,
+  next_attempt INTEGER NOT NULL,
+  attempts     INTEGER NOT NULL DEFAULT 0,
+  finished_at  INTEGER,
+  PRIMARY KEY (event_id, chat_id)
+);
+CREATE INDEX IF NOT EXISTS telegram_alert_due ON telegram_alert_delivery (next_attempt) WHERE finished_at IS NULL;
+CREATE INDEX IF NOT EXISTS telegram_alert_created ON telegram_alert_delivery (created_at);

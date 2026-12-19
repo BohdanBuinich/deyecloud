@@ -3,7 +3,7 @@
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
-const ROOT = new URL("../dist/client/", import.meta.url).pathname;
+const ROOT = new URL("../.cloudflare/output/v1/workers/default/assets/", import.meta.url).pathname;
 const UP = process.env.UPSTREAM || "https://solarcell.botnick.me";
 const PORT = +(process.env.PORT || 8799);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".json": "application/json", ".webmanifest": "application/manifest+json", ".ico": "image/x-icon" };

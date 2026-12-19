@@ -4,7 +4,7 @@
 
 ## Run locally
 
-1. Install Node.js 22 or newer. Install dependencies and create the local configuration if it does not exist:
+1. Install Node.js 22.19 or newer. Install dependencies and create the local configuration if it does not exist.
 
    ```sh
    npm ci
@@ -28,16 +28,16 @@ The local Worker uses a separate D1 database. Cron does not run automatically in
 
 ## Deploy to Cloudflare
 
-1. Run `npx wrangler login` and `npx wrangler whoami`. Confirm the Cloudflare account you intend to use.
-2. Check the station and time zone below. Use a D1 database dedicated to that station. The default binding is `DB` and the default database name is `deye-monitor-building`.
-3. Run `npm run setup`. It finds or creates the named D1 database, updates `wrangler.jsonc`, uploads configured secrets, and deploys. It does not transfer the local database.
-4. Open the deployed HTTPS URL. Run one manual poll, verify the public and operator views, and confirm that scheduled readings appear.
+1. Run `npx cf auth login` and `npx cf auth whoami` to confirm the Cloudflare account.
+2. Create `.env.vars` from the same [template](.dev.vars.example) used for local development. Set `WORKER_URL` to the public HTTPS dashboard origin and set the production `APP_PIN`. Both `.env.vars` and `.dev.vars` are ignored by Git.
+3. Check the Deye station and D1 binding in [`cloudflare.config.ts`](cloudflare.config.ts). The building Worker uses the `deye-monitor-building` database and a five-minute collection schedule.
+4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, uploads the Worker and configured secrets, and verifies the dashboard, operator login, and Telegram webhook.
 
-Use `npm run deploy` for later releases and `npm run tail` for Worker logs. Keep `.dev.vars` out of Git. Set production credentials through [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+Use `npm run tail` for Worker logs. Production uses [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) from `.env.vars`. The deploy command updates the supplied secrets and retains existing Cloudflare secrets that are omitted.
 
 ## Station time zone
 
-The default Deye endpoint is EU. Set `DEYE_BASE_URL` to the `/v1.0` endpoint for your account region if it differs. Personal accounts omit `DEYE_COMPANY_ID`; set it only for an organization account that needs it.
+The default Deye endpoint is EU. If your Deye account is in another region, set `DEYE_BASE_URL` in `cloudflare.config.ts` to that region's `/v1.0` endpoint. Organization accounts can add `DEYE_COMPANY_ID` to `.env.vars` when needed.
 
 The default calendar is `Europe/Kyiv`. Check that it agrees with Deye's station calendar, especially at midnight and during a daylight-saving transition. If you change it before setup, align `SITE_TIME_ZONE` on the Worker and `VITE_SITE_TIME_ZONE` for the dashboard build. Do not rebind an existing database to a different station or time zone.
 
@@ -51,15 +51,20 @@ If the Worker receives a non-JSON Deye CDN block, `DEYE_RELAY_URL` can point to 
 
 ## Optional Telegram bot
 
-Create a bot with `@BotFather`, keep Privacy Mode enabled, and add it to the private residents' group. Set `TELEGRAM_BUILDING_BOT_TOKEN`, `TELEGRAM_BUILDING_GROUP_ID`, and a random `TELEGRAM_BUILDING_WEBHOOK_SECRET` as Worker secrets. The group ID includes the leading minus sign.
+Create a bot with `@BotFather` and keep Privacy Mode enabled. Add its token and webhook secret to `.env.vars`. Deploy derives the webhook from `WORKER_URL` and registers the private commands. Run `npm run telegram:webhook` to repeat registration on an existing deployment.
 
-After deployment, register the webhook and post the card using the same values in your ignored `.dev.vars`:
+| Variable | Value |
+| --- | --- |
+| `TELEGRAM_BUILDING_BOT_TOKEN` | Token from BotFather. |
+| `TELEGRAM_BUILDING_WEBHOOK_SECRET` | Independent random secret, for example one from `openssl rand -hex 32`. |
+| `TELEGRAM_ALERT_USER_IDS` | Add this comma-separated list of positive Telegram user IDs when enabling private alarms. |
+| `TELEGRAM_BUILDING_STATISTICS_URL` | Optional HTTPS dashboard URL. The private menu defaults to the webhook's site. |
+| `TELEGRAM_BUILDING_GROUP_ID` | Optional negative chat ID for the existing group status card. |
 
-```sh
-TELEGRAM_BUILDING_WEBHOOK_URL=https://monitor.example.org/api/telegram/building \
-  node --env-file=.dev.vars scripts/setup-building-telegram.mjs webhook
-TELEGRAM_BUILDING_STATISTICS_URL=https://monitor.example.org/ \
-  node --env-file=.dev.vars scripts/setup-building-telegram.mjs card
-```
+Open the bot in Telegram and press **Start**. The private menu shows the building's grid status and battery readings. Anyone can use the menu to see the same building data as the public dashboard. Ask each intended alarm recipient to send `/id` after starting the bot, then put the IDs in `TELEGRAM_ALERT_USER_IDS`. `/id` also shows whether that account is on the list. Leave the webhook accessible if you use Cloudflare Access.
 
-Pin the card. The charge button replies only to the person who presses it; the statistics button opens the public dashboard. Leave the public routes and the webhook reachable if you use Cloudflare Access.
+The five-minute scheduled poll sends a DM when fresh charge falls below the dashboard's low-charge setting or a new active Deye fault is observed. The first observations establish the starting state silently. A low-battery warning can fire again once charge climbs 3 percentage points above the threshold. Telegram retries are limited to two hours after an alert is recorded.
+
+To post the existing on-demand card, add the bot to the private residents' group, provide `TELEGRAM_BUILDING_GROUP_ID` in `.env.vars`, deploy, then run `npm run telegram:card`. The statistics button uses `WORKER_URL` unless you set `TELEGRAM_BUILDING_STATISTICS_URL`.
+
+Pin the card. The charge button replies only to the person who presses it. Automatic alerts are delivered to private chats.
