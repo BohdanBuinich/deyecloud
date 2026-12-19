@@ -33,6 +33,16 @@ describe("export and import", () => {
     expect(sql.one("SELECT use_power FROM samples WHERE ts = ?", DAY_START)).toEqual({ use_power: 500 });
   });
 
+  it("fills fields a stored sample lacks and rebuilds grid state from it", () => {
+    const sql = freshStation();
+    // Deye's history frames carry no grid voltage; the old database had it.
+    importRows(sql, "samples", [{ ...sample(DAY_START), grid_v: null, grid_power: 0, batt_power: 0 }], ZONE, NOW);
+    const out = importRows(sql, "samples", [sample(DAY_START), sample(DAY_START + 60)], ZONE, NOW);
+    expect(out).toEqual({ inserted: 2, earliest: DAY_START });
+    expect(sql.one("SELECT grid_v, grid_power FROM samples WHERE ts = ?", DAY_START)).toEqual({ grid_v: 230, grid_power: 0 });
+    expect(importRows(sql, "samples", [sample(DAY_START)], ZONE, NOW)).toEqual({ inserted: 0, earliest: null });
+  });
+
   it("rebuilds grid state from imported samples", () => {
     const sql = freshStation();
     importRows(sql, "samples", [sample(DAY_START), sample(DAY_START + 60, 0), sample(DAY_START + 120)], ZONE, DAY_START + 150);

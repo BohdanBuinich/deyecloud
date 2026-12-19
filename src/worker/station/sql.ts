@@ -13,19 +13,32 @@ export interface Sql {
   exec(query: string): void;
   /** Runs `fn` in a transaction; nested calls join the outer one. */
   tx<T>(fn: () => T): T;
+  /** Rows read and written since this object started (what the Free plan counts), and the database size. */
+  usage(): Usage;
 }
+
+export interface Usage { since: number; rowsRead: number; rowsWritten: number; bytes: number | null }
 
 export function fromStorage(storage: DurableObjectStorage): Sql {
   const db = storage.sql;
   let depth = 0;
+  const counted = { since: Math.floor(Date.now() / 1000), rowsRead: 0, rowsWritten: 0 };
+  const rows = <T>(q: string, b: SqlValue[]): T[] => {
+    const cursor = db.exec(q, ...b);
+    const out = cursor.toArray() as T[];
+    counted.rowsRead += cursor.rowsRead;
+    counted.rowsWritten += cursor.rowsWritten;
+    return out;
+  };
   return {
-    all: <T>(q: string, ...b: SqlValue[]) => db.exec(q, ...b).toArray() as T[],
-    one: <T>(q: string, ...b: SqlValue[]) => (db.exec(q, ...b).toArray()[0] as T | undefined) ?? null,
+    all: <T>(q: string, ...b: SqlValue[]) => rows<T>(q, b),
+    one: <T>(q: string, ...b: SqlValue[]) => rows<T>(q, b)[0] ?? null,
     run(q: string, ...b: SqlValue[]) {
-      db.exec(q, ...b).toArray();
+      rows(q, b);
       return Number(db.exec("SELECT changes() AS n").one().n);
     },
-    exec(q: string) { db.exec(q); },
+    exec(q: string) { rows(q, []); },
+    usage: () => ({ ...counted, bytes: db.databaseSize }),
     tx<T>(fn: () => T): T {
       if (depth) return fn();
       depth++;

@@ -154,6 +154,7 @@ describe("operator routes", () => {
   it("reports health with jobs and the Deye login state", async () => {
     const op = await station().operator();
     const body = await (await op("/api/_health")).json() as any;
-    expect(body).toMatchObject({ ok: false, deyeLogin: { fails: 0 }, samples: { lastTs: null }, jobs: [] });
+    expect(body).toMatchObject({ ok: false, deyeLogin: { fails: 0 }, samples: { lastTs: null }, jobs: [],
+      usage: { rowsRead: expect.any(Number), rowsWritten: expect.any(Number), since: expect.any(Number) } });
   });
 });

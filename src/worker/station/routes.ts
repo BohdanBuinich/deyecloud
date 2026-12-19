@@ -137,6 +137,7 @@ export function buildApp(deps: StationDeps) {
       samples: { lastTs: last, ageMinutes: last == null ? null : Math.floor((t - last) / 60) },
       deviceSamples: { lastTs: h.last_trend_at },
       jobs: sql.all("SELECT name, next_run, last_run, last_error FROM jobs ORDER BY name"),
+      usage: sql.usage(),
     };
     return c.json(body, body.ok ? 200 : 503);
   });
