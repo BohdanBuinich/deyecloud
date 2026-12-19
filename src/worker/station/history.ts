@@ -232,10 +232,12 @@ export function importRows(sql: Sql, table: Table, rows: Record<string, unknown>
       if (table === "samples") {
         const ts = int(r, "ts");
         // A stored sample keeps its values; fields it lacks (Deye's history has no grid voltage) are filled.
-        const n = sql.run(`INSERT INTO samples (ts, gen_power, use_power, grid_power, batt_power, soc, grid_v) VALUES (?, ?, ?, ?, ?, ?, ?)
+        // RETURNING names the rows inserted or filled (changes() does not count upsert updates in DO storage).
+        const n = sql.all(`INSERT INTO samples (ts, gen_power, use_power, grid_power, batt_power, soc, grid_v) VALUES (?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(ts) DO UPDATE SET gen_power = COALESCE(samples.gen_power, excluded.gen_power), use_power = COALESCE(samples.use_power, excluded.use_power), grid_power = COALESCE(samples.grid_power, excluded.grid_power), batt_power = COALESCE(samples.batt_power, excluded.batt_power), soc = COALESCE(samples.soc, excluded.soc), grid_v = COALESCE(samples.grid_v, excluded.grid_v)
-          WHERE (samples.gen_power IS NULL AND excluded.gen_power IS NOT NULL) OR (samples.use_power IS NULL AND excluded.use_power IS NOT NULL) OR (samples.grid_power IS NULL AND excluded.grid_power IS NOT NULL) OR (samples.batt_power IS NULL AND excluded.batt_power IS NOT NULL) OR (samples.soc IS NULL AND excluded.soc IS NOT NULL) OR (samples.grid_v IS NULL AND excluded.grid_v IS NOT NULL)`, ts, num(r, "gen_power"), num(r, "use_power"), num(r, "grid_power"), num(r, "batt_power"), num(r, "soc"), num(r, "grid_v"));
-        if (n) { inserted++; earliest = Math.min(earliest ?? ts, ts); }
+          WHERE (samples.gen_power IS NULL AND excluded.gen_power IS NOT NULL) OR (samples.use_power IS NULL AND excluded.use_power IS NOT NULL) OR (samples.grid_power IS NULL AND excluded.grid_power IS NOT NULL) OR (samples.batt_power IS NULL AND excluded.batt_power IS NOT NULL) OR (samples.soc IS NULL AND excluded.soc IS NOT NULL) OR (samples.grid_v IS NULL AND excluded.grid_v IS NOT NULL)
+          RETURNING ts`, ts, num(r, "gen_power"), num(r, "use_power"), num(r, "grid_power"), num(r, "batt_power"), num(r, "soc"), num(r, "grid_v"));
+        if (n.length) { inserted++; earliest = Math.min(earliest ?? ts, ts); }
       } else if (table === "daily") {
         inserted += sql.run(`INSERT INTO daily (day, gen, use, buy, sell, charge, discharge, outage_min, known_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(day) DO UPDATE SET gen = COALESCE(excluded.gen, gen), use = COALESCE(excluded.use, use), buy = COALESCE(excluded.buy, buy),
