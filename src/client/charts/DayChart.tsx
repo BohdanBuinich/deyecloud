@@ -104,10 +104,7 @@ export function DayChart({ model, samples, starts, end, now }: { model: DayModel
                 <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} grid={o.grid} batt={o.batt} />
               </g>
             ))}
-            {nowX != null && <>
-              <line className="now-line" x1={nowX} x2={nowX} y1={socTop - 2} y2={base} />
-              <text className="now-label" x={Math.min(Math.max(nowX, x0 + 16), x1 - 16)} y={10} textAnchor="middle">{msg("common.nowLower")}</text>
-            </>}
+            {nowX != null && <line className="now-line" x1={nowX} x2={nowX} y1={socTop - 2} y2={base} />}
           </>
         )}
       </ScrubChart>

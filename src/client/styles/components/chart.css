@@ -42,7 +42,6 @@
 .plot[data-pointer]:focus { outline: none; }
 .plot text { font: 500 11px var(--font-text); fill: var(--ink-3); }
 .plot .plot-title { font-weight: 600; fill: var(--ink-2); }
-.plot .now-label { font-weight: 700; fill: var(--ink-2); }
 .plot .avg-label { font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 
 .grid-line { stroke: var(--line); stroke-width: 1; }
