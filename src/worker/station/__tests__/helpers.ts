@@ -3,6 +3,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { migrate } from "../schema";
 import type { Sql, SqlValue } from "../sql";
+import { Deye } from "../../deye/client";
 
 export function memorySql(): Sql {
   const db = new DatabaseSync(":memory:");
@@ -30,4 +31,25 @@ export function freshStation(now = 1_797_000_000): Sql {
   const sql = memorySql();
   migrate(sql, STATION, now);
   return sql;
+}
+
+/* A Deye client whose answers come from `routes` (path → body, or a function of the request body).
+   The stored token is valid, so no login happens. `calls` records the paths asked for. */
+export type DeyeRoutes = Record<string, unknown | ((body: any) => unknown)>;
+export function fakeDeye(sql: Sql, routes: DeyeRoutes, clock: () => number = () => 1_797_000_000) {
+  sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", 4_000_000_000, 1);
+  const calls: string[] = [];
+  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname.replace(/^\/v1\.0/, "");
+    calls.push(path);
+    const route = routes[path];
+    if (route === undefined) return Response.json({ success: false, msg: `no route ${path}` });
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    const answer = typeof route === "function" ? (route as (b: any) => unknown)(body) : route;
+    if (answer instanceof Error) throw answer;
+    return Response.json(answer);
+  }) as typeof fetch;
+  const deye = new Deye({ baseUrl: "https://deye.test/v1.0", appId: "a", appSecret: "s", email: "e", password: "p", stationId: 7 },
+    sql, fetchFn, clock);
+  return { deye, calls };
 }

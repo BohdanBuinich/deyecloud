@@ -1,0 +1,115 @@
+/* The inverter: its latest snapshot, its stored history and the battery channels it
+   has shown to be wired.
+
+   A `BatteryCurrentN` point that has never carried current is a placeholder of the
+   inverter model; one that has is a real channel. A channel, once known, stays known,
+   and only a fresh reading from an online inverter can teach one. */
+import type { DeviceSnapshot, DeyeAlert } from "../../shared/deviceTypes";
+import { isObservationTimeValid } from "../../shared/freeze";
+import type { DeviceIdentity, DeviceReport } from "../deye/api";
+import { STALE_AFTER_S } from "./constants";
+import type { Sql } from "./sql";
+
+const DAY = 86_400;
+const OFFLINE = 3;
+const CHANNEL_LIVE_A = 1;
+
+/** The inverters to monitor, primary first. A station without inverter types monitors every non-collector. */
+export function monitoredDevices(inventory: DeviceIdentity[]): DeviceIdentity[] {
+  const inverters = inventory.filter((d) => /INVERTER|HYBRID|STORAGE|PCS/i.test(d.type));
+  return inverters.length ? inverters : inventory.filter((d) => d.type !== "COLLECTOR");
+}
+
+export function buildSnapshot(device: DeviceIdentity, report: DeviceReport, alarms: DeyeAlert[] | null, channels: number[],
+  now: number, nominal: { v?: number; hz?: number }): DeviceSnapshot {
+  const at = report.at!;
+  const offline = report.state === OFFLINE || device.connected === false;
+  const stale = now - at > STALE_AFTER_S;
+  const confirmed = report.state === 1 || report.state === 2 || device.connected === true;
+  const own = alarms?.filter((a) => !a.deviceSn || a.deviceSn === device.sn);
+  return {
+    sn: device.sn, type: device.type, collectionTime: at, dataList: report.points,
+    online: !offline && !stale && confirmed,
+    availability: { status: offline || stale ? "offline" : confirmed ? "online" : "unknown" },
+    gridNominal: nominal,
+    alarms: own ? { active: own.filter((a) => a.end == null), recent: own.filter((a) => a.start >= now - 7 * DAY).slice(0, 20) } : undefined,
+    battChannelsActive: channels.length ? channels : undefined,
+  };
+}
+
+/** Channels seen carrying current, as {channel: last seen}, for one inverter. */
+function seenChannels(sql: Sql, sn: string): Record<string, number> {
+  const row = sql.one<{ channels: string }>("SELECT channels FROM device WHERE sn = ?", sn);
+  try { return row ? JSON.parse(row.channels) : {}; } catch { return {}; }
+}
+
+export const deviceChannels = (sql: Sql, sn: string): number[] =>
+  Object.keys(seenChannels(sql, sn)).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+
+/** Serials of inverters that have shown a battery channel. */
+export const batterySerials = (sql: Sql): string[] =>
+  sql.all<{ sn: string }>("SELECT sn FROM device WHERE channels != '{}' ORDER BY sn").map((r) => r.sn);
+
+export function storeSnapshot(sql: Sql, snapshot: DeviceSnapshot): void {
+  sql.run(`INSERT INTO device (sn, snapshot, snapshot_at) VALUES (?, ?, ?)
+    ON CONFLICT(sn) DO UPDATE SET snapshot = excluded.snapshot, snapshot_at = excluded.snapshot_at
+    WHERE device.snapshot_at IS NULL OR excluded.snapshot_at >= device.snapshot_at`,
+  snapshot.sn, JSON.stringify(snapshot), snapshot.collectionTime);
+}
+
+/** Stores the history row of every fresh report and the channels it shows. Returns rows stored. */
+export function storeTrends(sql: Sql, reports: DeviceReport[], now: number): number {
+  let stored = 0;
+  for (const { sn, at, state, points } of reports) {
+    if (at == null || now - at > STALE_AFTER_S || at > now + 300 || state === OFFLINE) continue;
+    stored += sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+      sn, Math.floor(at / 60) * 60, JSON.stringify(points));
+    const seen = seenChannels(sql, sn);
+    let learned = false;
+    for (const p of points) {
+      const m = /^BatteryCurrent(\d+)$/.exec(p.key);
+      if (m && Math.abs(Number(p.value)) >= CHANNEL_LIVE_A && (seen[m[1]] ?? 0) < at) { seen[m[1]] = at; learned = true; }
+    }
+    if (learned) sql.run(`INSERT INTO device (sn, channels) VALUES (?, ?) ON CONFLICT(sn) DO UPDATE SET channels = excluded.channels`,
+      sn, JSON.stringify(seen));
+  }
+  return stored;
+}
+
+export function readDevice(sql: Sql, now: number): DeviceSnapshot | null {
+  const row = sql.one<{ snapshot: string }>("SELECT snapshot FROM device WHERE snapshot IS NOT NULL ORDER BY snapshot_at DESC LIMIT 1");
+  if (!row) return null;
+  try {
+    const s = JSON.parse(row.snapshot) as DeviceSnapshot;
+    return isObservationTimeValid(s.collectionTime, now) ? s : null;
+  } catch { return null; }
+}
+
+const TARGET_POINTS = 240;
+
+/** Inverter history of `keys` over `days`, averaged per bucket (15 min or wider for ~240 points). */
+export function readTrends(sql: Sql, sn: string, days: number, keys: string[], now: number) {
+  const from = now - days * DAY;
+  const bucket = Math.max(900, Math.ceil(days * DAY / TARGET_POINTS / 900) * 900);
+  // Every k-th 15-minute row, so json_each never walks more than about 30 days of rows.
+  const stride = Math.max(1, Math.ceil(days / 30));
+  const rows = sql.all<{ b: number; k: string; avg: number; min: number; max: number; unit: string | null }>(
+    `SELECT (ts / CAST(? AS INTEGER)) * ? AS b, json_extract(j.value, '$.key') AS k,
+       AVG(CAST(json_extract(j.value, '$.value') AS REAL)) AS avg,
+       MIN(CAST(json_extract(j.value, '$.value') AS REAL)) AS min,
+       MAX(CAST(json_extract(j.value, '$.value') AS REAL)) AS max,
+       MAX(json_extract(j.value, '$.unit')) AS unit
+     FROM device_samples, json_each(device_samples.data) AS j
+     WHERE sn = ? AND ts >= ? AND ((ts / 900) % ?) = 0 AND json_extract(j.value, '$.key') IN (${keys.map(() => "?").join(",")})
+       AND CASE WHEN json_valid(json_extract(j.value, '$.value')) THEN json_type(json_extract(j.value, '$.value')) IN ('integer', 'real') ELSE 0 END
+     GROUP BY b, k ORDER BY b`, bucket, bucket, sn, from, stride, ...keys);
+  const series: Record<string, { unit: string | null; points: { t: number; avg: number; min: number; max: number }[] }> =
+    Object.fromEntries(keys.map((k) => [k, { unit: null, points: [] }]));
+  for (const r of rows) {
+    const s = series[r.k];
+    if (!s) continue;
+    s.unit ??= r.unit || null;
+    s.points.push({ t: r.b, avg: Math.round(r.avg * 100) / 100, min: r.min, max: r.max });
+  }
+  return { sn, days, bucketSeconds: bucket, from, to: now, series };
+}

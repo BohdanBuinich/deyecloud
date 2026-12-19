@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { buildSnapshot, readDevice, readTrends } from "../device";
+import { freshStation } from "./helpers";
+
+const NOW = 1_797_000_000;
+const report = (at: number, points: Record<string, string>, state = 1) =>
+  ({ sn: "SN1", at, state, points: Object.entries(points).map(([key, value]) => ({ key, value, unit: "V" })) });
+
+describe("buildSnapshot", () => {
+  const inverter = { sn: "SN1", type: "INVERTER", connected: true };
+
+  it("marks a recent online report online and keeps only its own alarms", () => {
+    const alarms = [
+      { alertId: "1", deviceSn: "SN1", name: "F1", level: 2, impact: 0, start: NOW - 100, end: null, status: 0 },
+      { alertId: "2", deviceSn: "OTHER", name: "F2", level: 2, impact: 0, start: NOW - 100, end: null, status: 0 },
+    ];
+    const s = buildSnapshot(inverter, report(NOW - 30, { SOC: "50" }), alarms, [1, 2], NOW, { v: 230 })!;
+    expect(s).toMatchObject({ sn: "SN1", online: true, availability: { status: "online" }, battChannelsActive: [1, 2], gridNominal: { v: 230 } });
+    expect(s.alarms?.active.map((a) => a.alertId)).toEqual(["1"]);
+  });
+
+  it("marks a report older than twelve minutes offline", () => {
+    expect(buildSnapshot(inverter, report(NOW - 800, { SOC: "50" }), null, [], NOW, {})!.availability?.status).toBe("offline");
+  });
+});
+
+describe("readDevice", () => {
+  it("returns the stored snapshot, or null when its time is invalid", () => {
+    const sql = freshStation();
+    expect(readDevice(sql, NOW)).toBeNull();
+    sql.run("INSERT INTO device (sn, snapshot, snapshot_at) VALUES ('SN1', ?, ?)", JSON.stringify({ sn: "SN1", collectionTime: NOW - 10, dataList: [] }), NOW);
+    expect(readDevice(sql, NOW)?.sn).toBe("SN1");
+    sql.run("UPDATE device SET snapshot = ?", JSON.stringify({ sn: "SN1", collectionTime: NOW + 3600, dataList: [] }));
+    expect(readDevice(sql, NOW)).toBeNull();
+  });
+});
+
+describe("readTrends", () => {
+  it("averages numeric points per bucket and ignores other keys and text values", () => {
+    const sql = freshStation();
+    const row = (ts: number, v: string) => sql.run("INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?)", ts,
+      JSON.stringify([{ key: "BatteryVoltage", value: v, unit: "V" }, { key: "Other", value: "1", unit: "" }]));
+    const start = Math.floor((NOW - 3 * 3600) / 900) * 900;
+    row(start, "50"); row(start + 60, "52"); row(start + 900, "n/a");
+    const t = readTrends(sql, "SN1", 1, ["BatteryVoltage"], NOW);
+    expect(t.bucketSeconds).toBe(900);
+    expect(t.series.BatteryVoltage).toEqual({ unit: "V", points: [{ t: start, avg: 51, min: 50, max: 52 }] });
+  });
+});
