@@ -1,7 +1,5 @@
-# Builds the project website from the repo (site/build.mjs reads README.md, the other root
-# *.md files, docs/shots, package.json and git history) and publishes it to the gh-pages
-# branch, which GitHub Pages serves. Runs on every push to main so the site always matches
-# the latest repo. Separate from the app: the dashboard deploys through Cloudflare Workers Builds.
+# Builds the English documentation from the repository guides and publishes it to gh-pages.
+# GitHub Pages serves only the documentation, not the Cloudflare Worker dashboard.
 name: pages
 on:
   push:
@@ -24,15 +22,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 0 # per-page "last updated" dates come from git history
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Build site
+      - name: Build and verify site
         run: |
-          mkdir -p "$RUNNER_TEMP/site-tools"
-          npm install --prefix "$RUNNER_TEMP/site-tools" --no-audit --no-fund --ignore-scripts marked@15 sharp@0.34
-          SITE_TOOLS="$RUNNER_TEMP/site-tools" node site/build.mjs
+          npm ci --prefix site --no-audit --no-fund --ignore-scripts
+          npm test --prefix site
       - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

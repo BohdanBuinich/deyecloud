@@ -1,0 +1,13 @@
+{
+  "name": "deye-monitor-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "marked": "15.0.12",
+    "mermaid": "12.4.1"
+  }
+}
