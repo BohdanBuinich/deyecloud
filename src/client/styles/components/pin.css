@@ -1,0 +1,46 @@
+/* Operator PIN: dots over a real password field, a touch keypad. */
+.pin {
+  inline-size: 100%; max-inline-size: 360px;
+  justify-self: center;
+  display: grid; justify-items: center; gap: var(--s-2);
+  padding-block: var(--s-6) var(--s-4);
+  text-align: center;
+}
+.pin-badge { inline-size: 56px; block-size: 56px; display: grid; place-items: center; margin-block-end: var(--s-2); border-radius: 18px; background: var(--ink); color: var(--bg); }
+.pin-badge .i { inline-size: 26px; block-size: 26px; }
+.pin h2 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; }
+.pin-lead { font-size: var(--text-md); color: var(--ink-2); }
+
+.pin-form { inline-size: 100%; display: grid; justify-items: center; gap: var(--s-2); margin-block-start: var(--s-4); }
+.pin-field { position: relative; display: grid; place-items: center; min-inline-size: 220px; min-block-size: 48px; border-radius: var(--r-md); }
+/* The real input covers the dots: tapping them focuses it; its own text is invisible */
+.pin-field input {
+  position: absolute; inset: 0; inline-size: 100%;
+  border: 0; border-radius: inherit; background: none;
+  color: transparent; caret-color: transparent; text-align: center; font-size: 16px;
+}
+.pin-field input:focus { outline: none; }
+.pin-field:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pin-dots { display: flex; gap: 14px; pointer-events: none; }
+.pin-dots i { inline-size: 14px; block-size: 14px; border-radius: 50%; border: 2px solid var(--ink-3); transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
+.pin-dots i[data-on="true"] { background: var(--ink); border-color: var(--ink); transform: scale(1.08); }
+.pin-dots.is-shaking { animation: shake .4s var(--ease); }
+.pin-field[data-disabled="true"] .pin-dots { opacity: .45; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+.pin-message { min-block-size: 1.5em; display: flex; align-items: center; justify-content: center; gap: var(--s-2); font-size: var(--text-md); color: var(--ink-2); }
+.pin-message[data-state="error"], .pin-message[data-state="locked"] { color: var(--low); font-weight: 600; }
+
+.keypad { inline-size: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); margin-block: var(--s-2) var(--s-1); }
+.keypad button {
+  block-size: 60px;
+  display: grid; place-items: center;
+  border: 0; border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
+  font: 600 1.5rem/1 var(--font-display);
+  transition: transform var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.keypad button:active:not(:disabled) { transform: scale(.96); background: var(--surface-2); }
+.keypad button:disabled { opacity: .4; }
+.keypad .is-quiet { background: none; box-shadow: none; color: var(--ink-2); }
+.keypad .is-go { background: var(--ink); color: var(--bg); box-shadow: none; }

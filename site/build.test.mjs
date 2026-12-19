@@ -47,13 +47,12 @@ test("resolves Markdown links, fragments, and assets on a Pages project path", (
   }
 });
 
-test("publishes the English branding and retained, explicitly labeled legacy screenshots", () => {
+test("publishes the English branding and the current dashboard screenshots", () => {
   const home = read("index.html");
   assert.match(home, /<img src="\.\/public\/icon\.svg"[^>]*width="96"/);
-  assert.match(home, /alt="Dashboard language: Ukrainian"/);
-  assert.match(home, /archived captures show the previous Thai-language dashboard/);
-  assert.match(home, /src="\.\/docs\/shots\/banner\.png"/);
-  for (const file of ["banner.png", "home.png", "history.png", "card-year.png"]) {
+  assert.match(home, /alt="Dashboard languages: Ukrainian and English"/);
+  assert.match(home, /src="\.\/docs\/shots\/now\.png"/);
+  for (const file of ["now.png", "now-outage-dark.png", "history.png", "inverter.png", "pin.png"]) {
     assert.ok(existsSync(join(output, "docs/shots", file)), `missing ${file}`);
   }
 });

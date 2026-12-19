@@ -38,12 +38,10 @@ for (const line of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) {
 const credentials = ["DEYE_APP_ID", "DEYE_EMAIL", "DEYE_APP_SECRET", "DEYE_PASSWORD"];
 const missing = credentials.filter((key) => !secrets[key] || secrets[key].startsWith("your_"));
 if (missing.length) die(`Задайте значення у .dev.vars (${missing.join(", ")})`);
-if (/"BUILDING_MODE":\s*"1"/.test(cfg)) {
-  if (!/^\d{6,8}$/.test(secrets.APP_PIN ?? "")) die("Задайте PIN оператора (APP_PIN) з 6–8 цифр");
-  if ((secrets.SESSION_SECRET?.length ?? 0) < 32) die("Задайте SESSION_SECRET довжиною щонайменше 32 символи");
-  if (!/^[1-9]\d*$/.test(secrets.DEYE_STATION_ID ?? "") || !Number.isSafeInteger(Number(secrets.DEYE_STATION_ID))) {
-    die("Задайте DEYE_STATION_ID для станції будинку");
-  }
+if (!/^\d{6,8}$/.test(secrets.APP_PIN ?? "")) die("Set APP_PIN to 6–8 digits");
+if ((secrets.SESSION_SECRET?.length ?? 0) < 32) die("Set SESSION_SECRET to at least 32 characters");
+if (!/^[1-9]\d*$/.test(secrets.DEYE_STATION_ID ?? "") || !Number.isSafeInteger(Number(secrets.DEYE_STATION_ID))) {
+  die("Set DEYE_STATION_ID to the numeric ID of the station");
 }
 
 // 1) Cloudflare auth ---------------------------------------------------------

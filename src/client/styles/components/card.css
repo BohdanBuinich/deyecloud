@@ -1,0 +1,22 @@
+/* Card: the surface everything sits on. Density (--card-pad, --card-title) comes
+   from layout.css. Cards are size containers, so what is inside
+   adapts to the card's width rather than the screen's. */
+.card {
+  container-type: inline-size;
+  min-inline-size: 0;
+  padding: var(--card-pad);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin-block-end: var(--s-3); }
+.card-head h3 { font: 650 var(--card-title)/1.25 var(--font-display); text-wrap: balance; }
+.card-aside { flex: none; font-size: var(--text-sm); color: var(--ink-3); }
+
+.foot { margin-block-start: var(--s-3); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
+.hint { font-size: var(--text-sm); color: var(--ink-3); text-align: center; }
+
+@container (max-width: 300px) {
+  .card-head { flex-wrap: wrap; }
+}

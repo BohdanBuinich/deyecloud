@@ -1,0 +1,45 @@
+import { useI18n } from "../../i18n/Locale";
+/* "Зараз": the state of power, where it comes from, and today so far. */
+import type { DayHistory } from "../../api/endpoints";
+import type { NowState } from "../../domain/now";
+import { dayModel } from "../../../shared/power";
+import { hourStarts, today } from "../../domain/format";
+import { DayChart } from "../../charts/DayChart";
+import { Card } from "../../ui/Card";
+import { Empty, Skeleton, Notice } from "../../ui/States";
+import { DailyEnergyTotals, DayTiles } from "../day/DaySummary";
+import { PowerFlow } from "./PowerFlow";
+import { StatusHero } from "./StatusHero";
+
+function TodayCard({ day, now }: { day: DayHistory | null; now: number }) {
+  const { t: msg, format: { dayLabel } } = useI18n();
+  const date = today();
+  const { starts, end } = hourStarts(date);
+  if (!day || day.date !== date) return <Card title={msg("common.today")} aside={dayLabel(date)}><Skeleton height={320} /></Card>;
+  if (!day.points.length) return <Card title={msg("common.today")} aside={dayLabel(date)}>
+    {day.totals ? <DailyEnergyTotals totals={day.totals} /> : <Empty>{msg("day.noToday")}</Empty>}
+  </Card>;
+  const m = dayModel(day.points, starts, end, now);
+  return (
+    <Card title={msg("common.today")} aside={dayLabel(date)} labelId="today-title">
+      <DayTiles m={m} from={starts[0]} to={end} now={now} />
+      <DayChart model={m} samples={day.points} starts={starts} end={end} now={now} />
+    </Card>
+  );
+}
+
+export function NowScreen({ s, now, offline, day }: { s: NowState; now: number; offline: boolean; day: DayHistory | null }) {
+  const { t: msg } = useI18n();
+  return (
+    <div className="layout-now">
+      <div className="col">
+        <StatusHero s={s} now={now} offline={offline} />
+        {s.kind === "live" && s.fault && !offline && (
+          <Notice tone="low"><b>{msg("now.inverterFault")}</b>{msg("now.chargeUncertain")}</Notice>
+        )}
+        {!offline && <PowerFlow s={s} />}
+      </div>
+      {s.kind !== "empty" && <div className="col"><TodayCard day={day} now={now} /></div>}
+    </div>
+  );
+}

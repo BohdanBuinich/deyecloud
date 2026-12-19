@@ -1,0 +1,55 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Device } from "../../api/endpoints";
+import { OverviewTab } from "../../features/inverter/OverviewTab";
+import { PhasesTab } from "../../features/inverter/PhasesTab";
+import { readInverter } from "../inverter";
+import { formatFor } from "../format";
+import { activeAlerts, splitAlarm } from "../alerts";
+
+const now = 1_797_700_000;
+const device = (points: Record<string, string>): Device => ({
+  sn: "test", type: "INVERTER", online: true, collectionTime: now - 60,
+  dataList: Object.entries(points).map(([key, value]) => ({ key, value, unit: "" })),
+});
+const read = (points: Record<string, string>) => readInverter(device(points), now);
+
+it("keeps the battery energy counters without treating their ratio as a diagnostic", () => {
+  const dev = device({ TotalChargeEnergy: "118", TotalDischargeEnergy: "81" });
+  expect(activeAlerts(dev, "uk")).toEqual([]);
+  expect(readInverter(dev, now).battery).toMatchObject({ chargeTotal: 118, dischargeTotal: 81 });
+});
+
+describe("inverter phase readings", () => {
+  it("uses the selected locale for numbers, units and known fault labels", () => {
+    expect(formatFor("en").kwText(3210)).toBe("3.21\u00a0kW");
+    expect(formatFor("uk").kwText(3210)).toBe("3,21\u00a0кВт");
+    expect(splitAlarm("F58 BMS communication fault", "en")).toEqual({ code: "F58", title: "BMS communication lost" });
+  });
+  it("keeps negative power and prefers a measured zero over a fallback", () => {
+    const m = read({ GridPowerL1: "0", ExternalCT1Power: "240", ExternalCT2Power: "-510", InverterOutputPowerL2: "-231", LoadPowerL1: "200", LoadPowerL2: "100", LoadPhasePowerC: "-75" });
+    expect(m.grid.phases.map((p) => p.w)).toEqual([0, -510, null]);
+    expect(m.output.phases[1].w).toBe(-231);
+    expect(m.load.phases[2].w).toBe(-75);
+    expect(m.load.imbalancePct).toBeNull();
+    const html = renderToStaticMarkup(createElement(PhasesTab, { m }));
+    expect(html).toContain("-0,23\u00a0кВт");
+    expect(html).toContain("мінус — фаза віддає енергію в інвертор");
+  });
+
+  it("does not turn blank grid voltages into a known outage", () => {
+    expect(read({ GridVoltageL1: "  ", GridVoltageL2: "N/A" }).grid.on).toBeNull();
+    expect(read({ GridVoltageL1: "0" }).grid.on).toBe(false);
+    expect(read({ GridVoltageL2: "218" }).grid.on).toBe(true);
+  });
+
+  it("shows individual readings, including zero and a missing phase, instead of an average", () => {
+    const m = read({ GridVoltageL1: "218", GridVoltageL2: "0", GridFrequency: "50.04" });
+    const html = renderToStaticMarkup(createElement(OverviewTab, { m, alerts: [], ended: 0, now, openLog() {} }));
+    expect(html).toMatch(/<dt>L1<\/dt><dd[^>]*>218\u00a0В<\/dd>/);
+    expect(html).toMatch(/<dt>L2<\/dt><dd[^>]*>0\u00a0В<\/dd>/);
+    expect(html).toMatch(/<dt>L3<\/dt><dd[^>]*>—<\/dd>/);
+    expect(html).toContain("Частота: 50,04\u00a0Гц");
+  });
+});

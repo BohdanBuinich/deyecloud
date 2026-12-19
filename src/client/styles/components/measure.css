@@ -1,0 +1,55 @@
+/* Values, bars, tiles, key/value grids, pills. Bars never draw past their track:
+   the share is clamped in code and the track clips. */
+
+.value { white-space: nowrap; }
+.value small { font-size: .56em; font-weight: 600; letter-spacing: 0; color: var(--ink-2); }
+
+/* Tracks */
+.meter, .split, .timeline {
+  position: relative;
+  display: flex;
+  inline-size: 100%;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--track);
+}
+.meter i { display: block; block-size: 100%; border-radius: inherit; background: var(--tone-fill, var(--ok-fill)); transition: inline-size var(--t-slow) var(--ease); }
+.split { gap: 2px; background: none; }
+.split:empty { background: var(--track); }
+.split i { display: block; flex-basis: 0; block-size: 100%; background: var(--tone-fill); }
+.split i:first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
+.split i:last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.timeline i { position: absolute; inset-block: 0; border-radius: 2px; background: var(--tone-fill); }
+.timeline b { position: absolute; inset-block: -2px; inline-size: 2px; margin-inline-start: -1px; background: var(--ink); }
+
+/* Tiles: two side by side, one under the other in a narrow card */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s-2); }
+.tile { min-inline-size: 0; display: grid; gap: var(--s-2); align-content: start; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
+.tile-title { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
+.tile-icon { inline-size: 26px; block-size: 26px; flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--tone-bg); color: var(--tone); --knock: var(--tone-bg); }
+.tile-icon .i { inline-size: 16px; block-size: 16px; }
+.tile-value { font: 700 var(--text-xl)/1.05 var(--font-display); letter-spacing: -.03em; }
+.tile-caption { font-size: var(--text-xs); line-height: 1.35; color: var(--ink-2); }
+
+/* Key / value grid */
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s-2); }
+.kv > div { min-inline-size: 0; padding: var(--s-3) 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+.kv dt { font-size: var(--text-xs); color: var(--ink-2); }
+.kv dd { margin-block-start: 2px; font: 700 var(--text-lg)/1.2 var(--font-display); }
+
+/* Pill: a small labelled fact */
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  background: var(--tone-bg, var(--surface)); color: var(--tone, var(--ink-2));
+  font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
+  --knock: var(--tone-bg, var(--surface));
+}
+.pill .i { inline-size: 14px; block-size: 14px; }
+.pill b { color: var(--ink); font-weight: 650; }
+
+/* Charge change ↑ / ↓ */
+.delta { display: inline-flex; align-items: center; gap: 1px; color: var(--tone); font-weight: 650; }
+.delta .i { inline-size: 13px; block-size: 13px; stroke-width: 2.2; }

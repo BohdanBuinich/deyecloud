@@ -1,6 +1,6 @@
 import { Bot, webhookCallback } from "grammy/web";
-import { formatBuildingCharge, formatBuildingTime, type getBuildingStatus } from "../lib/buildingStatus";
-import { buildingCopy } from "../locales/building";
+import { formatBuildingCharge, formatBuildingTime, type getBuildingStatus } from "../shared/buildingStatus";
+import { buildingCopy } from "../shared/locales/building";
 import card from "./buildingTelegramCard.json";
 import { timingSafeEq } from "./timingSafeEq";
 

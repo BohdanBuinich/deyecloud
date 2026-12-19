@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getBuildingStatus, formatBuildingTime } from "../../lib/buildingStatus";
+import { getBuildingStatus, formatBuildingTime } from "../../shared/buildingStatus";
 import { handleBuildingTelegramWebhook } from "../buildingTelegram";
 import card from "../buildingTelegramCard.json";
 

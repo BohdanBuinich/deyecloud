@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS samples (
   sell_today     REAL,   -- sold/reverse to grid so far today (kWh)
   charge_today   REAL,   -- battery charged so far today (kWh)
   discharge_today REAL,  -- battery discharged so far today (kWh)
-  gen_total      REAL    -- lifetime generation (kWh)
+  gen_total      REAL,   -- lifetime generation (kWh)
+  grid_v         REAL    -- highest grid phase voltage (V); NULL = not reported
 );
 
 -- Daily energy rollup (one row per day) — KEPT FOREVER. Powers month/year charts
@@ -42,7 +43,9 @@ CREATE TABLE IF NOT EXISTS daily (
   charge      REAL,   -- battery charged (kWh)
   discharge   REAL,   -- battery discharged (kWh)
   peak_power  REAL,   -- highest PV power seen that day (W)
-  peak_ts     INTEGER -- when the peak occurred (unix seconds)
+  peak_ts     INTEGER, -- when the peak occurred (unix seconds)
+  outage_min  REAL,    -- minutes without mains (from samples)
+  known_min   REAL     -- minutes the outage figure covers
 );
 
 -- Full inverter telemetry (per-PV-string V/I/P, AC/grid per-phase, temps, freq,

@@ -4,7 +4,7 @@
 // shortly after midnight, but available by 07:41). Retry at most hourly until Deye answers after
 // SETTLE_FINAL_HOUR, when the day's figures are taken as final (an early answer is kept and
 // re-read once after that hour: normally two reads a day). State in meta as {day, at, done}.
-import { addDays, KYIV, siteParts, type SiteTimeZone } from "../lib/siteTime";
+import { addDays, KYIV, siteParts, type SiteTimeZone } from "../shared/siteTime";
 
 type DB = { prepare(sql: string): any };
 export type SettleState = { day: string; at: number; got?: boolean; done: boolean };

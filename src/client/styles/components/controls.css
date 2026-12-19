@@ -1,0 +1,146 @@
+/* Buttons, the segmented switch, the stepper, section tabs, the theme menu and the
+   freshness chip. Every control is at least --tap high, or extends its hit area. */
+
+/* Primary button */
+.btn {
+  min-block-size: 48px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  padding: 0 var(--s-6);
+  border: 0; border-radius: var(--r-md);
+  background: var(--ink); color: var(--bg);
+  font-weight: 650; font-size: var(--text-md);
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:disabled { opacity: .45; }
+.btn.is-quiet { background: var(--surface-2); color: var(--ink); }
+
+/* Text button */
+.btn-link {
+  min-block-size: var(--tap);
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 var(--s-1);
+  border: 0; background: none;
+  color: var(--accent); font-weight: 650; font-size: var(--text-md);
+}
+
+/* Square or round icon button */
+.icon-btn {
+  inline-size: var(--tap); block-size: var(--tap); flex: none;
+  display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink-2);
+}
+.icon-btn:hover:not(:disabled) { color: var(--ink); }
+.icon-btn:disabled { opacity: .35; }
+.icon-btn.round { border-radius: 50%; }
+.icon-btn[aria-expanded="true"] { color: var(--ink); border-color: var(--ink-3); }
+
+/* Segmented switch: one of a few options */
+.segmented {
+  display: flex; gap: 4px; padding: 4px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface);
+}
+.segmented.is-fill { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.segmented button {
+  min-block-size: var(--tap); padding: var(--s-1);
+  border: 0; border-radius: var(--r-sm); background: none;
+  color: var(--ink-2); font-weight: 600; font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.segmented button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+/* Quiet variant inside a card */
+.segmented.is-quiet { border: 0; background: var(--surface-2); margin-block-end: var(--s-3); }
+.segmented.is-quiet button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+@container (max-width: 330px) {
+  .segmented.is-fill.is-quiet { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Stepper: ‹ title › */
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.stepper b { font: 650 var(--text-lg)/1.25 var(--font-display); text-align: center; }
+
+/* Section tabs (inverter): keep every destination visible on narrow screens */
+.sections {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface);
+}
+.sections button {
+  flex: 1 0 auto;
+  min-block-size: var(--tap); padding: 0 var(--s-3);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: var(--r-sm); background: none;
+  color: var(--ink-2); font-weight: 600; font-size: var(--text-sm); white-space: nowrap;
+}
+.sections button[aria-current="true"] { background: var(--ink); color: var(--bg); }
+.badge {
+  min-inline-size: 18px; block-size: 18px; padding: 0 5px;
+  display: inline-grid; place-items: center;
+  border-radius: var(--r-full);
+  background: var(--tone-fill); color: #fff;
+  font: 700 var(--text-2xs)/1 var(--font-display);
+}
+
+/* Toolbar above the inverter sections */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
+.toolbar-actions { display: flex; align-items: center; gap: var(--s-1); }
+
+/* Theme menu */
+.menu-anchor { position: relative; }
+.menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 6px); z-index: var(--z-sheet);
+  min-inline-size: 180px; padding: 6px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--shadow-lg);
+  animation: menu-in var(--t-fast) var(--ease);
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
+.menu [role="group"] + [role="group"] { margin-block-start: var(--s-1); padding-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
+.menu-heading { padding: var(--s-1) var(--s-2); color: var(--ink-2); font-size: var(--text-xs); }
+.menu button {
+  inline-size: 100%; min-block-size: var(--tap);
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: 0 var(--s-3);
+  border: 0; border-radius: var(--r-sm); background: none;
+  font-weight: 550; text-align: start;
+}
+.menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
+.menu-check { margin-inline-start: auto; color: var(--accent); }
+
+/* Freshness: when the last reading came, tap to refresh */
+.fresh {
+  position: relative;
+  min-block-size: 36px;
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  padding: 0 var(--s-3);
+  border: 1px solid var(--line); border-radius: var(--r-full);
+  background: var(--surface);
+  font-size: var(--text-sm); font-weight: 600; white-space: nowrap;
+}
+.fresh::after { content: ""; position: absolute; inset: -4px 0; }  /* 44 px hit area */
+.fresh-dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--ok-fill); animation: pulse 2.4s infinite; }
+.fresh[data-old="true"] { color: var(--stale); }
+.fresh[data-old="true"] .fresh-dot { background: var(--stale-fill); animation: none; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok-fill) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 7px transparent; }
+}
+
+.row-link {
+  inline-size: 100%; min-block-size: var(--tap);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  margin-block-start: var(--s-3); padding: var(--s-3) 0 0;
+  border: 0; border-block-start: 1px solid var(--line); background: none;
+  color: var(--accent); font-weight: 650; font-size: var(--text-md); text-align: start;
+}
+
+.spinner {
+  inline-size: 16px; block-size: 16px; flex: none;
+  border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

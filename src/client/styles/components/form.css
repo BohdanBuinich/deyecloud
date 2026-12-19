@@ -1,0 +1,22 @@
+/* Form fields: visible label, input with its unit, help or error right under it. */
+.form { display: grid; gap: var(--s-5); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: var(--text-md); font-weight: 600; }
+.input {
+  display: flex; align-items: center;
+  min-block-size: 48px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.input:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
+.input input { flex: 1; min-inline-size: 0; padding: 0 14px; block-size: 46px; border: 0; background: none; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
+.input input:focus { outline: none; }
+.input input::placeholder { color: var(--ink-3); }
+.input-unit { flex: none; padding-inline-end: 14px; font-size: var(--text-sm); color: var(--ink-3); }
+.field[data-invalid="true"] .input { border-color: var(--low-fill); }
+.field-help { font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); }
+.field-error { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--low); }
+.form-actions { display: flex; justify-content: flex-end; gap: var(--s-2); }
+.form-actions .btn { flex: 1; }
+@media (min-width: 768px) { .form-actions .btn { flex: 0 1 auto; } }

@@ -1,0 +1,74 @@
+/* Design tokens. Every colour is written once as light-dark(light, dark); the theme
+   only sets color-scheme: "system" follows the OS, data-theme pins light or dark. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Type */
+  --font-display: "Geologica Variable", "Geist Variable", system-ui, sans-serif;
+  --font-text: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-2xs: .6875rem;   /* 11 */
+  --text-xs: .75rem;      /* 12 */
+  --text-sm: .8125rem;    /* 13 */
+  --text-md: .9375rem;    /* 15 */
+  --text-base: 1rem;      /* 16 */
+  --text-lg: 1.0625rem;   /* 17 */
+  --text-xl: 1.5rem;      /* 24 */
+  --text-2xl: 2rem;       /* 32 */
+
+  /* Space (4 px grid) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
+
+  /* Shape */
+  --r-xl: 28px; --r-lg: 24px; --r-md: 16px; --r-sm: 12px; --r-xs: 8px; --r-full: 999px;
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --t-fast: .15s; --t-base: .22s; --t-slow: .6s;
+
+  /* Layers */
+  --z-bar: 10; --z-nav: 20; --z-toast: 30; --z-sheet: 40;
+
+  /* Shell */
+  --page-max: 1240px;     /* wide screens */
+  --column-max: 560px;    /* phones and the single-column tablet layout */
+  --tabbar-h: 0px;        /* set by layout.css on phones */
+  --tap: 44px;            /* smallest touch target */
+  --card-pad: var(--s-5); /* density; layout.css raises it on wide screens */
+  --card-title: var(--text-base);
+
+  /* Colour: surfaces and ink */
+  --bg:        light-dark(#f3f1ec, #0b0d10);
+  --surface:   light-dark(#ffffff, #15181d);
+  --surface-2: light-dark(#f4f2ee, #1d2128);
+  --ink:       light-dark(#15171b, #f1f3f6);
+  --ink-2:     light-dark(#4b515c, #aab2bf);
+  --ink-3:     light-dark(#5f6672, #8b94a3);
+  --line:      light-dark(#e4e1da, #2a2f37);
+  --track:     light-dark(#e6e3dc, #2b3038);
+  --scrim:     light-dark(rgb(20 22 28 / .42), rgb(0 0 0 / .6));
+  --shadow:    0 1px 2px light-dark(rgb(20 20 30 / .05), transparent);
+  --shadow-lg: 0 20px 50px -20px light-dark(rgb(20 20 30 / .35), rgb(0 0 0 / .7));
+
+  /* Colour: interaction */
+  --accent:    light-dark(#2d4bd2, #9fb2ff);
+  --accent-bg: light-dark(#e9edff, #1d2442);
+  --focus:     light-dark(#2d4bd2, #b9c6ff);
+
+  /* Colour: states. text = readable on bg · fill = marks and bars · bg = tinted surface.
+     A state is never shown by colour alone: an icon and words always go with it. */
+  --ok:         light-dark(#0a6b42, #5fe0a5);
+  --ok-fill:    light-dark(#16a56a, #30b878);
+  --ok-bg:      light-dark(#e2f4ea, #0f2a1f);
+  --batt:       light-dark(#8a4a00, #ffc46b);
+  --batt-fill:  light-dark(#f29a0e, #d4860f);
+  --batt-bg:    light-dark(#fff0d9, #33240e);
+  --low:        light-dark(#a8201a, #ff9a90);
+  --low-fill:   light-dark(#e0443c, #f0605a);
+  --low-bg:     light-dark(#fde6e3, #3b1614);
+  --stale:      light-dark(#535b68, #a3acba);
+  --stale-fill: light-dark(#9aa1ad, #6b7482);
+  --stale-bg:   light-dark(#eceae5, #20242b);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

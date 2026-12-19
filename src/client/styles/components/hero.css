@@ -1,0 +1,62 @@
+/* Status hero: is there power, since when, how long the battery lasts. The tone
+   (ok / batt / low / stale) tints the whole card. */
+.hero {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--card-pad);
+  border-radius: var(--r-xl);
+  background: var(--tone-bg);
+  color: var(--ink);
+}
+.hero-head { display: flex; align-items: center; gap: 14px; }
+.hero-icon {
+  inline-size: 48px; block-size: 48px; flex: none;
+  display: grid; place-items: center;
+  border-radius: var(--r-md);
+  background: var(--tone-fill); color: #fff;
+  --knock: var(--tone-fill);
+}
+.hero[data-tone="stale"] .hero-icon { background: var(--surface); color: var(--stale); --knock: var(--surface); }
+.hero-icon .i { inline-size: 26px; block-size: 26px; }
+.hero-title { font: 700 var(--text-2xl)/1.05 var(--font-display); letter-spacing: -.03em; }
+.hero-sub { margin-block-start: 4px; font-size: var(--text-md); color: var(--ink-2); }
+.hero-sub b { color: var(--ink); font-weight: 650; }
+
+/* Ring and forecast side by side; stacked in a very narrow card */
+.hero-body { display: flex; align-items: center; gap: var(--s-5); }
+.ring { position: relative; inline-size: 124px; block-size: 124px; flex: none; }
+.ring svg { inline-size: 100%; block-size: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: color-mix(in srgb, var(--tone-fill) 18%, var(--surface)); stroke-width: 12; }
+.ring-fill { fill: none; stroke: var(--tone-fill); stroke-width: 12; stroke-linecap: round; transition: stroke-dasharray var(--t-slow) var(--ease); }
+.ring.is-dim .ring-fill { stroke: var(--stale-fill); }
+.ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.ring-label strong { font: 700 2.125rem/1 var(--font-display); letter-spacing: -.04em; }
+.ring-label strong.is-3 { font-size: 1.75rem; }
+.ring-label small { font-size: .5em; font-weight: 650; }
+.ring-label span { margin-block-start: 2px; font-size: var(--text-xs); color: var(--ink-2); }
+
+.fact { min-inline-size: 0; display: grid; gap: 2px; }
+.fact-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
+.fact-label .i { inline-size: 16px; block-size: 16px; color: var(--tone); }
+.fact-value { font: 700 var(--text-xl)/1.15 var(--font-display); letter-spacing: -.02em; }
+.fact-note { font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
+
+.hero-note {
+  display: flex; align-items: flex-start; gap: var(--s-2);
+  padding: var(--s-3) 14px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  font-size: var(--text-md); line-height: 1.4;
+}
+.hero-note > .i { margin-block-start: 1px; color: var(--tone); }
+
+@container (max-width: 300px) {
+  .hero-body { flex-direction: column; align-items: flex-start; }
+  .hero-title { font-size: 1.75rem; }
+}
+@container (min-width: 440px) {
+  .hero-title { font-size: 2.25rem; }
+  .ring { inline-size: 140px; block-size: 140px; }
+  .fact-value { font-size: 1.75rem; }
+}

@@ -5,7 +5,7 @@
 // certified record, so any day it reports with real figures that D1 lacks or holds differently is
 // rewritten. A Deye item with every figure 0 is a placeholder (pre-install / not yet published),
 // never a reason to overwrite. State in meta 'month_check' = {ym, at, done}.
-import { addDays, KYIV, calendarDayMs, dayAt, monthBounds, siteParts, type SiteTimeZone } from "../lib/siteTime";
+import { addDays, KYIV, calendarDayMs, dayAt, monthBounds, siteParts, type SiteTimeZone } from "../shared/siteTime";
 
 type DB = { prepare(sql: string): any };
 export type DayTotals = { day: string; gen: number; use: number; buy: number; sell: number; charge: number; discharge: number };

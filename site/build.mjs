@@ -86,7 +86,7 @@ function layout({ title, route, content, file, hasDiagram, notFound = false }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(route || notFound ? `${title} · Deye Solar Monitor` : title)}</title>
+  <title>${escapeHtml(route || notFound ? `${title} · Deye Backup Power Monitor` : title)}</title>
   ${notFound ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escapeHtml(new URL(route, site).href)}">`}
   <link rel="stylesheet" href="${escapeHtml(styleUrl)}">
 </head>
@@ -94,7 +94,7 @@ function layout({ title, route, content, file, hasDiagram, notFound = false }) {
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="frame header-inner">
-      <a class="brand" href="${url("")}">Deye Solar Monitor</a>
+      <a class="brand" href="${url("")}">Deye Backup Power Monitor</a>
       <nav aria-label="Main navigation">
         ${pages.map((page) => `<a href="${url(page.route)}"${file === page.file ? ' aria-current="page"' : ""}>${page.label}</a>`).join("\n        ")}
         <a href="${escapeHtml(repository)}">GitHub</a>
@@ -159,7 +159,7 @@ write("en/index.html", `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="0; url=../">
   <link rel="canonical" href="${escapeHtml(site.href)}">
-  <title>Documentation moved · Deye Solar Monitor</title>
+  <title>Documentation moved · Deye Backup Power Monitor</title>
 </head>
 <body>
   <main><p>The English documentation has moved to the <a href="../">project home</a>.</p></main>

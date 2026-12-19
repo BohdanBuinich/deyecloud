@@ -23,11 +23,9 @@
     }
   ],
   "vars": {
-    "BUILDING_MODE": "1",
     "SITE_TIME_ZONE": "Europe/Kyiv",
     // Region endpoint — switch to us1-developer… etc. if your Deye account is not in the EU region
     "DEYE_BASE_URL": "https://eu1-developer.deyecloud.com/v1.0"
     // DEYE_APP_ID, DEYE_EMAIL + the secrets are set per-Worker (dashboard / Deploy-button prompt), never committed.
-    // Station id, coordinates, capacity & place auto-discover from Deye and cache in D1.
   }
 }

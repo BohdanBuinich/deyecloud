@@ -1,7 +1,7 @@
 // Pending data gap, kept in meta as {from, to, at, until}: the newest sample before the gap,
 // the first one after it, the last refill attempt and when to give up (24 h). The logger often
 // uploads its buffer minutes or hours after it reconnects, so the first refill can find nothing.
-import { KYIV, dayAt, type SiteTimeZone } from "../lib/siteTime";
+import { KYIV, dayAt, type SiteTimeZone } from "../shared/siteTime";
 
 type DB = { prepare(sql: string): any };
 export type PendingGap = { from: number; to: number; at: number; until: number };

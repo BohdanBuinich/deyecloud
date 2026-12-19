@@ -1,0 +1,18 @@
+import type { ReactNode } from "react";
+
+/** A titled surface. `aside` sits at the end of the title row (a date, a unit, a count). */
+export function Card({ title, aside, children, className = "", labelId }: {
+  title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; labelId?: string;
+}) {
+  return (
+    <section className={`card ${className}`} aria-labelledby={title ? labelId : undefined}>
+      {title != null && (
+        <header className="card-head">
+          <h3 id={labelId}>{title}</h3>
+          {aside != null && <span className="card-aside">{aside}</span>}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}

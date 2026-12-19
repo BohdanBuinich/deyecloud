@@ -1,0 +1,74 @@
+/* Charts: the readout, the plot (drawn at real pixel size), legend and data table.
+   Colours: grid = green, battery = amber, no-mains = amber tint, missing = hatch. */
+
+.chart-box { min-inline-size: 0; margin-block-start: var(--s-4); }
+.chart { margin: 0; }
+
+/* Readout: fixed shape so the card never jumps while scrubbing */
+.readout { min-block-size: 112px; display: grid; gap: 6px; align-content: start; padding: var(--s-3) 14px; border-radius: var(--r-md); background: var(--surface-2); }
+.readout-top { min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.readout-title { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--text-sm) var(--font-text); color: var(--ink-2); }
+.readout-title .i { inline-size: 15px; block-size: 15px; }
+.readout-value { font: 700 1.75rem/1 var(--font-display); letter-spacing: -.03em; }
+.readout-value small { font-size: .5em; }
+.readout-none { font-size: var(--text-lg); color: var(--ink-3); font-weight: 600; letter-spacing: 0; }
+.readout-keys { display: flex; flex-wrap: wrap; gap: 2px var(--s-5); font-size: var(--text-sm); color: var(--ink-2); }
+.readout-keys span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.readout-keys b { color: var(--ink); font-weight: 650; }
+
+/* Legend keys (also used by the readout) */
+.key { display: inline-block; inline-size: 12px; block-size: 12px; flex: none; border-radius: 3px; }
+.key[data-key="ok"] { background: var(--ok-fill); }
+.key[data-key="batt"] { background: var(--batt-fill); }
+.key[data-key="off"] { background: color-mix(in srgb, var(--batt-fill) 22%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--batt-fill) 45%, transparent); }
+.key[data-key="line"], .key[data-key="avg"] { block-size: 2px; border-radius: 1px; background: var(--ink); }
+.key[data-key="avg"] { background: var(--ink-3); }
+.readout-keys .key { inline-size: 14px; block-size: 3px; border-radius: 2px; }
+
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-4); margin-block-start: var(--s-2); font-size: var(--text-xs); color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.legend-unit { margin-inline-start: auto; color: var(--ink-3); }
+
+/* Plot */
+.plot {
+  display: block; inline-size: 100%; block-size: auto;
+  margin-block-start: var(--s-2);
+  overflow: visible;
+  touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none;
+}
+.plot:focus-visible { outline-offset: 4px; }
+.plot text { font: 500 11px var(--font-text); fill: var(--ink-3); }
+.plot .plot-title { font-weight: 600; fill: var(--ink-2); }
+.plot .now-label { font-weight: 700; fill: var(--ink-2); }
+.plot .avg-label { font-weight: 600; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+
+.grid-line { stroke: var(--line); stroke-width: 1; }
+.grid-line.is-base { stroke: var(--track); stroke-width: 1.5; }
+.future { fill: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+.band-off { fill: color-mix(in srgb, var(--batt-fill) 16%, transparent); }
+.hatch { stroke: var(--stale-fill); stroke-width: 1.6; }
+.band-none { opacity: .55; }
+.soc-area { fill: color-mix(in srgb, var(--ink) 5%, transparent); }
+.soc-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.limit-line { stroke: var(--batt-fill); stroke-width: 1; stroke-dasharray: 4 4; }
+.avg-line { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.now-line { stroke: var(--ink-3); stroke-width: 1; }
+
+.bar { fill: var(--tone-fill); }
+.bar-group { opacity: .5; transition: opacity var(--t-fast) var(--ease); }
+.bar-group.is-sel { opacity: 1; }
+
+.cursor line { stroke: var(--ink); stroke-width: 1.5; }
+.cursor circle { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
+
+/* Data table behind a disclosure */
+.data-table { margin-block-start: var(--s-3); }
+.data-table summary { min-block-size: var(--tap); display: inline-flex; align-items: center; gap: var(--s-2); color: var(--accent); font-weight: 650; font-size: var(--text-md); }
+.table-scroll { max-block-size: 320px; overflow: auto; margin-block-start: var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--line); }
+.table-scroll table { inline-size: 100%; font-size: var(--text-sm); }
+.table-scroll th, .table-scroll td { padding: 8px 12px; text-align: end; white-space: nowrap; border-block-end: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.table-scroll th:first-child { text-align: start; }
+.table-scroll thead th { position: sticky; inset-block-start: 0; background: var(--surface-2); color: var(--ink-2); font-weight: 600; }
+.table-scroll tbody th { font-weight: 600; }
+.table-scroll tr:last-child > * { border-block-end: 0; }

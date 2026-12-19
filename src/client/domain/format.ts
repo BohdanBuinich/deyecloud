@@ -1,0 +1,92 @@
+import { SITE_TIME_ZONE } from "../../shared/format";
+import { localeSettings, type AppLocale } from "../../shared/locales/config";
+import { addDays, dayAt, dayBounds, siteHourStart, siteParts } from "../../shared/siteTime";
+
+export const TZ = SITE_TIME_ZONE;
+const NBSP = "\u00a0";
+
+const formatters = new Map<AppLocale, ReturnType<typeof createFormat>>();
+
+export function formatFor(locale: AppLocale) {
+  const existing = formatters.get(locale);
+  if (existing) return existing;
+  const format = createFormat(locale);
+  formatters.set(locale, format);
+  return format;
+}
+
+function createFormat(locale: AppLocale) {
+  const { intl, powerUnits, durationUnits } = localeSettings[locale];
+  const nf = (options: Intl.NumberFormatOptions) => new Intl.NumberFormat(intl, options);
+  const date = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intl, { ...options, timeZone: "UTC" }).format;
+  const k0 = nf({ maximumFractionDigits: 0 });
+  const k1 = nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const k2 = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const kw = nf({ minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const axisN = nf({ useGrouping: false, maximumFractionDigits: 1 });
+  const measurementNumber = nf({ maximumFractionDigits: 8 });
+  const longDay = date({ day: "numeric", month: "long" });
+  const shortDay = date({ day: "numeric", month: "short" });
+  const weekday = date({ weekday: "short" });
+  const monthYear = date({ month: "long", year: "numeric" });
+  const monthLong = date({ month: "long" });
+  const monthAbbr = date({ month: "short" });
+  const relative = new Intl.RelativeTimeFormat(intl, { numeric: "auto" });
+  const capital = (value: string) => value[0].toLocaleUpperCase(intl) + value.slice(1);
+  const dayLabel = (day: string) => longDay(dayDate(day));
+  const dur = (min: number) => {
+    const m = Math.max(0, Math.round(min));
+    const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
+    const [day, hour, minute] = durationUnits;
+    const part = (n: number, unit: string) => `${k0.format(n)}${NBSP}${unit}`;
+    return (d ? [part(d, day), h ? part(h, hour) : ""] : h ? [part(h, hour), r ? part(r, minute) : ""] : [part(r, minute)]).filter(Boolean).join(NBSP);
+  };
+  return {
+    k0, k1, k2, kw, axisN, dayLabel, dur,
+    money: nf({ style: "currency", currency: "UAH", maximumFractionDigits: 0 }),
+    tariff: nf({ style: "currency", currency: "UAH", maximumFractionDigits: 2 }),
+    inputNumber: nf({ useGrouping: false, maximumFractionDigits: 12 }),
+    measurement: (value: string) => value.trim() && Number.isFinite(Number(value)) ? measurementNumber.format(Number(value)) : value,
+    z1: (v: number) => v < 0.05 ? "0" : k1.format(v),
+    kwText: (w: number) => `${kw.format(w / 1000)}${NBSP}${powerUnits.kw}`,
+    dayShort: (day: string) => shortDay(dayDate(day)).replace(/\.$/, ""),
+    dayLabelWeek: (day: string) => `${dayLabel(day)}, ${weekday(dayDate(day)).toLocaleLowerCase(intl)}`,
+    monthLabel: (day: string) => capital(monthYear(dayDate(day))),
+    monthName: (m: number) => capital(monthLong(Date.UTC(2000, m - 1, 1))),
+    monthShort: (m: number) => monthAbbr(Date.UTC(2000, m - 1, 1)).replace(/\.$/, ""),
+    relDay: (day: string) => day === today() ? capital(relative.format(0, "day"))
+      : day === addDays(today(), -1) ? capital(relative.format(-1, "day")) : dayLabel(day),
+    whenText: (ts: number) => dayOf(ts) === today() ? hhmm(ts) : `${dayLabel(dayOf(ts))}, ${hhmm(ts)}`,
+  };
+}
+
+/** value / max as a 0…1 share, safe for zero, negative and missing values. */
+export const share = (value: number | null | undefined, max: number | null | undefined): number => {
+  if (value == null || !max || !Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0;
+  return Math.min(1, Math.max(0, value / max));
+};
+
+/* ── Station calendar ── */
+
+/** Clock time at the station: "16:10". */
+export const hhmm = (ts: number) => siteParts(ts, TZ).time.slice(0, 5);
+/** Station-local day of a timestamp: "2026-12-19". */
+export const dayOf = (ts: number) => dayAt(ts, TZ);
+export const today = () => dayOf(Date.now() / 1000);
+export const shiftDay = addDays;
+
+const ymd = (day: string) => day.split("-").map(Number) as [number, number, number];
+const dayDate = (day: string) => { const [y, m, d] = ymd(day); return Date.UTC(y, m - 1, d); };
+
+
+/** Real hour boundaries of a station-local day (23 or 25 on a clock change). */
+export function hourStarts(day: string): { starts: number[]; end: number } {
+  const [from, end] = dayBounds(day, TZ);
+  const starts: number[] = [];
+  for (let h = 0; h < 24; h++) {
+    const t = siteHourStart(day, h, TZ);
+    if (t >= from && t < end && !starts.includes(t)) starts.push(t);
+  }
+  return { starts: starts.sort((a, b) => a - b), end };
+}
+export const daysInMonth = (day: string) => { const [y, m] = ymd(day); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };

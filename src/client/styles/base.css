@@ -1,0 +1,43 @@
+/* Element defaults, the tone system and small utilities. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; }
+body {
+  font: 400 var(--text-base)/1.5 var(--font-text);
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, dl, dd, figure, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button:disabled { cursor: default; }
+summary { cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+table { border-collapse: collapse; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--r-xs); }
+[tabindex="-1"]:focus { outline: none; }
+
+/* Tones: one attribute sets the colour family for whatever uses --tone*. */
+[data-tone="ok"]     { --tone: var(--ok);     --tone-fill: var(--ok-fill);     --tone-bg: var(--ok-bg); }
+[data-tone="batt"]   { --tone: var(--batt);   --tone-fill: var(--batt-fill);   --tone-bg: var(--batt-bg); }
+[data-tone="low"]    { --tone: var(--low);    --tone-fill: var(--low-fill);    --tone-bg: var(--low-bg); }
+[data-tone="stale"]  { --tone: var(--stale);  --tone-fill: var(--stale-fill);  --tone-bg: var(--stale-bg); }
+[data-tone="accent"] { --tone: var(--accent); --tone-fill: var(--accent);      --tone-bg: var(--accent-bg); }
+
+/* Icons: 24 grid, 1.75 stroke. Decorative; the text next to them carries meaning. */
+.i { inline-size: 1.25em; block-size: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.22em; }
+
+/* Numbers line up in columns and use the display face. */
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* Visible to screen readers only. */
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.muted { color: var(--ink-3); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

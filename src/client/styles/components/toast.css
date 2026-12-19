@@ -1,0 +1,21 @@
+/* Toast: one short message above the tab bar (phones) or at the bottom (wide). */
+.toast-region {
+  position: fixed; inset-inline: 0; inset-block-end: calc(var(--tabbar-h) + var(--s-3));
+  z-index: var(--z-toast);
+  display: grid; justify-items: center;
+  padding-inline: var(--s-4);
+  pointer-events: none;
+}
+.toast {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  max-inline-size: 420px;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--ink); color: var(--bg);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-md); font-weight: 600;
+  pointer-events: auto;
+  animation: rise var(--t-base) var(--ease);
+}
+.toast .i { color: var(--tone-fill); }
+@media (min-width: 768px) { .toast-region { inset-block-end: var(--s-6); } }

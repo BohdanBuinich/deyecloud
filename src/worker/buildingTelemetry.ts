@@ -1,5 +1,5 @@
-import type { BuildingReading } from "../lib/buildingStatus";
-import { isObservationTimeValid } from "../lib/freeze";
+import type { BuildingReading } from "../shared/buildingStatus";
+import { isObservationTimeValid } from "../shared/freeze";
 
 const keyFor = (stationId: string) => `building_reading:${stationId}`;
 
@@ -12,7 +12,7 @@ export async function ensureBuildingDatabase(db: D1Database, stationId: string, 
   if (!row) {
     await db.prepare(`INSERT INTO meta (k,v) SELECT 'building_database', ?
       WHERE NOT EXISTS (SELECT 1 FROM samples) AND NOT EXISTS (SELECT 1 FROM daily)
-        AND NOT EXISTS (SELECT 1 FROM device_samples) AND NOT EXISTS (SELECT 1 FROM forecast_log)
+        AND NOT EXISTS (SELECT 1 FROM device_samples)
       ON CONFLICT(k) DO NOTHING`).bind(scope).run();
     row = await db.prepare("SELECT v FROM meta WHERE k='building_database'").first<{ v: string }>();
   }
@@ -21,9 +21,9 @@ export async function ensureBuildingDatabase(db: D1Database, stationId: string, 
 }
 
 export function storeBuildingReading(db: D1Database, stationId: string, reading: BuildingReading, now: number): D1PreparedStatement | null {
-  const { observedAt, soc, socKnown, battPower, usePower } = reading;
+  const { observedAt, soc, socKnown, battPower, usePower, gridPower, gridV } = reading;
   if (!isObservationTimeValid(observedAt, now)) return null;
-  const value = JSON.stringify({ observedAt, soc, socKnown, battPower, usePower });
+  const value = JSON.stringify({ observedAt, soc, socKnown, battPower, usePower, gridPower, gridV });
   return db.prepare(`INSERT INTO meta (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v
     WHERE CASE WHEN json_valid(meta.v) THEN COALESCE(json_extract(meta.v, '$.observedAt'), 0) ELSE 0 END <= ?`)
     .bind(keyFor(stationId), value, observedAt);

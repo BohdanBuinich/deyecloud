@@ -16,21 +16,7 @@ DEYE_STATION_ID=
 # stay silent; relative phase-balance checks still run. Never inferred from data.
 GRID_NOMINAL_V=
 GRID_NOMINAL_HZ=
-# Outbound alerts — optional; unset = no alerts. Discord-compatible webhook and/or
-# Telegram bot. Rules: inverter offline, Deye unreachable 3 ticks, ≈0 W in the
-# site's peak-sun window 3 ticks, grid voltage lost under load, battery below
-# ALERT_SOC_MIN, and warn-level health findings. Test: POST /api/_alert_test
-ALERT_WEBHOOK_URL=
-TELEGRAM_BOT_TOKEN=
-TELEGRAM_CHAT_ID=
-# Building status bot, separate from the legacy alert integration above.
+# Optional private-group Telegram status card.
 TELEGRAM_BUILDING_BOT_TOKEN=
 TELEGRAM_BUILDING_GROUP_ID=
 TELEGRAM_BUILDING_WEBHOOK_SECRET=
-ALERT_SOC_MIN=
-ALERT_REPEAT_MIN=
-# Analysis findings (phase balance, battery channel sharing…) are advice, not events —
-# they stay in the app and are NOT pushed unless ALERT_HEURISTICS=1.
-ALERT_HEURISTICS=
-# Silence individual rules: offline, poll_failed, no_production, grid_out, soc_low, deye:, attention
-ALERT_MUTE=

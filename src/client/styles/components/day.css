@@ -1,0 +1,36 @@
+/* A day's outages and the history rankings. */
+
+.outages { display: grid; }
+.outages li { display: grid; gap: var(--s-2); padding-block: 14px; border-block-start: 1px solid var(--line); }
+.outages li:first-child { padding-block-start: 0; border: 0; }
+.outages li:last-child { padding-block-end: 0; }
+.outage-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-2); font: 650 var(--text-lg)/1.2 var(--font-display); }
+.outage-head > :last-child { color: var(--batt); }
+.outage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-4); font-size: var(--text-sm); color: var(--ink-2); }
+.outage-meta > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.outage-meta .i { inline-size: 15px; block-size: 15px; color: var(--ink-3); }
+.outage-meta b { color: var(--ink); font-weight: 650; }
+
+.live-chip {
+  padding: 2px 8px 2px 6px;
+  border-radius: var(--r-full);
+  background: var(--batt-bg); color: var(--batt);
+  font-weight: 650;
+}
+.pulse { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--batt-fill); animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 50% { opacity: .35; } }
+
+/* Ranking of the longest outages (month / year) */
+.ranking { display: grid; gap: 14px; }
+.ranking li { display: flex; align-items: center; gap: var(--s-3); }
+.rank {
+  inline-size: 28px; block-size: 28px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2); color: var(--ink-2);
+  font-size: var(--text-sm); font-weight: 700;
+}
+.ranking li:first-child .rank { background: var(--batt-bg); color: var(--batt); }
+.ranking-main { flex: 1; min-inline-size: 0; display: grid; gap: 6px; }
+.ranking-head { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--text-md); font-weight: 600; }
+.ranking-head small { color: var(--ink-3); font-weight: 500; }

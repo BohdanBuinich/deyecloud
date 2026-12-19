@@ -1,0 +1,108 @@
+import { useI18n } from "../../i18n/Locale";
+/* The answer first: is there power, since when, and how long the battery lasts. */
+import type { NowState } from "../../domain/now";
+import { hhmm } from "../../domain/format";
+import { Icon, type IconName } from "../../ui/Icon";
+import { Skeleton } from "../../ui/States";
+
+function ChargeRing({ soc, caption, dim }: { soc: number | null; caption: string; dim?: boolean }) {
+  const { t: msg } = useI18n();
+  const R = 52, C = 2 * Math.PI * R;
+  const pct = soc == null ? null : Math.round(soc);
+  return (
+    <div className={`ring${dim ? " is-dim" : ""}`} role="img" aria-label={pct == null ? msg("now.unknownCharge") : msg("now.charge", { charge: pct })}>
+      <svg viewBox="0 0 124 124" aria-hidden="true">
+        <circle className="ring-track" cx="62" cy="62" r={R} />
+        {pct != null && <circle className="ring-fill" cx="62" cy="62" r={R} strokeDasharray={`${(C * pct) / 100} ${C}`} />}
+      </svg>
+      <div className="ring-label" aria-hidden="true">
+        <strong className={`num${pct != null && pct >= 100 ? " is-3" : ""}`}>{pct != null ? <>{pct}<small>%</small></> : "—"}</strong>
+        <span>{caption}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The forecast column: a label, one big value, one line of context. */
+function Fact({ icon, label, value, note }: { icon?: IconName; label: string; value: string; note?: string }) {
+  return (
+    <div className="fact">
+      <p className="fact-label">{icon && <Icon name={icon} />}{label}</p>
+      <p className="fact-value num">{value}</p>
+      {note && <p className="fact-note">{note}</p>}
+    </div>
+  );
+}
+
+const ABOUT = "≈\u00a0";
+
+function ForecastFact({ s }: { s: NowState }) {
+  const { t: msg, format: { dur, kwText } } = useI18n();
+  const f = s.forecast;
+  if (s.gridOn === false) {
+    if (f.empty) return <Fact icon="battery" label={msg("now.estimatedUntil")} value={`${ABOUT}${hhmm(f.empty.at)}`} note={msg("now.remaining", { duration: dur(f.empty.hours * 60) })} />;
+    return <Fact icon="battery" label={msg("flow.fromBattery")} value={s.battW != null && s.battW > 30 ? kwText(s.battW) : "—"} note={msg("now.noEstimate")} />;
+  }
+  if (f.full) return <Fact icon="up" label={msg("now.fullAt")} value={`${ABOUT}${hhmm(f.full.at)}`} note={f.reserve ? msg("now.reserveEstimate", { duration: dur(f.reserve.hours * 60) }) : undefined} />;
+  if (f.reserve) return <Fact icon="battery" label={msg("now.reserve")} value={`${ABOUT}${dur(f.reserve.hours * 60)}`} note={msg("now.atCurrentUsage")} />;
+  return <Fact icon="battery" label={msg("common.battery")} value={s.soc != null && s.soc >= 99 ? msg("now.full") : msg("now.standby")} />;
+}
+
+export function StatusHero({ s, now, offline }: { s: NowState; now: number; offline: boolean }) {
+  const { t: msg, format: { whenText, dur } } = useI18n();
+  if (s.kind === "empty") {
+    return (
+      <section className="hero" data-tone="stale" aria-labelledby="hero-title">
+        <div className="hero-head">
+          <span className="hero-icon"><Icon name={offline ? "offline" : "clock"} /></span>
+          <div>
+            <h2 className="hero-title" id="hero-title">{offline ? msg("now.offline") : msg("now.waiting")}</h2>
+            <p className="hero-sub">{offline ? msg("now.serverUnavailable") : msg("now.firstReading")}</p>
+          </div>
+        </div>
+        {!offline && <Skeleton height={124} />}
+      </section>
+    );
+  }
+
+  const at = s.observedAt != null ? hhmm(s.observedAt) : "—";
+  if (s.kind === "stale" || offline) {
+    return (
+      <section className="hero" data-tone="stale" aria-labelledby="hero-title">
+        <div className="hero-head">
+          <span className="hero-icon"><Icon name="offline" /></span>
+          <div>
+            <h2 className="hero-title" id="hero-title">{msg("now.offline")}</h2>
+            <p className="hero-sub">{msg("now.lastPrefix")}<b>{at}</b></p>
+          </div>
+        </div>
+        <div className="hero-body">
+          <ChargeRing soc={s.soc} caption={msg("common.atTime", { time: at })} dim />
+          <Fact label={msg("now.currentGrid")} value={msg("now.unknown")} note={s.gridOn == null ? undefined : msg(s.gridOn ? "now.gridWasOn" : "now.gridWasOff", { time: at })} />
+        </div>
+        <p className="hero-note"><Icon name="refresh" /><span>{offline ? msg("now.retryWhenOnline") : msg("now.retryWhenInverterOnline")}</span></p>
+      </section>
+    );
+  }
+
+  const off = s.gridOn === false;
+  return (
+    <section className="hero" data-tone={s.tone} aria-labelledby="hero-title">
+      <div className="hero-head">
+        <span className="hero-icon"><Icon name={off ? "pylonOff" : "pylon"} /></span>
+        <div>
+          <p className="sr">{msg("now.buildingStatus")}</p>
+          <h2 className="hero-title" id="hero-title">{s.gridOn == null ? msg("now.unknownGrid") : off ? msg("now.gridOff") : msg("now.gridOn")}</h2>
+          {s.since != null && <p className="hero-sub">{msg("now.since", { time: whenText(s.since), duration: dur((now - s.since) / 60) })}</p>}
+        </div>
+      </div>
+      <div className="hero-body">
+        <ChargeRing soc={s.soc} caption={msg("chart.charge")} />
+        <ForecastFact s={s} />
+      </div>
+      {s.tone === "low" && (
+        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {s.forecast.empty ? msg("now.lowChargeEta", { approx: ABOUT, time: hhmm(s.forecast.empty.at) }) : msg("now.saveEnergy")}</span></p>
+      )}
+    </section>
+  );
+}

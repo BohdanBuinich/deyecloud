@@ -1,0 +1,28 @@
+/* Deye Monitor — styles.
+   Order of the cascade, lowest first:
+     tokens      design values (colour, type, space, motion)
+     base        element defaults, tones, utilities
+     layout      the shell and the screen grids — the only place with viewport breakpoints
+     components  one file per component; they adapt to their container, not the viewport */
+@layer tokens, base, layout, components;
+
+@import "@fontsource-variable/geologica/index.css";
+@import "@fontsource-variable/geist/index.css";
+
+@import "./tokens.css" layer(tokens);
+@import "./base.css" layer(base);
+@import "./layout.css" layer(layout);
+
+@import "./components/controls.css" layer(components);
+@import "./components/card.css" layer(components);
+@import "./components/measure.css" layer(components);
+@import "./components/states.css" layer(components);
+@import "./components/chart.css" layer(components);
+@import "./components/hero.css" layer(components);
+@import "./components/flow.css" layer(components);
+@import "./components/day.css" layer(components);
+@import "./components/inverter.css" layer(components);
+@import "./components/sheet.css" layer(components);
+@import "./components/form.css" layer(components);
+@import "./components/pin.css" layer(components);
+@import "./components/toast.css" layer(components);

@@ -1,0 +1,31 @@
+/* Power flow: sources → inverter → building. A live wire carries a moving dash. */
+.flow-diagram { display: block; inline-size: 100%; max-inline-size: 420px; block-size: auto; margin-inline: auto; overflow: visible; }
+
+.wire-track { fill: none; stroke: var(--track); stroke-width: 4; stroke-linecap: round; }
+.wire[data-on="true"] .wire-track { stroke: color-mix(in srgb, var(--tone-fill) 28%, var(--track)); }
+.wire-flow {
+  fill: none; stroke: var(--tone-fill); stroke-width: 4; stroke-linecap: round;
+  stroke-dasharray: 2 12;
+  animation: flow var(--dur, 1s) linear infinite;
+}
+@keyframes flow { to { stroke-dashoffset: -14; } }
+
+.node-disc { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; transition: fill var(--t-base) var(--ease); }
+.node .i { color: var(--ink-3); }
+.node[data-on="true"] .node-disc { fill: var(--tone-bg); stroke: color-mix(in srgb, var(--tone-fill) 45%, transparent); }
+.node[data-on="true"] .i { color: var(--tone); }
+.node-label, .node-sub, .amount { text-anchor: middle; }
+.node-label { font: 650 13px var(--font-text); fill: var(--ink); }
+.node-sub { font: 500 12px var(--font-text); fill: var(--ink-2); }
+.amount { font: 700 13px var(--font-display); fill: var(--ink); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+
+.hub { fill: var(--ink); }
+.hub + .i { color: var(--bg); }
+
+.flow-caption {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--s-4);
+  margin-block-start: var(--s-3); padding-block-start: var(--s-3);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--text-md); color: var(--ink-2);
+}
+.flow-caption b { color: var(--ink); font-weight: 650; }

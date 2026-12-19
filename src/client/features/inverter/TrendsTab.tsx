@@ -1,0 +1,67 @@
+import { useI18n } from "../../i18n/Locale";
+/* Інвертор → Тренди: one measure at a time over 24 h / 7 / 30 days. */
+import { useState } from "react";
+import { getDeviceHistory, type TrendSeries } from "../../api/endpoints";
+import { hhmm } from "../../domain/format";
+import type { MessageId } from "../../i18n/catalog";
+import { TrendChart } from "../../charts/TrendChart";
+import { Card } from "../../ui/Card";
+import { Segmented } from "../../ui/Controls";
+import { useLoad } from "../../ui/hooks";
+import { KeyValues } from "../../ui/Measure";
+import { Failed, Skeleton } from "../../ui/States";
+import { GRID_ON_V } from "../../../shared/power";
+
+interface Metric { id: string; key: string; chip: MessageId; name: MessageId; unit: "volts" | "%" | "°C"; range?: [number, number]; offBelow?: number; decimals?: 1 }
+const METRICS: Metric[] = [
+  { id: "soc", key: "SOC", chip: "common.charge", name: "trend.batteryCharge", unit: "%", range: [0, 100] },
+  { id: "grid", key: "GridVoltageL1", chip: "common.grid", name: "trend.gridVoltage", unit: "volts", range: [0, 260], offBelow: GRID_ON_V },
+  { id: "bv", key: "BatteryVoltage", chip: "common.battery", name: "trend.batteryVoltage", unit: "volts", decimals: 1 },
+  { id: "temp", key: "AC Temperature", chip: "trend.tempShort", name: "trend.inverterTemp", unit: "°C" },
+];
+const KEYS = [...METRICS.map((m) => m.key), "Temperature- Battery"];
+const RANGES = [[1, "trend.lastDay"], [7, "trend.lastWeek"], [30, "trend.lastMonth"]] as const;
+
+/** The lowest or highest bucket of a series, optionally ignoring values below `floor`. */
+function extreme(s: TrendSeries | undefined, kind: "min" | "max", floor = -Infinity) {
+  const ps = (s?.points ?? []).filter((p) => p[kind] >= floor);
+  return ps.length ? ps.reduce((a, b) => (kind === "min" ? (b.min < a.min ? b : a) : b.max > a.max ? b : a)) : null;
+}
+
+export function TrendsTab({ sn }: { sn: string }) {
+  const { t: msg, format: { k0, k1 } } = useI18n();
+  const [days, setDays] = useState<number>(1);
+  const [id, setId] = useState("soc");
+  const { data, error, reload } = useLoad(() => getDeviceHistory(sn, days, KEYS), `trend:${sn}:${days}`, days === 1 ? 10 * 60_000 : 0);
+  const m = METRICS.find((x) => x.id === id)!;
+  const name = msg(m.name), unit = m.unit === "volts" ? msg("unit.v") : m.unit;
+  const s = (key: string) => data?.series[key];
+  const stepMin = data ? Math.round(data.bucketSeconds / 60) : 15;
+  const lowSoc = extreme(s("SOC"), "min"), tInv = extreme(s("AC Temperature"), "max"), tBat = extreme(s("Temperature- Battery"), "max"), gMin = extreme(s("GridVoltageL1"), "min", GRID_ON_V);
+  const at = (t: number) => (days === 1 ? ` · ${hhmm(t)}` : "");
+
+  return (
+    <>
+      <Segmented label={msg("common.period")} options={RANGES.map(([days, label]) => [days, msg(label)] as const)} value={days} onChange={setDays} className="span-all" />
+      <Card className="span-all">
+        <Segmented label={msg("trend.metric")} options={METRICS.map((x) => [x.id, msg(x.chip)] as const)} value={id} onChange={setId} className="is-quiet" />
+        {!data ? (error ? <Failed retry={reload} /> : <Skeleton height={260} />) : (
+          <>
+            <TrendChart name={name} unit={unit} points={(s(m.key)?.points ?? []).map((p) => ({ t: p.t, v: p.avg }))} fmt={m.decimals ? k1.format : k0.format} days={days} range={m.range} offBelow={m.offBelow} />
+            <p className="foot">{name}, {unit}{msg("trend.averaged")}{stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })}</p>
+          </>
+        )}
+      </Card>
+      {data && (
+        <Card title={msg("trend.summary", { period: msg(RANGES.find(([d]) => d === days)![1]) })} className="span-all">
+          <KeyValues rows={[
+            { k: msg("battery.lowestCharge"), v: lowSoc ? `${k0.format(lowSoc.min)}%${at(lowSoc.t)}` : "—" },
+            { k: msg("trend.minGrid"), v: gMin ? msg("trend.gridMinValue", { value: k0.format(gMin.min), time: at(gMin.t) }) : "—" },
+            { k: msg("trend.maxInverterTemp"), v: tInv ? k0.format(tInv.max) : "—", unit: "°C" },
+            { k: msg("trend.maxBatteryTemp"), v: tBat ? k0.format(tBat.max) : "—", unit: "°C" },
+          ]} />
+        </Card>
+      )}
+    </>
+  );
+}
