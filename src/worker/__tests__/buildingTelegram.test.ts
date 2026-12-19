@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatBuildingTime } from "../../shared/buildingStatus";
 import { handleBuildingTelegramWebhook } from "../buildingTelegram";
-import card from "../buildingTelegramCard.json";
+import card from "../telegram/card.json";
 import { getTelegramStatus, privateActions } from "../telegramMessages";
 
 const group = { id: -1001234567890, type: "supergroup", title: "Будинок" };

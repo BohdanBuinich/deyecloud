@@ -1,5 +1,5 @@
 import { Bot, GrammyError, InlineKeyboard, webhookCallback } from "grammy/web";
-import card from "./buildingTelegramCard.json";
+import card from "./telegram/card.json";
 import { groupChargePopup, privateActions, privateStatusMessage, telegramMarkdown, type TelegramStatus, type TelegramView } from "./telegramMessages";
 import { timingSafeEq } from "./timingSafeEq";
 

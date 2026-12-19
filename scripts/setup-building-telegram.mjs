@@ -1,5 +1,5 @@
 import { Api, InlineKeyboard } from "grammy/web";
-import card from "../src/worker/buildingTelegramCard.json" with { type: "json" };
+import card from "../src/worker/telegram/card.json" with { type: "json" };
 
 class SetupError extends Error {}
 
