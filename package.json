@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "PWA realtime solar monitor for Deye Cloud — Vite + React + Cloudflare Workers + D1",
+  "description": "Live building backup-power monitor for a Deye station — Vite + React + a Cloudflare Durable Object",
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",
@@ -22,7 +22,6 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geologica": "^5.3.1",
-    "grammy": "^1.48.0",
     "hono": "^4.13.27",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

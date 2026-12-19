@@ -1,0 +1,105 @@
+/* One collection cycle, run by the alarm every minute:
+   re-arm → read Deye → store → rebuild grid state → note a gap → due jobs → alerts → push.
+   Each step after the re-arm may fail without stopping the next minute. */
+import { dayAt } from "../../shared/siteTime";
+import type { Deye } from "../deye/client";
+import type { TelegramCall } from "../telegram/api";
+import { deliverAlerts, queueAlerts, recipients } from "./alerts";
+import { applyReading, fetchReading, readReading, type Applied } from "./collect";
+import { gridNominal, type StationEnv } from "./config";
+import { POLL_S, STALE_AFTER_S } from "./constants";
+import { readDevice } from "./device";
+import { replayGrid } from "./grid";
+import { importDays, refreshMonth } from "./history";
+import { noteGap, runDueJobs, type JobContext } from "./jobs";
+import { dayMessage, tickMessage, type LiveHub } from "./live";
+import { readSettings } from "./settings";
+import type { Sql } from "./sql";
+
+export interface TickDeps {
+  sql: Sql;
+  env: StationEnv;
+  zone: string;
+  now(): number;
+  deye: Deye;
+  hub: LiveHub;
+  telegram: TelegramCall | null;
+  /** Schedules the next alarm, in unix seconds. */
+  rearm(at: number): void;
+}
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
+
+/** Reads Deye and stores the result. Returns null when Deye gave nothing usable (recorded in `health`). */
+async function collect(deps: TickDeps, now: number): Promise<Applied | null> {
+  const { sql, deye, zone, env } = deps;
+  try {
+    const applied = applyReading(sql, await fetchReading(deye, sql, now, zone, gridNominal(env)), now, zone);
+    if (applied.sampleTs != null) {
+      replayGrid(sql, Math.min(applied.sampleTs, applied.previousTs ?? applied.sampleTs), now, zone);
+      if (applied.previousTs != null && applied.sampleTs - applied.previousTs > STALE_AFTER_S) noteGap(sql, applied.previousTs, applied.sampleTs, now);
+    }
+    return applied;
+  } catch (error) {
+    console.warn("Collection failed", message(error));
+    sql.run("UPDATE health SET last_error = ?, last_error_at = ?", message(error), now);
+    return null;
+  }
+}
+
+/** Runs due jobs; true when one of them changed today's stored history. */
+async function jobs(deps: TickDeps, now: number): Promise<boolean> {
+  const { sql, deye, zone } = deps;
+  const today = dayAt(now, zone);
+  let todayChanged = false;
+  const ctx: JobContext = {
+    sql, deye, now, zone, sn: readDevice(sql, now)?.sn ?? null,
+    history: {
+      async importDays(from, to) {
+        const out = await importDays(sql, deye, from, to, zone, now);
+        if (out.days.includes(today)) todayChanged = true;
+        return out;
+      },
+      async refreshMonth(ym) {
+        const out = await refreshMonth(sql, deye, ym, true, today);
+        return { wrote: out.changes.length, gaps: out.gaps.length };
+      },
+    },
+  };
+  await runDueJobs(ctx);
+  return todayChanged;
+}
+
+async function alerts(deps: TickDeps, now: number, applied: Applied | null) {
+  const { sql, env, telegram } = deps;
+  const to = recipients(env.TELEGRAM_ALERT_USER_IDS);
+  if (!telegram || !to.length) return;
+  const reading = readReading(sql);
+  if (applied && reading) {
+    queueAlerts(sql, { reading, activeAlarms: readDevice(sql, now)?.alarms?.active, pollStartedAt: now }, readSettings(sql).lowSoc, to, now);
+  }
+  await deliverAlerts(sql, telegram, to, now);
+}
+
+export async function runTick(deps: TickDeps): Promise<void> {
+  const now = Math.floor(deps.now());
+  deps.rearm(now + POLL_S);
+  const applied = await collect(deps, now);
+  const todayChanged = await jobs(deps, now).catch((error) => { console.warn("Jobs failed", message(error)); return false; });
+  await alerts(deps, now, applied).catch((error) => console.warn("Alerts failed", message(error)));
+  if (todayChanged) deps.hub.broadcast(dayMessage(deps.sql, deps.env, deps.zone, now));
+  else if (applied?.sampleTs != null) deps.hub.broadcast(tickMessage(deps.sql, deps.env, deps.zone, now, applied.sampleTs));
+}
+
+const lastManual = new WeakMap<Sql, number>();
+
+/** The operator's "poll now": one collection and push, at most once a minute per station. */
+export async function collectNow(deps: Omit<TickDeps, "rearm">): Promise<{ ok: true; observedAt: number | null } | { ok: false; retryAfter: number }> {
+  const now = Math.floor(deps.now());
+  const last = lastManual.get(deps.sql);
+  if (last != null && now - last < POLL_S) return { ok: false, retryAfter: POLL_S - (now - last) };
+  lastManual.set(deps.sql, now);
+  const applied = await collect({ ...deps, rearm: () => {} }, now);
+  if (applied?.sampleTs != null) deps.hub.broadcast(tickMessage(deps.sql, deps.env, deps.zone, now, applied.sampleTs));
+  return { ok: true, observedAt: applied?.observation.observedAt ?? null };
+}

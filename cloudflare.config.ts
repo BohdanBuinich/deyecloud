@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 export const requiredSecrets = [
   "DEYE_APP_ID", "DEYE_EMAIL", "DEYE_APP_SECRET", "DEYE_PASSWORD",
@@ -34,11 +34,15 @@ export default defineConfig(({ mode }) => ({
     compatibilityFlags: ["nodejs_compat"],
     observability: { enabled: true },
     assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
-    triggers: [triggers.scheduled({ schedule: "*/2 * * * *" })],
+    exports: {
+      default: exports.worker(),
+      Station: exports.durableObject({ storage: "sqlite" }),
+    },
+    // Collection runs on the station's own alarm; this only restarts it if it was lost.
+    triggers: [triggers.scheduled({ schedule: "*/30 * * * *" })],
     env: {
       SITE_TIME_ZONE: bindings.text("Europe/Kyiv"),
       DEYE_BASE_URL: bindings.text("https://eu1-developer.deyecloud.com/v1.0"),
-      DB: bindings.d1({ name: "deye-monitor-building", id: "f582179f-d6f6-4444-b58e-de54387b1a82" }),
       ASSETS: bindings.assets(),
       ...configuredSecrets(mode),
     },
