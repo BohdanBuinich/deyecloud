@@ -80,7 +80,8 @@ export class Deye {
 
   private async send(path: string, headers: Record<string, string>, body: string): Promise<Response> {
     const go = (base: string, h: Record<string, string>) =>
-      this.fetchFn(base.replace(/\/+$/, "") + path, { method: "POST", headers: h, body, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      // Called unbound: Workers reject `fetch` invoked as a method of another object.
+      (0, this.fetchFn)(base.replace(/\/+$/, "") + path, { method: "POST", headers: h, body, signal: AbortSignal.timeout(TIMEOUT_MS) });
     const relay = this.cfg.relayUrl?.replace(/\/+$/, "");
     const viaRelay = async () => go(relay!, { ...headers, "x-relay-key": await sha256Hex("deye-relay:" + this.cfg.appSecret) });
     if (relay && this.now() < this.relayUntil) return viaRelay();

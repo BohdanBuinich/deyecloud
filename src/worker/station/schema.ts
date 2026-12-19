@@ -1,5 +1,6 @@
-/* The station's tables, created by ordered migrations. `PRAGMA user_version` counts
-   the migrations applied; a new migration is appended, never edited. */
+/* The station's tables, created by ordered migrations. `schema_version` counts the
+   migrations applied (Durable Object storage refuses PRAGMA user_version); a new
+   migration is appended, never edited. */
 import type { Sql } from "./sql";
 
 const one = "id INTEGER PRIMARY KEY CHECK (id = 1)";
@@ -55,9 +56,12 @@ export interface StationIdentity { id: string; zone: string }
 
 export function migrate(sql: Sql, station: StationIdentity, now: number): void {
   sql.tx(() => {
-    const applied = sql.one<{ user_version: number }>("PRAGMA user_version")?.user_version ?? 0;
+    sql.exec(`CREATE TABLE IF NOT EXISTS schema_version (${one}, version INTEGER NOT NULL)`);
+    const applied = sql.one<{ version: number }>("SELECT version FROM schema_version")?.version ?? 0;
     for (let i = applied; i < MIGRATIONS.length; i++) sql.exec(MIGRATIONS[i]);
-    if (applied < MIGRATIONS.length) sql.exec(`PRAGMA user_version = ${MIGRATIONS.length}`);
+    if (applied < MIGRATIONS.length) {
+      sql.run("INSERT INTO schema_version (id, version) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET version = excluded.version", MIGRATIONS.length);
+    }
     sql.run("INSERT INTO station (id, station_id, zone, created_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
       station.id, station.zone, now);
     for (const table of ["health", "auth", "settings", "alert_state", "deye_auth"]) {

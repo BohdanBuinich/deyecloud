@@ -3,7 +3,7 @@ import { MIGRATIONS, migrate } from "../schema";
 import { STATION, freshStation, memorySql } from "./helpers";
 
 const TABLES = ["alert_outbox", "alert_state", "auth", "daily", "device", "device_samples", "deye_auth", "grid_spans",
-  "health", "jobs", "reading", "samples", "settings", "station"];
+  "health", "jobs", "reading", "samples", "schema_version", "settings", "station"];
 
 describe("migrate", () => {
   it("creates all tables", () => {
@@ -19,9 +19,9 @@ describe("migrate", () => {
     expect(sql.one<{ low_soc: number }>("SELECT low_soc FROM settings")?.low_soc).toBe(30);
   });
 
-  it("sets user_version to the number of migrations", () => {
+  it("records the number of migrations applied", () => {
     const sql = freshStation();
-    expect(sql.one<{ user_version: number }>("PRAGMA user_version")?.user_version).toBe(MIGRATIONS.length);
+    expect(sql.one<{ version: number }>("SELECT version FROM schema_version")?.version).toBe(MIGRATIONS.length);
   });
 
   it("refuses storage that belongs to another station or zone", () => {

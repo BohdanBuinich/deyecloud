@@ -5,14 +5,21 @@ import { migrate } from "../schema";
 import type { Sql, SqlValue } from "../sql";
 import { Deye } from "../../deye/client";
 
+/** Durable Object storage refuses PRAGMA (other than a few read-only ones) and
+ *  transaction statements; the test database refuses them the same way. */
+function allowed(q: string): string {
+  if (/^\s*(PRAGMA|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|ATTACH|VACUUM)\b/im.test(q)) throw new Error(`not authorized: SQLITE_AUTH (${q.trim().slice(0, 40)})`);
+  return q;
+}
+
 export function memorySql(): Sql {
   const db = new DatabaseSync(":memory:");
   let depth = 0;
   const sql: Sql = {
-    all: <T>(q: string, ...b: SqlValue[]) => db.prepare(q).all(...b) as T[],
-    one: <T>(q: string, ...b: SqlValue[]) => (db.prepare(q).get(...b) as T | undefined) ?? null,
-    run: (q: string, ...b: SqlValue[]) => Number(db.prepare(q).run(...b).changes),
-    exec: (q: string) => { db.exec(q); },
+    all: <T>(q: string, ...b: SqlValue[]) => db.prepare(allowed(q)).all(...b) as T[],
+    one: <T>(q: string, ...b: SqlValue[]) => (db.prepare(allowed(q)).get(...b) as T | undefined) ?? null,
+    run: (q: string, ...b: SqlValue[]) => Number(db.prepare(allowed(q)).run(...b).changes),
+    exec: (q: string) => { db.exec(allowed(q)); },
     tx<T>(fn: () => T): T {
       if (depth) return fn();
       depth++;

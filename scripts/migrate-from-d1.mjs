@@ -27,8 +27,14 @@ function d1(sql, params = []) {
   return out[0].results;
 }
 
+/** fetch with one retry on a dropped connection; every call here is safe to repeat. */
+async function request(url, init) {
+  try { return await fetch(url, init); }
+  catch { return fetch(url, init); }
+}
+
 async function signIn() {
-  const res = await fetch(`${origin}/api/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
+  const res = await request(`${origin}/api/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
   const cookie = res.headers.get("Set-Cookie")?.split(";")[0];
   if (!res.ok || !cookie) throw new Error(`Sign-in failed (HTTP ${res.status})`);
   return cookie;
@@ -36,7 +42,7 @@ async function signIn() {
 
 async function post(cookie, table, rows) {
   if (!rows.length) return 0;
-  const res = await fetch(`${origin}/api/_import?table=${table}`, {
+  const res = await request(`${origin}/api/_import?table=${table}`, {
     method: "POST", headers: { Cookie: cookie, "Content-Type": "application/x-ndjson" }, body: rows.map((r) => JSON.stringify(r)).join("\n"),
   });
   const body = await res.json().catch(() => null);
@@ -45,7 +51,7 @@ async function post(cookie, table, rows) {
 }
 
 async function exported(cookie, table) {
-  const res = await fetch(`${origin}/api/_export?table=${table}`, { headers: { Cookie: cookie } });
+  const res = await request(`${origin}/api/_export?table=${table}`, { headers: { Cookie: cookie } });
   if (!res.ok) throw new Error(`Export of ${table} failed (HTTP ${res.status})`);
   return (await res.text()).split("\n").filter(Boolean).length;
 }

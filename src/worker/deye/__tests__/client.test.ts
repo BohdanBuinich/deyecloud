@@ -105,3 +105,16 @@ describe("Deye client", () => {
     expect(error.detail).toBe("Gateway Timeout");
   });
 });
+
+describe("fetch binding", () => {
+  it("calls fetch as a plain function (Workers reject it called as a method)", async () => {
+    const sql = freshStation();
+    sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", 4_000_000_000, 1);
+    function strictFetch(this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(Response.json({ success: true, stationDataItems: [] }));
+    }
+    const deye = new Deye(cfg, sql, strictFetch as unknown as typeof fetch, () => NOW);
+    await expect(deye.post("/station/latest", {})).resolves.toMatchObject({ success: true });
+  });
+});
