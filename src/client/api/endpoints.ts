@@ -1,12 +1,12 @@
-/* Every Worker endpoint the app calls, with the shape it answers. */
+/* Every station endpoint the app calls, with the shape it answers. */
 import type { BuildingReading } from "../../shared/buildingStatus";
 import type { DeviceSnapshot } from "../../shared/deviceTypes";
 import type { LoginError } from "../../shared/auth";
-import type { PowerEvent, Sample } from "../../shared/power";
+import type { PowerEvent, Sample, Span } from "../../shared/power";
 import { SIGNED_OUT, get, post } from "./http";
 
 /* ── Session ── */
-export interface Session { authed: boolean; role: "operator" | "public" | null; building: boolean }
+export interface Session { role: "operator" | "public" }
 export type LoginResult = { ok: true; session: Session } | { ok: false; error?: LoginError; retryAfter?: number };
 
 export const getSession = () => get<Session>("/api/session");
@@ -17,37 +17,38 @@ export async function postLogout(): Promise<void> {
   window.dispatchEvent(new Event(SIGNED_OUT));
 }
 
-/* ── Building (public) ── */
+/* ── Building (public, live over /api/live) ── */
 export interface BuildingPower {
   at: number;
-  on: boolean | null;         // mains present, by the cron's reading of the samples
+  on: boolean | null;         // mains present in the newest known span
   since: number | null;       // when that state began
   sinceSoc: number | null;    // charge at that moment
   avgBattW: number | null;    // battery power over the last 15 min (+ discharge)
   fault: boolean;
   alerts: number;
 }
-export interface DayTotals { use: number | null; buy: number | null; charge: number | null; discharge: number | null }
-export interface DayHistory { date: string; points: Sample[]; totals: DayTotals | null }
-/** Part of a day: the samples from `after` on, or all of them when `full`. */
-export interface DayDelta extends DayHistory { rev: string; full: boolean }
-
-export interface BuildingStatus {
+export interface Status {
   reading: BuildingReading | null;
   power: BuildingPower | null;
   battery: { capKwh: number | null; floorSoc: number | null };
   lowSoc: number;
   station: { name: string | null; address: string | null };
-  day?: DayDelta;
 }
-export const getStatus = (day?: { date: string; after?: number; rev?: string }) => {
-  const query = day && new URLSearchParams({ day: day.date, ...(day.after != null && { after: String(day.after), rev: day.rev ?? "0" }) });
-  return get<BuildingStatus>(`/api/building/status${query ? `?${query}` : ""}`);
-};
-export interface MonthRow { day: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; outage_min: number | null; known_min: number | null }
-export interface YearRow { month: string; use: number | null; buy: number | null; discharge: number | null; days: number; outage_min: number | null; known_min: number | null }
+export interface DayTotals { use: number | null; buy: number | null; charge: number | null; discharge: number | null }
+/** A station day: its samples, its known grid spans (on/off mains) and its energy totals. */
+export interface Day { date: string; points: Sample[]; grid: (Span & { on: boolean })[]; totals: DayTotals | null }
 
-export const getDay = (date: string) => get<DayHistory>(`/api/history?range=day&date=${date}`);
+/** What the station pushes over the socket. */
+export type LiveMessage =
+  | { type: "snapshot" | "day"; status: Status; day: Day }
+  | { type: "tick"; status: Status; date: string; points: Sample[]; grid: Day["grid"]; totals: DayTotals | null };
+
+export const liveUrl = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`;
+
+export interface MonthRow { day: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; outage_min: number | null; known_min: number | null }
+export interface YearRow { month: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; days: number; outage_min: number | null; known_min: number | null }
+
+export const getDay = (date: string) => get<Day>(`/api/history?range=day&date=${date}`);
 export const getMonth = (date: string) => get<{ date: string; points: MonthRow[] }>(`/api/history?range=month&date=${date}`);
 export const getYear = (date: string) => get<{ date: string; points: YearRow[] }>(`/api/history?range=year&date=${date}`);
 
@@ -68,13 +69,13 @@ export interface BatteryHealth {
   cycles: number | null;
   dod: { avg: number | null; minSoc: number | null; lowDays: number };
 }
-export const getBatteryHealth = () => get<BatteryHealth | null>("/api/battery/health?days=60");
+export const getBatteryHealth = () => get<BatteryHealth | null>("/api/battery/health");
 
-export const getEvents = (days = 7) => get<{ days: number; events: PowerEvent[] }>(`/api/building/events?days=${days}`);
+export const getEvents = (days = 7) => get<{ days: number; events: PowerEvent[] }>(`/api/events?days=${days}`);
 
 export interface Settings { capKwh: number | null; lowSoc: number; rate: number | null }
 export const getSettings = () => get<Settings>("/api/settings");
 export const saveSettings = (s: Settings) => post<{ ok: true; settings: Settings }>("/api/settings", s);
 
-export interface PollResult { ok: boolean; observedAt: number | null; retryAfter: number }
+export type PollResult = { ok: true; observedAt: number | null } | { ok: false; retryAfter: number };
 export const postPoll = () => post<PollResult>("/api/_poll");

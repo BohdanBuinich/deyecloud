@@ -5,7 +5,7 @@ import { longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary } fro
 const day = (day: string, values: Partial<MonthRow> = {}): MonthRow =>
   ({ day, use: null, buy: null, charge: null, discharge: null, outage_min: null, known_min: null, ...values });
 const month = (month: string, values: Partial<YearRow> = {}): YearRow =>
-  ({ month, use: null, buy: null, discharge: null, days: 1, outage_min: null, known_min: null, ...values });
+  ({ month, use: null, buy: null, charge: null, discharge: null, days: 1, outage_min: null, known_min: null, ...values });
 
 describe("history periods", () => {
   it("uses the selected language for labels without changing the selected dates", () => {

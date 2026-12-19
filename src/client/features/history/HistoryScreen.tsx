@@ -2,7 +2,7 @@ import { useI18n } from "../../i18n/Locale";
 /* "Історія": a day, a month or a year — summary tiles, an interactive chart and
    the outages. */
 import { useState } from "react";
-import { getDay, getMonth, getYear, type DayHistory } from "../../api/endpoints";
+import { getDay, getMonth, getYear, type Day } from "../../api/endpoints";
 import { dayModel } from "../../../shared/power";
 import { hourStarts, share, today } from "../../domain/format";
 import { longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary, type Period } from "../../domain/period";
@@ -18,7 +18,7 @@ import { DailyEnergyTotals, DayTiles, OutageList } from "../day/DaySummary";
 const PERIODS = ["day", "month", "year"] as const;
 
 /** `today`: the live day the shell keeps up to date. */
-export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate: number | null; today: DayHistory | null }) {
+export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate: number | null; today: Day | null }) {
   const { t: msg, format: { dayLabelWeek, monthLabel } } = useI18n();
   const [period, setPeriod] = useState<Period>("day");
   const [date, setDate] = useState(today);
@@ -39,7 +39,7 @@ export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate
   );
 }
 
-function DayView({ date, now, live, liveDay }: { date: string; now: number; live: boolean; liveDay: DayHistory | null }) {
+function DayView({ date, now, live, liveDay }: { date: string; now: number; live: boolean; liveDay: Day | null }) {
   const { t: msg } = useI18n();
   const shared = live && liveDay?.date === date ? liveDay : null;
   const loaded = useLoad(shared ? null : () => getDay(date), `day:${date}`);
@@ -52,7 +52,7 @@ function DayView({ date, now, live, liveDay }: { date: string; now: number; live
     return <Card><Empty>{live ? msg("day.noToday") : msg("day.expired")}</Empty></Card>;
   }
   const { starts, end } = hourStarts(date);
-  const m = dayModel(data.points, starts, end, now);
+  const m = dayModel(data.points, data.grid, starts, end, now);
   return (
     <>
       <Card className="span-main">

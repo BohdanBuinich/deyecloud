@@ -16,7 +16,7 @@ export function useSession(): SessionState {
 
   // Offline on first load: assume the public building view, which works from cache.
   const load = useCallback(() => {
-    getSession().then(setSession).catch(() => setSession((s) => s ?? { authed: false, role: null, building: true }));
+    getSession().then(setSession).catch(() => setSession((s) => s ?? { role: "public" }));
   }, []);
   useEffect(load, [load]);
   useWindowEvent(SIGNED_OUT, load);

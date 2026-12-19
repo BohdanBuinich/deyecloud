@@ -1,5 +1,5 @@
-/* What the "Зараз" screen says, derived from /api/building/status. Pure: tested. */
-import type { BuildingStatus } from "../api/endpoints";
+/* What the "Зараз" screen says, derived from the live status. Pure: tested. */
+import type { Status } from "../api/endpoints";
 import { getBuildingStatus } from "../../shared/buildingStatus";
 import { forecast, gridOn, type Forecast } from "../../shared/power";
 
@@ -25,7 +25,7 @@ export interface NowState {
 
 const DEFAULT_LOW_SOC = 20;
 
-export function nowState(st: BuildingStatus | null, now: number): NowState {
+export function nowState(st: Status | null, now: number): NowState {
   const lowSoc = st?.lowSoc ?? DEFAULT_LOW_SOC;
   const empty: NowState = { kind: "empty", tone: "stale", soc: null, observedAt: null, gridOn: null, since: null, sinceSoc: null, loadW: null, gridW: null, battW: null, forecast: {}, lowSoc, fault: false, alerts: 0 };
   const r = st?.reading ?? null;

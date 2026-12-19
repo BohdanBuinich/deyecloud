@@ -5,7 +5,7 @@ import { shellCatalog } from "../shared/locales/shell";
    bar on wide screens (CSS decides). */
 import { useEffect, useState } from "react";
 import { getSettings, type Settings } from "./api/endpoints";
-import { useBuilding } from "./app/building";
+import { useLive } from "./app/live";
 import { TABS, useRoute, type Tab } from "./app/router";
 import { useSession } from "./app/session";
 import { useNow } from "./ui/hooks";
@@ -28,7 +28,7 @@ function Shell() {
   const now = useNow(30_000);
   const [tab, go] = useRoute();
   const auth = useSession();
-  const b = useBuilding(auth.session != null, now);
+  const b = useLive(auth.session != null, now);
   const s = b.state;
 
   // The tariff for the History screen: operator-only setting.
@@ -68,7 +68,7 @@ function Shell() {
   const needsPin = tab === "inverter" && !auth.operator;
   const screen = !auth.session ? <LoadingCard height={420} />
     : needsPin ? <PinScreen onDone={(x) => { auth.signedIn(x); toast("auth.signedIn"); }} onCancel={() => go("now")} />
-    : tab === "inverter" ? <InverterScreen now={now} onLogout={() => void logout()} onSettings={(x) => { setSettings(x); void b.refresh(); }} />
+    : tab === "inverter" ? <InverterScreen now={now} onLogout={() => void logout()} onSettings={(x) => setSettings(x)} />
     : tab === "history" ? <HistoryScreen now={now} rate={auth.operator ? settings?.rate ?? null : null} today={b.day} />
     : <NowScreen s={s} now={now} offline={b.offline && !b.status} day={b.day} />;
 

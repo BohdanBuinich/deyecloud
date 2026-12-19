@@ -5,8 +5,7 @@ import { getBatteryHealth, getDevice, type Settings } from "../../api/endpoints"
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
 import { readInverter } from "../../domain/inverter";
 import { hhmm } from "../../domain/format";
-import { useLoad, useWindowEvent } from "../../ui/hooks";
-import { POLLED } from "../../app/building";
+import { useLoad } from "../../ui/hooks";
 import { Icon } from "../../ui/Icon";
 import { Pill } from "../../ui/Measure";
 import { Card } from "../../ui/Card";
@@ -28,7 +27,7 @@ export function InverterScreen({ now, onLogout, onSettings }: { now: number; onL
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { data: dev, error, loading, reload } = useLoad(getDevice, "device", 60_000);
   const { data: health, reload: reloadHealth } = useLoad(getBatteryHealth, "battery-health");
-  useWindowEvent(POLLED, () => { void reload(); void reloadHealth(); });
+  const polled = () => { void reload(); void reloadHealth(); };
   const model = useMemo(() => (dev ? readInverter(dev, now, locale) : null), [dev, now, locale]);
   const alerts = useMemo(() => (dev ? activeAlerts(dev, locale) : []), [dev, locale]);
   const ended = useMemo(() => (dev ? endedAlerts(dev, locale) : []), [dev, locale]);
@@ -67,7 +66,7 @@ export function InverterScreen({ now, onLogout, onSettings }: { now: number; onL
         ))}
       </nav>
       <div key={section} className={`section-body is-${model ? section : "loading"}`}>{body}</div>
-      {section === "overview" && <PollButton />}
+      {section === "overview" && <PollButton onPolled={polled} />}
       {settingsOpen && <SettingsSheet measuredCap={health?.capKwh ?? null} onClose={() => setSettingsOpen(false)} onSaved={onSettings} />}
     </div>
   );

@@ -22,9 +22,11 @@ export function readDay(sql: Sql, day: string, zone: string): Day {
     date: day,
     points: sql.all<Sample>(`SELECT ${DAY_COLS} FROM samples WHERE ts >= ? AND ts < ? ORDER BY ts`, from, to),
     grid: dayGrid(sql, day, zone),
-    totals: sql.one<DayTotals>("SELECT use, buy, charge, discharge FROM daily WHERE day = ?", day),
+    totals: readTotals(sql, day),
   };
 }
+
+export const readTotals = (sql: Sql, day: string) => sql.one<DayTotals>("SELECT use, buy, charge, discharge FROM daily WHERE day = ?", day);
 
 /** Samples of `day` from `after` on (inclusive: the newest one may have been updated). */
 export function readDayPoints(sql: Sql, day: string, zone: string, after: number): Sample[] {

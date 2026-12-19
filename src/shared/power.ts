@@ -68,20 +68,6 @@ export function outageMinutes(sp: Span[], from: number, to: number): { out: numb
   return { out: Math.round(out / 60), known: Math.round(known / 60) };
 }
 
-/** When the current grid state began. Short unknown gaps (a missed poll) do not
- *  break a stretch; the state before and after them must match. */
-export function currentSince(sp: Span[]): { on: boolean; since: number } | null {
-  const known = sp.filter((s) => s.on != null);
-  const last = known[known.length - 1];
-  if (!last) return null;
-  let since = last.from;
-  for (let i = known.length - 2; i >= 0; i--) {
-    if (known[i].on !== last.on || since - known[i].to > 30 * 60) break;
-    since = known[i].from;
-  }
-  return { on: last.on!, since };
-}
-
 /** Value of a series at time t: linear between the two samples around it. */
 export function socAt(samples: Sample[], t: number): number | null {
   let a: Sample | null = null, b: Sample | null = null;
@@ -131,14 +117,29 @@ export interface DayModel {
   spans: Span[];
 }
 
+/** The server's known grid spans, with the time between them marked unknown, and the
+ *  newest one carried on to `until` when it is still ongoing. */
+function daySpans(grid: Span[], lastTs: number | null, until: number | undefined): Span[] {
+  const out: Span[] = [];
+  for (const s of [...grid].sort((a, b) => a.from - b.from)) {
+    const prev = out[out.length - 1];
+    if (prev && s.from > prev.to) out.push({ from: prev.to, to: s.from, on: null });
+    out.push({ ...s });
+  }
+  const last = out[out.length - 1];
+  if (last && until != null && lastTs != null && last.to >= lastTs) last.to = Math.max(last.to, until);
+  return out;
+}
+
 /** Everything the day views need, for one station-local day [start, start + 24 h)
- *  (23 or 25 h on a clock change: `hourStarts` carries the real boundaries). */
-export function dayModel(samples: Sample[], hourStarts: number[], dayEnd: number, now: number): DayModel {
+ *  (23 or 25 h on a clock change: `hourStarts` carries the real boundaries). Grid
+ *  state comes from the server's spans; samples give energy and charge. */
+export function dayModel(samples: Sample[], grid: Span[], hourStarts: number[], dayEnd: number, now: number): DayModel {
   const sorted = samples.filter((s) => s.ts >= hourStarts[0] && s.ts < dayEnd).sort((a, b) => a.ts - b.ts);
   const lastTs = sorted.length ? sorted[sorted.length - 1].ts : null;
-  // The newest sample stands until "now" when it is recent (an ongoing state), else for one span.
+  // The newest state stands until "now" while the samples are recent (an ongoing state).
   const until = lastTs != null && now - lastTs <= 2 * SAMPLE_SPAN_S ? Math.min(now, dayEnd) : undefined;
-  const sp = spans(sorted, until);
+  const sp = daySpans(grid, lastTs, until);
   const hours: Hour[] = hourStarts.map((from, h) => {
     const to = hourStarts[h + 1] ?? dayEnd;
     if (from >= now) return { h, from, to, future: true, state: "none", grid: 0, batt: 0, socA: null, socB: null };
@@ -163,19 +164,6 @@ export function dayModel(samples: Sample[], hourStarts: number[], dayEnd: number
 }
 
 export interface PowerEvent { at: number; kind: "lost" | "restored"; soc: number | null; offMin?: number }
-
-/** Mains lost / restored, newest first. A restore carries how long the outage lasted. */
-export function powerEvents(samples: Sample[]): PowerEvent[] {
-  const sp = spans(samples).filter((s) => s.on != null);
-  const ev: PowerEvent[] = [];
-  for (let i = 1; i < sp.length; i++) {
-    const a = sp[i - 1], b = sp[i];
-    if (a.on === b.on) continue;
-    if (b.on === false) ev.push({ at: b.from, kind: "lost", soc: socAt(samples, b.from) });
-    else ev.push({ at: b.from, kind: "restored", soc: socAt(samples, b.from), offMin: Math.round((a.to - a.from) / 60) });
-  }
-  return ev.reverse();
-}
 
 /** Battery power averaged over the last `windowS` seconds of samples (W, Deye sign). */
 export function avgBattW(samples: Sample[], now: number, windowS = 15 * 60): number | null {

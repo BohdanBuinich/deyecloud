@@ -8,7 +8,7 @@ import { readReading } from "./collect";
 import type { StationEnv } from "./config";
 import { readDevice } from "./device";
 import { dayGrid, powerSummary, type BuildingPower, type GridSpan } from "./grid";
-import { readDay, readDayPoints, type Day } from "./history";
+import { readDay, readDayPoints, readTotals, type Day } from "./history";
 import { readBatteryConfig, readBatteryHealth } from "./jobs";
 import { readSettings } from "./settings";
 import type { Sql } from "./sql";
@@ -23,7 +23,7 @@ export interface Status {
 
 export type LiveMessage =
   | { type: "snapshot" | "day"; status: Status; day: Day }
-  | { type: "tick"; status: Status; date: string; points: Sample[]; grid: GridSpan[] };
+  | { type: "tick"; status: Status; date: string; points: Sample[]; grid: GridSpan[]; totals: Day["totals"] };
 
 export interface LiveHub {
   /** Accepts a WebSocket upgrade request. */
@@ -50,8 +50,9 @@ export const snapshotMessage = (sql: Sql, env: StationEnv, zone: string, now: nu
 export const dayMessage = (sql: Sql, env: StationEnv, zone: string, now: number) =>
   ({ type: "day" as const, status: buildStatus(sql, env, now), day: readDay(sql, dayAt(now, zone), zone) });
 
-/** After a collection: samples of today from `fromTs` on, and today's grid. */
+/** After a collection: samples of today from `fromTs` on, today's grid and totals. */
 export function tickMessage(sql: Sql, env: StationEnv, zone: string, now: number, fromTs: number) {
   const date = dayAt(now, zone);
-  return { type: "tick" as const, status: buildStatus(sql, env, now), date, points: readDayPoints(sql, date, zone, fromTs), grid: dayGrid(sql, date, zone) };
+  return { type: "tick" as const, status: buildStatus(sql, env, now), date, points: readDayPoints(sql, date, zone, fromTs),
+    grid: dayGrid(sql, date, zone), totals: readTotals(sql, date) };
 }

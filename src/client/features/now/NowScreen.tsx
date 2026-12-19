@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/Locale";
 /* "Зараз": the state of power, where it comes from, and today so far. */
-import type { DayHistory } from "../../api/endpoints";
+import type { Day } from "../../api/endpoints";
 import type { NowState } from "../../domain/now";
 import { dayModel } from "../../../shared/power";
 import { hourStarts, today } from "../../domain/format";
@@ -11,7 +11,7 @@ import { DailyEnergyTotals, DayTiles } from "../day/DaySummary";
 import { PowerFlow } from "./PowerFlow";
 import { StatusHero } from "./StatusHero";
 
-function TodayCard({ day, now }: { day: DayHistory | null; now: number }) {
+function TodayCard({ day, now }: { day: Day | null; now: number }) {
   const { t: msg, format: { dayLabel } } = useI18n();
   const date = today();
   const { starts, end } = hourStarts(date);
@@ -19,7 +19,7 @@ function TodayCard({ day, now }: { day: DayHistory | null; now: number }) {
   if (!day.points.length) return <Card title={msg("common.today")} aside={dayLabel(date)}>
     {day.totals ? <DailyEnergyTotals totals={day.totals} /> : <Empty>{msg("day.noToday")}</Empty>}
   </Card>;
-  const m = dayModel(day.points, starts, end, now);
+  const m = dayModel(day.points, day.grid, starts, end, now);
   return (
     <Card title={msg("common.today")} aside={dayLabel(date)} labelId="today-title">
       <DayTiles m={m} from={starts[0]} to={end} now={now} />
@@ -28,7 +28,7 @@ function TodayCard({ day, now }: { day: DayHistory | null; now: number }) {
   );
 }
 
-export function NowScreen({ s, now, offline, day }: { s: NowState; now: number; offline: boolean; day: DayHistory | null }) {
+export function NowScreen({ s, now, offline, day }: { s: NowState; now: number; offline: boolean; day: Day | null }) {
   const { t: msg } = useI18n();
   return (
     <div className="layout-now">

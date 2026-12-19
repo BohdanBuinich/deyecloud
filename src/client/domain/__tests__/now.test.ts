@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { nowState } from "../now";
-import type { BuildingStatus as BuildingStatusResponse } from "../../api/endpoints";
+import type { Status as BuildingStatusResponse } from "../../api/endpoints";
 import { PowerFlow } from "../../features/now/PowerFlow";
 
 const now = Date.parse("2026-12-19T15:00:00Z") / 1000;

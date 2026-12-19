@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentSince, dayModel, energy, forecast, gridOn, outageMinutes, powerEvents, socAt, spans, type Sample } from "../power";
+import { dayModel, energy, forecast, gridOn, outageMinutes, socAt, spans, type Sample } from "../power";
 
 const T0 = 1_766_095_200; // a midnight-aligned base
 const S = (min: number, o: Partial<Sample> = {}): Sample => ({ ts: T0 + min * 60, use_power: 1000, grid_power: 1000, batt_power: 0, soc: 100, grid_v: 230, ...o });
@@ -32,10 +32,6 @@ describe("spans and outage minutes", () => {
     expect(sp.find((s) => s.on == null)).toEqual({ from: T0 + 600, to: T0 + 3600, on: null });
     expect(outageMinutes(sp, T0, T0 + 3600).out).toBe(0);
   });
-  it("finds when the current state began across a missed poll", () => {
-    const sp = spans([S(0), off(10, 90), off(15, 88), off(40, 80), off(45, 79)], T0 + 50 * 60);
-    expect(currentSince(sp)).toEqual({ on: false, since: T0 + 600 });
-  });
 });
 
 describe("energy by source", () => {
@@ -62,7 +58,9 @@ describe("socAt", () => {
 describe("dayModel", () => {
   const hourStarts = Array.from({ length: 24 }, (_, h) => T0 + h * 3600);
   const samples = [...Array.from({ length: 12 }, (_, i) => S(i * 5)), ...Array.from({ length: 6 }, (_, i) => off(60 + i * 5, 100 - i * 2))];
-  const m = dayModel(samples, hourStarts, T0 + 86400, T0 + 90 * 60);
+  // The server's spans, as of its last collection two minutes ago.
+  const grid = [{ from: T0, to: T0 + 3600, on: true }, { from: T0 + 3600, to: T0 + 88 * 60, on: false }];
+  const m = dayModel(samples, grid, hourStarts, T0 + 86400, T0 + 90 * 60);
   it("labels hours by where the power came from", () => {
     expect(m.hours[0].state).toBe("ok");
     expect(m.hours[1].state).toBe("batt");
@@ -72,13 +70,12 @@ describe("dayModel", () => {
     expect(m.outages).toHaveLength(1);
     expect(m.outages[0]).toMatchObject({ from: T0 + 3600, ongoing: true, socA: 100 });
     expect(m.outages[0].socB).toBe(90);
+    expect(m.outages[0].to).toBe(T0 + 90 * 60);
   });
-});
-
-describe("powerEvents", () => {
-  it("reports lost and restored mains, newest first, with the outage length", () => {
-    const ev = powerEvents([S(0), off(10, 90), off(15, 85), S(20, { soc: 85 }), S(25)]);
-    expect(ev.map((e) => [e.kind, (e.at - T0) / 60, e.offMin])).toEqual([["restored", 20, 10], ["lost", 10, undefined]]);
+  it("marks time between known spans as unknown", () => {
+    const g = [{ from: T0, to: T0 + 600, on: true }, { from: T0 + 1800, to: T0 + 2400, on: true }];
+    expect(dayModel([S(0), S(30)], g, hourStarts, T0 + 86400, T0 + 70 * 60).spans).toEqual([
+      { from: T0, to: T0 + 600, on: true }, { from: T0 + 600, to: T0 + 1800, on: null }, { from: T0 + 1800, to: T0 + 2400, on: true }]);
   });
 });
 

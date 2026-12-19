@@ -26,7 +26,7 @@ describe("live messages", () => {
     const [start] = dayBounds("2026-12-10", ZONE);
     importRows(sql, "samples", [sample(start), sample(start + 60), sample(start + 120)], ZONE, start + 150);
     const m = tickMessage(sql, ENV, ZONE, start + 150, start + 120);
-    expect(m).toMatchObject({ type: "tick", date: "2026-12-10", points: [{ ts: start + 120 }], grid: [{ from: start, to: start + 150, on: true }] });
+    expect(m).toMatchObject({ type: "tick", date: "2026-12-10", points: [{ ts: start + 120 }], grid: [{ from: start, to: start + 150, on: true }], totals: { use: null, buy: null, charge: null, discharge: null } });
   });
 
   it("tick of a new day starts that day", () => {

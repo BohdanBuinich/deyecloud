@@ -3,13 +3,12 @@ import { useI18n } from "../../i18n/Locale";
 import { useState } from "react";
 import { postPoll } from "../../api/endpoints";
 import { retryAfterOf } from "../../api/http";
-import { POLLED } from "../../app/building";
 import { hhmm } from "../../domain/format";
 import { useCountdown } from "../../ui/hooks";
 import { Icon } from "../../ui/Icon";
 import { useToast } from "../../ui/Toast";
 
-export function PollButton() {
+export function PollButton({ onPolled }: { onPolled?: () => void }) {
   const { t: msg } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -20,10 +19,11 @@ export function PollButton() {
     setBusy(true);
     try {
       const r = await postPoll();
-      setUntil(Date.now() + (r.retryAfter || 60) * 1000);
+      if (!r.ok) throw new Error("rate limited");
+      setUntil(Date.now() + 60_000);
       if (r.observedAt != null) toast("poll.lastReading", { values: { time: hhmm(r.observedAt) } });
       else toast("poll.noReading");
-      window.dispatchEvent(new Event(POLLED));
+      onPolled?.();
     } catch (e) {
       const wait = retryAfterOf(e);
       if (wait) setUntil(Date.now() + wait * 1000);
