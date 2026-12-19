@@ -1,0 +1,6 @@
+{
+  "title": "Резервне живлення будинку",
+  "chargeButton": "Перевірити заряд",
+  "statisticsButton": "Відкрити статистику",
+  "checkChargeAction": "building:check-charge"
+}

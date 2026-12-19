@@ -1,12 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { skyPhase, sunPos, siteMinutes, feelsLike, skyWx } from "../weather";
+import { skyPhase as phaseIn, sunPos as positionIn, siteMinutes as minutesIn, feelsLike, skyWx } from "../weather";
+import { KYIV } from "../siteTime";
 
-// 2026-10-08 12:05 Bangkok = 05:05Z. The Date's local zone must not matter.
-const at = (bkkHHMM: string) => { const [h, m] = bkkHHMM.split(":").map(Number); return new Date(Date.UTC(2026, 9, 8, h - 7, m)); };
+const siteMinutes = (now: Date) => minutesIn(now, KYIV);
+const skyPhase = (now: Date, rise?: string, set?: string) => phaseIn(now, rise, set, KYIV);
+const sunPos = (now: Date, sun: Parameters<typeof positionIn>[1]) => positionIn(now, sun, KYIV);
+
+const at = (hhmm: string) => new Date(`2026-10-08T${hhmm}:00+03:00`);
 const SUN = { rise: "06:07", set: "18:03", arc: [0, 30, 60, 30, 0] };
 
-describe("sky — site (Bangkok) clock, never the viewer's", () => {
-  it("siteMinutes reads UTC+7 regardless of the runtime TZ", () => {
+describe("sky — Kyiv clock, never the viewer's", () => {
+  it("siteMinutes reads UTC+3 in October regardless of the runtime TZ", () => {
     expect(siteMinutes(at("00:00"))).toBe(0);
     expect(siteMinutes(at("12:05"))).toBe(12 * 60 + 5);
     expect(siteMinutes(at("23:59"))).toBe(23 * 60 + 59);
@@ -27,6 +31,11 @@ describe("sky — site (Bangkok) clock, never the viewer's", () => {
   });
 });
 
+it("reads Kyiv's repeated autumn hour consistently", () => {
+  expect(minutesIn(new Date("2026-10-25T00:30:00Z"), KYIV)).toBe(210);
+  expect(minutesIn(new Date("2026-10-25T01:30:00Z"), KYIV)).toBe(210);
+});
+
 describe("sky — invalid rise/set never becomes 00:00", () => {
   it("placeholder '—' → no sun, clock-default phases", () => {
     expect(sunPos(at("12:00"), { rise: "—", set: "18:00", arc: SUN.arc })).toBeNull();
@@ -44,7 +53,7 @@ describe("feelsLike / skyWx", () => {
     expect(feelsLike(32, 70)).toBeGreaterThan(38);
     expect(feelsLike(32, 70)).toBeLessThan(42);
   });
-  it("TMD codes → sky weather", () => {
+  it("maps normalized condition codes to sky visuals", () => {
     expect([1, 2, 3, 5, 8, 12].map(skyWx)).toEqual(["clear", "partly", "cloud", "rain", "storm", "clear"]);
   });
 });

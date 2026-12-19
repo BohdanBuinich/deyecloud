@@ -5,6 +5,8 @@
 // certified record, so any day it reports with real figures that D1 lacks or holds differently is
 // rewritten. A Deye item with every figure 0 is a placeholder (pre-install / not yet published),
 // never a reason to overwrite. State in meta 'month_check' = {ym, at, done}.
+import { addDays, KYIV, calendarDayMs, dayAt, monthBounds, siteParts, type SiteTimeZone } from "../lib/siteTime";
+
 type DB = { prepare(sql: string): any };
 export type DayTotals = { day: string; gen: number; use: number; buy: number; sell: number; charge: number; discharge: number };
 export type MonthCheckState = { ym: string; at: number; done: boolean };
@@ -12,11 +14,8 @@ export const MONTH_CHECK_FROM_DAY = 2, MONTH_CHECK_UNTIL_DAY = 8, MONTH_CHECK_HO
 const FIELDS = ["gen", "use", "buy", "sell", "charge", "discharge"] as const;
 const TOL = 0.05; // Deye reports 0.1 kWh steps; anything under half a step is the same figure
 
-const bkk = (s: number) => new Date(s * 1000 + 7 * 3600000);
-export function prevMonth(now: number): string {
-  const d = bkk(now);
-  const y = d.getUTCFullYear(), m = d.getUTCMonth(); // m = this month's 0-based index = last month's 1-based
-  return m === 0 ? `${y - 1}-12` : `${y}-${String(m).padStart(2, "0")}`;
+export function prevMonth(now: number, zone: SiteTimeZone = KYIV): string {
+  return addDays(monthBounds(dayAt(now, zone))[0], -1).slice(0, 7);
 }
 
 // Deye's month answer, read strictly: an explicit success with an items array, every item a real
@@ -32,8 +31,7 @@ export function parseMonth(res: any, ym: string): DayTotals[] {
     const { year, month, day } = x || {};
     if (![year, month, day].every((v) => Number.isInteger(v) && v > 0)) throw new Error("deye item without a full date");
     const d = `${String(year).padStart(4, "0")}-${p2(month)}-${p2(day)}`;
-    const real = new Date(Date.UTC(year, month - 1, day));
-    if (real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day || !d.startsWith(ym + "-")) throw new Error(`deye item ${d} is not a day of ${ym}`);
+    if (calendarDayMs(d) == null || !d.startsWith(ym + "-")) throw new Error(`deye item ${d} is not a day of ${ym}`);
     if (seen.has(d)) throw new Error(`deye returned ${d} twice`);
     seen.add(d);
     const v = FIELDS.map((f) => x[keys[f]]);
@@ -67,32 +65,31 @@ export function monthGaps(deye: DayTotals[], d1: DayTotals[], today: string, ym:
   const real = new Set(deye.filter(nonZero).map((x) => x.day));
   const known = [...deye.map((x) => x.day), ...d1.map((r) => r.day)].filter((d) => d.startsWith(ym + "-") && d < today).sort();
   if (!known.length) return [];
-  const [y, m] = ym.split("-").map(Number);
   const gaps: string[] = [];
-  for (let t = Date.parse(known[0] + "T00:00:00Z"), end = Date.UTC(y, m, 0); t <= end; t += 86400000) {
-    const d = new Date(t).toISOString().slice(0, 10);
-    if (d >= today) break;
+  const end = monthBounds(ym)[1];
+  for (let d = known[0]; d < end && d < today; d = addDays(d, 1)) {
     if (!real.has(d)) gaps.push(d);
   }
   return gaps;
 }
 
 // fix(ym) reads Deye's month, writes the differing days and returns how many it wrote plus the
-// days still unresolved; it throws when Deye can't be read. Runs from day 2 after 09:00 BKK (after
+// days still unresolved; it throws when Deye can't be read. Runs from day 2 after 09:00 local (after
 // the 08:00 settle of the month's last day); a failed or incomplete check is retried hourly until
 // MONTH_CHECK_UNTIL_DAY (Deye can publish a month-end day late; a genuine zero day must not retry
 // all month), then the month is closed.
-export async function checkLastMonth(db: DB, now: number, fix: (ym: string) => Promise<{ wrote: number; gaps: number }>) {
-  const d = bkk(now);
-  if (d.getUTCDate() < MONTH_CHECK_FROM_DAY || d.getUTCHours() < MONTH_CHECK_HOUR) return "early";
-  const ym = prevMonth(now);
+export async function checkLastMonth(db: DB, now: number, fix: (ym: string) => Promise<{ wrote: number; gaps: number }>, zone: SiteTimeZone = KYIV) {
+  const local = siteParts(now, zone);
+  const dayOfMonth = Number(local.day.slice(-2));
+  if (dayOfMonth < MONTH_CHECK_FROM_DAY || local.hour < MONTH_CHECK_HOUR) return "early";
+  const ym = prevMonth(now, zone);
   const r = (await db.prepare("SELECT v FROM meta WHERE k='month_check'").first()) as { v: string } | null;
   let s: MonthCheckState | null = null;
   if (r) { try { s = JSON.parse(r.v); } catch {} }
   if (s && s.ym === ym && (s.done || now - s.at < MONTH_CHECK_RETRY_S)) return s.done ? "done" : "wait";
   let res: { wrote: number; gaps: number } | null;
   try { res = await fix(ym); } catch { res = null; }
-  const last = d.getUTCDate() >= MONTH_CHECK_UNTIL_DAY;
+  const last = dayOfMonth >= MONTH_CHECK_UNTIL_DAY;
   const done = last || res?.gaps === 0;
   await db.prepare("INSERT INTO meta (k,v) VALUES ('month_check',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v")
     .bind(JSON.stringify({ ym, at: now, done } satisfies MonthCheckState)).run();

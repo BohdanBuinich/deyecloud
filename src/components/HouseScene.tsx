@@ -1,3 +1,4 @@
+import { houseSceneCopy } from "../locales/houseScene";
 import { useEffect, useRef, useState } from "react";
 import type { Latest, Weather } from "../lib/api";
 import { fmtPower } from "../lib/format";
@@ -188,22 +189,22 @@ export function HouseScene({ latest, weather, title, force }: { latest: Latest; 
       {cloudy && <div className="hs-haze" />}
       {night && <div className="hs-stars" />}
       {!live3d && <img className="hs-poster" src={dim ? "/hero/house-night.webp" : "/hero/house-day.webp"} alt="" draggable={false} />}
-      <div ref={host} className="hs-3d" role="img" aria-label="บ้าน 3 มิติ ลากเพื่อหมุนและก้มเงยมุมมอง" />
+      <div ref={host} className="hs-3d" role="img" aria-label={houseSceneCopy.scene} />
 
       <div className="hs-top">
         <div className="min-w-0">
-          <div className="hs-name">{title || "บ้านของฉัน"}</div>
+          <div className="hs-name">{title || houseSceneCopy.title}</div>
           <div className="hs-wx">{condText(weather?.cond ?? 1, night)}{weather?.temp != null ? ` · ${Math.round(weather.temp)}°` : ""}</div>
         </div>
-        <div className="hs-live"><span className="d" />เรียลไทม์</div>
+        <div className="hs-live"><span className="d" />{houseSceneCopy.live}</div>
       </div>
 
-      {chip("pv", "โซลาร์", fmtPower(pvW))}
-      {chip("grid", gridOff ? "ไฟดับ" : buying ? "ซื้อไฟ" : "ไฟย้อน", fmtPower(Math.abs(gp)))}
-      {chip("home", "ใช้ไฟ", fmtPower(useW))}
-      {hasBatt && chip("batt", discharging ? "แบตจ่าย" : charging ? "แบตชาร์จ" : "แบต", fmtPower(Math.abs(bp)),
+      {chip("pv", houseSceneCopy.solar, fmtPower(pvW))}
+      {chip("grid", gridOff ? houseSceneCopy.gridOff : buying ? houseSceneCopy.gridImport : houseSceneCopy.gridExport, fmtPower(Math.abs(gp)))}
+      {chip("home", houseSceneCopy.load, fmtPower(useW))}
+      {hasBatt && chip("batt", discharging ? houseSceneCopy.batteryOut : charging ? houseSceneCopy.batteryIn : houseSceneCopy.battery, fmtPower(Math.abs(bp)),
         latest.socKnown !== false ? <span className="soc">{soc}%</span> : undefined)}
-      {live3d && <button type="button" className="hs-hint" onClick={() => view.current?.reset()}>กลับมุมเดิม</button>}
+      {live3d && <button type="button" className="hs-hint" onClick={() => view.current?.reset()}>{houseSceneCopy.reset}</button>}
     </div>
   );
 }

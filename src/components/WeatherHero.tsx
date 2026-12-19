@@ -1,6 +1,8 @@
+import { formatNumber } from "../lib/locale";
+import { weatherHeroCopy } from "../locales/weatherHero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Weather } from "../lib/api";
-import { bkkClock } from "../lib/format";
+import { siteClock } from "../lib/format";
 import { hm, condText, feelsLike, skyPhase, skyWx, sunPos, solarInfo, type SkyPhase, type SkyWx } from "../lib/weather";
 
 /* Live sky for the weather tab: the real time of day (from the location's sunrise/sunset),
@@ -9,8 +11,8 @@ import { hm, condText, feelsLike, skyPhase, skyWx, sunPos, solarInfo, type SkyPh
    any sky. `force` overrides the scene (screenshots / preview). */
 
 const UV = (uv: number) =>
-  uv < 3 ? { level: "ต่ำ", color: "#34d399" } : uv < 6 ? { level: "ปานกลาง", color: "#facc15" }
-    : uv < 8 ? { level: "สูง", color: "#fb923c" } : uv < 11 ? { level: "สูงมาก", color: "#f87171" } : { level: "อันตราย", color: "#c084fc" };
+  uv < 3 ? { level: weatherHeroCopy.uvLow, color: "#34d399" } : uv < 6 ? { level: weatherHeroCopy.uvModerate, color: "#facc15" }
+    : uv < 8 ? { level: weatherHeroCopy.uvHigh, color: "#fb923c" } : uv < 11 ? { level: weatherHeroCopy.uvVeryHigh, color: "#f87171" } : { level: weatherHeroCopy.uvExtreme, color: "#c084fc" };
 
 const rand = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; };
 
@@ -79,10 +81,10 @@ export function WeatherHero({ weather: w, force }: { weather: Weather; force?: {
 
   // sun on its real arc (east→west mapped onto the right of the card so it never sits under the temperature), height from elevation vs today's noon
   const sunStyle = sun ? { left: `${(36 + sun.x * 58).toFixed(1)}%`, top: `${(70 - Math.min(1, sun.elev / noon) * 56).toFixed(1)}%` } : undefined;
-  const clock = bkkClock(now.getTime() / 1000); // site clock (Bangkok), whatever the viewer's timezone
+  const clock = siteClock(now.getTime() / 1000); // station clock, whatever the viewer's timezone
 
   return (
-    <div className={`wxhero p-${phase} x-${wx}`} role="img" aria-label={`${condText(w.cond, night)} ${Math.round(w.temp!)} องศา`}>
+    <div className={`wxhero p-${phase} x-${wx}`} role="img" aria-label={weatherHeroCopy.description(condText(w.cond, night), Math.round(w.temp!))}>
       <div className="wh-sky" />
       <div className="wh-stars">{stars}</div>
       {sun && <div className="wh-sun" style={sunStyle} />}
@@ -101,28 +103,28 @@ export function WeatherHero({ weather: w, force }: { weather: Weather; force?: {
 
       <div className="wh-body">
         <div className="wh-top">
-          <span className="wh-place">{w.place || "พื้นที่ของคุณ"}</span>
-          <span className="wh-clock">{clock} น.</span>
+          <span className="wh-place">{w.place || weatherHeroCopy.location}</span>
+          <span className="wh-clock">{clock}{" " + weatherHeroCopy.timeSuffix}</span>
         </div>
         <div className="wh-temp tabnum">{Math.round(w.temp!)}°</div>
         <div className="wh-cond">{condText(w.cond, night)}</div>
         <div className="wh-sub">
-          {d0 && <>สูง {Math.round(d0.tc_max)}° · ต่ำ {Math.round(d0.tc_min)}°</>}
-          {showFeel && <> · รู้สึกเหมือน <b>{Math.round(feel)}°</b></>}
+          {d0 && <>{weatherHeroCopy.high + " "}{Math.round(d0.tc_max)}{weatherHeroCopy.low + " "}{Math.round(d0.tc_min)}°</>}
+          {showFeel && <>{" " + weatherHeroCopy.feels + " "}<b>{Math.round(feel)}°</b></>}
         </div>
 
         <div className="wh-chips">
-          <div className="wh-chip"><span>ความชื้น</span><b>{w.humidity != null ? `${Math.round(w.humidity)}%` : "—"}</b></div>
-          <div className="wh-chip"><span>ลม</span><b>{w.wind != null ? <>{w.wind}<small> กม./ชม.</small></> : "—"}</b></div>
-          <div className="wh-chip"><span>ฝน</span><b>{w.rain != null ? <>{(+w.rain).toFixed(1)}<small> มม.</small></> : "—"}</b></div>
+          <div className="wh-chip"><span>{weatherHeroCopy.humidity}</span><b>{w.humidity != null ? `${Math.round(w.humidity)}%` : "—"}</b></div>
+          <div className="wh-chip"><span>{weatherHeroCopy.wind}</span><b>{w.wind != null ? <>{w.wind}<small>{" " + weatherHeroCopy.windUnit}</small></> : "—"}</b></div>
+          <div className="wh-chip"><span>{weatherHeroCopy.rain}</span><b>{w.rain != null ? <>{formatNumber(+w.rain, 1)}<small>{" " + weatherHeroCopy.rainUnit}</small></> : "—"}</b></div>
           <div className="wh-chip"><span>UV</span><b>{w.uv != null ? <>{w.uv}<small> <i className="uvdot" style={{ background: UV(w.uv).color }} />{UV(w.uv).level}</small></> : "—"}</b></div>
         </div>
 
         {night ? (
-          <div className="wh-pv"><span>กลางคืน · หยุดพักการผลิต</span><span className="dim">รอแดด {hm(w.sun?.rise) != null ? `${w.sun!.rise!.trim()} น.` : "พรุ่งนี้"}</span></div>
+          <div className="wh-pv"><span>{weatherHeroCopy.night}</span><span className="dim">{weatherHeroCopy.waitingForSun + " "}{hm(w.sun?.rise) != null ? weatherHeroCopy.sunriseTime(w.sun!.rise!.trim()) : weatherHeroCopy.tomorrow}</span></div>
         ) : (
           <div className="wh-pv">
-            <span>แสงแดดวันนี้ · {solar.label}</span><span>{solar.pct}%</span>
+            <span>{weatherHeroCopy.sunshine + " "}{solar.label}</span><span>{solar.pct}%</span>
             <div className="bar"><i style={{ width: `${solar.pct}%` }} /></div>
           </div>
         )}

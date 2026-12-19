@@ -1,51 +1,52 @@
+import { deviceCopy } from "../locales/device";
 import type { DeviceData } from "./api";
 
 export interface DGroup { id: string; title: string; items: DeviceData[]; }
 
-// Thai labels for the common inverter measure points (fallback = the raw key).
+// Use the raw Deye key when no localized measure-point label is defined.
 const LABEL: Record<string, string> = {
-  RatedPower: "กำลังพิกัด",
-  DCVoltagePV1: "แรงดัน PV1", DCVoltagePV2: "แรงดัน PV2", DCVoltagePV3: "แรงดัน PV3", DCVoltagePV4: "แรงดัน PV4",
-  DCCurrentPV1: "กระแส PV1", DCCurrentPV2: "กระแส PV2", DCCurrentPV3: "กระแส PV3", DCCurrentPV4: "กระแส PV4",
-  DCPowerPV1: "กำลัง PV1", DCPowerPV2: "กำลัง PV2", DCPowerPV3: "กำลัง PV3", DCPowerPV4: "กำลัง PV4",
-  TotalSolarPower: "กำลังรวมแผงโซลาร์",
-  ACVoltageRUA: "แรงดัน AC L1", ACVoltageSVB: "แรงดัน AC L2", ACVoltageTWC: "แรงดัน AC L3",
-  ACCurrentRUA: "กระแส AC L1", ACCurrentSVB: "กระแส AC L2", ACCurrentTWC: "กระแส AC L3",
-  ACOutputFrequencyR: "ความถี่ AC",
-  InverterOutputPowerL1: "กำลังออก L1", InverterOutputPowerL2: "กำลังออก L2", InverterOutputPowerL3: "กำลังออก L3",
-  TotalInverterOutputPower: "กำลังออกรวม", TotalActiveProduction: "ผลิตสะสม", DailyActiveProduction: "ผลิตวันนี้",
-  GridVoltageL1: "แรงดันการไฟฟ้า L1", GridVoltageL2: "แรงดันการไฟฟ้า L2", GridVoltageL3: "แรงดันการไฟฟ้า L3",
-  GridCurrentL1: "กระแสการไฟฟ้า L1", GridCurrentL2: "กระแสการไฟฟ้า L2", GridCurrentL3: "กระแสการไฟฟ้า L3",
-  GridPowerL1: "กำลังการไฟฟ้า L1", GridPowerL2: "กำลังการไฟฟ้า L2", GridPowerL3: "กำลังการไฟฟ้า L3",
-  ExternalCT1Power: "CT1", ExternalCT2Power: "CT2", ExternalCT3Power: "CT3", TotalExternalCTPower: "CT รวม",
-  GridFrequency: "ความถี่การไฟฟ้า", TotalGridPower: "กำลังการไฟฟ้ารวม",
-  DailyGridFeedIn: "ไฟย้อนวันนี้", DailyEnergyPurchased: "ซื้อไฟวันนี้", TotalEnergyBuy: "ซื้อสะสม", TotalEnergySell: "ไฟย้อนสะสม",
-  LoadVoltageL1: "แรงดันฝั่งใช้ไฟ L1", LoadVoltageL2: "แรงดันฝั่งใช้ไฟ L2", LoadVoltageL3: "แรงดันฝั่งใช้ไฟ L3",
-  LoadPowerL1: "กำลังใช้ไฟ L1", LoadPowerL2: "กำลังใช้ไฟ L2", LoadPowerL3: "กำลังใช้ไฟ L3",
-  TotalConsumptionPower: "กำลังใช้รวม", TotalConsumptionApparentPower: "กำลังปรากฏ",
-  DailyConsumption: "ใช้วันนี้", TotalConsumption: "ใช้สะสม", LoadFrequency: "ความถี่ฝั่งใช้ไฟ",
-  LoadPhasePowerA: "ใช้ไฟเฟส A", LoadPhasePowerB: "ใช้ไฟเฟส B", LoadPhasePowerC: "ใช้ไฟเฟส C",
-  BatteryVoltage: "แรงดันแบต", BatteryPower: "กำลังแบต",
-  SOC: "ระดับแบต", TotalChargeEnergy: "ชาร์จสะสม", TotalDischargeEnergy: "จ่ายสะสม",
-  DailyChargingEnergy: "ชาร์จวันนี้", DailyDischargingEnergy: "จ่ายวันนี้", BatteryRatedCapacity: "ความจุแบต",
-  BatteryTotalCurrent: "กระแสแบตรวม",
-  BMSVoltage: "BMS แรงดัน", BMSCurrent: "BMS กระแส", BMSChargeVoltage: "BMS แรงดันชาร์จ",
-  BMSDisChargeVoltage: "BMS แรงดันจ่าย", BMSSOC: "BMS SOC",
-  "Temperature- Battery": "อุณหภูมิแบต", "AC Temperature": "อุณหภูมิเครื่อง",
-  GenPowerL1: "กำลัง L1", GenPowerL2: "กำลัง L2", GenPowerL3: "กำลัง L3",
-  GenVoltageL1: "แรงดัน L1", GenVoltageL2: "แรงดัน L2", GenVoltageL3: "แรงดัน L3",
-  GeneratorActivePower: "กำลังเครื่องปั่น", TotalGeneratorPower: "กำลังรวม", TotalGeneratorProduction: "ผลิตสะสม",
-  UPSLoadPower: "กำลัง UPS",
+  RatedPower: deviceCopy.ratedPower,
+  DCVoltagePV1: deviceCopy.pv1Voltage, DCVoltagePV2: deviceCopy.pv2Voltage, DCVoltagePV3: deviceCopy.pv3Voltage, DCVoltagePV4: deviceCopy.pv4Voltage,
+  DCCurrentPV1: deviceCopy.pv1Current, DCCurrentPV2: deviceCopy.pv2Current, DCCurrentPV3: deviceCopy.pv3Current, DCCurrentPV4: deviceCopy.pv4Current,
+  DCPowerPV1: deviceCopy.pv1Power, DCPowerPV2: deviceCopy.pv2Power, DCPowerPV3: deviceCopy.pv3Power, DCPowerPV4: deviceCopy.pv4Power,
+  TotalSolarPower: deviceCopy.solarPower,
+  ACVoltageRUA: deviceCopy.acL1Voltage, ACVoltageSVB: deviceCopy.acL2Voltage, ACVoltageTWC: deviceCopy.acL3Voltage,
+  ACCurrentRUA: deviceCopy.acL1Current, ACCurrentSVB: deviceCopy.acL2Current, ACCurrentTWC: deviceCopy.acL3Current,
+  ACOutputFrequencyR: deviceCopy.acFrequency,
+  InverterOutputPowerL1: deviceCopy.l1Output, InverterOutputPowerL2: deviceCopy.l2Output, InverterOutputPowerL3: deviceCopy.l3Output,
+  TotalInverterOutputPower: deviceCopy.totalOutput, TotalActiveProduction: deviceCopy.totalProduction, DailyActiveProduction: deviceCopy.dailyProduction,
+  GridVoltageL1: deviceCopy.gridL1Voltage, GridVoltageL2: deviceCopy.gridL2Voltage, GridVoltageL3: deviceCopy.gridL3Voltage,
+  GridCurrentL1: deviceCopy.gridL1Current, GridCurrentL2: deviceCopy.gridL2Current, GridCurrentL3: deviceCopy.gridL3Current,
+  GridPowerL1: deviceCopy.gridL1Power, GridPowerL2: deviceCopy.gridL2Power, GridPowerL3: deviceCopy.gridL3Power,
+  ExternalCT1Power: "CT1", ExternalCT2Power: "CT2", ExternalCT3Power: "CT3", TotalExternalCTPower: deviceCopy.totalCT,
+  GridFrequency: deviceCopy.gridFrequency, TotalGridPower: deviceCopy.totalGridPower,
+  DailyGridFeedIn: deviceCopy.dailyExport, DailyEnergyPurchased: deviceCopy.dailyImport, TotalEnergyBuy: deviceCopy.totalImport, TotalEnergySell: deviceCopy.totalExport,
+  LoadVoltageL1: deviceCopy.loadL1Voltage, LoadVoltageL2: deviceCopy.loadL2Voltage, LoadVoltageL3: deviceCopy.loadL3Voltage,
+  LoadPowerL1: deviceCopy.loadL1Power, LoadPowerL2: deviceCopy.loadL2Power, LoadPowerL3: deviceCopy.loadL3Power,
+  TotalConsumptionPower: deviceCopy.totalLoadPower, TotalConsumptionApparentPower: deviceCopy.apparentPower,
+  DailyConsumption: deviceCopy.dailyUse, TotalConsumption: deviceCopy.totalUse, LoadFrequency: deviceCopy.loadFrequency,
+  LoadPhasePowerA: deviceCopy.phaseAPower, LoadPhasePowerB: deviceCopy.phaseBPower, LoadPhasePowerC: deviceCopy.phaseCPower,
+  BatteryVoltage: deviceCopy.batteryVoltage, BatteryPower: deviceCopy.batteryPower,
+  SOC: deviceCopy.charge, TotalChargeEnergy: deviceCopy.totalCharge, TotalDischargeEnergy: deviceCopy.totalDischarge,
+  DailyChargingEnergy: deviceCopy.dailyCharge, DailyDischargingEnergy: deviceCopy.dailyDischarge, BatteryRatedCapacity: deviceCopy.batteryCapacity,
+  BatteryTotalCurrent: deviceCopy.totalBatteryCurrent,
+  BMSVoltage: deviceCopy.bmsVoltage, BMSCurrent: deviceCopy.bmsCurrent, BMSChargeVoltage: deviceCopy.bmsChargeVoltage,
+  BMSDisChargeVoltage: deviceCopy.bmsDischargeVoltage, BMSSOC: "BMS SOC",
+  "Temperature- Battery": deviceCopy.batteryTemperature, "AC Temperature": deviceCopy.inverterTemperature,
+  GenPowerL1: deviceCopy.generatorL1Power, GenPowerL2: deviceCopy.generatorL2Power, GenPowerL3: deviceCopy.generatorL3Power,
+  GenVoltageL1: deviceCopy.generatorL1Voltage, GenVoltageL2: deviceCopy.generatorL2Voltage, GenVoltageL3: deviceCopy.generatorL3Voltage,
+  GeneratorActivePower: deviceCopy.generatorPower, TotalGeneratorPower: deviceCopy.totalGeneratorPower, TotalGeneratorProduction: deviceCopy.totalGeneratorProduction,
+  UPSLoadPower: deviceCopy.upsPower,
 };
 
 const GROUPS: { id: string; title: string; test: RegExp }[] = [
-  { id: "pv", title: "แผงโซลาร์ (PV)", test: /PV[1-4]|SolarPower|^RatedPower$/ },
-  { id: "ac", title: "ไฟขาออก (AC)", test: /^AC|InverterOutputPower|ActiveProduction/ },
-  { id: "grid", title: "การไฟฟ้า (Grid)", test: /Grid|ExternalCT|Energy(Purchased|Buy|Sell)|FeedIn/ },
-  { id: "load", title: "ใช้ไฟในบ้าน (Load)", test: /Load|Consumption/ },
-  { id: "batt", title: "แบตเตอรี่ + BMS", test: /Battery|^SOC$|BMS|Charge|Discharge|Temperature/ },
-  { id: "gen", title: "เครื่องปั่นไฟ (Generator)", test: /Gen/ },
-  { id: "other", title: "อื่นๆ", test: /.*/ },
+  { id: "pv", title: deviceCopy.solar, test: /PV[1-4]|SolarPower|^RatedPower$/ },
+  { id: "ac", title: deviceCopy.ac, test: /^AC|InverterOutputPower|ActiveProduction/ },
+  { id: "grid", title: deviceCopy.grid, test: /Grid|ExternalCT|Energy(Purchased|Buy|Sell)|FeedIn/ },
+  { id: "load", title: deviceCopy.load, test: /Load|Consumption/ },
+  { id: "batt", title: deviceCopy.battery, test: /Battery|^SOC$|BMS|Charge|Discharge|Temperature/ },
+  { id: "gen", title: deviceCopy.generator, test: /Gen/ },
+  { id: "other", title: deviceCopy.other, test: /.*/ },
 ];
 
 // Index-suffixed keys (BatteryCurrent1, BatteryCurrent2, …). Label them from the
@@ -54,15 +55,14 @@ const GROUPS: { id: string; title: string; test: RegExp }[] = [
 //
 // These are the inverter's battery *channels* (DC input ports), NOT a count of
 // physical packs — one channel can feed several packs wired in parallel, and Deye
-// exposes nothing that maps channels to packs. Wording stays at "ช่อง" for that
 // reason; claiming a pack count (or splitting rated capacity between channels)
 // would be inventing a number the API never gave us.
 const INDEXED: [RegExp, string][] = [
-  [/^BatteryCurrent(\d+)$/, "กระแสแบตช่อง "],
-  [/^BatteryVoltage(\d+)$/, "แรงดันแบตช่อง "],
-  [/^BatteryPower(\d+)$/, "กำลังแบตช่อง "],
-  [/^BatterySOC(\d+)$/, "ระดับแบตช่อง "],
-  [/^BatteryTemperature(\d+)$/, "อุณหภูมิแบตช่อง "],
+  [/^BatteryCurrent(\d+)$/, deviceCopy.channelCurrent],
+  [/^BatteryVoltage(\d+)$/, deviceCopy.channelVoltage],
+  [/^BatteryPower(\d+)$/, deviceCopy.channelPower],
+  [/^BatterySOC(\d+)$/, deviceCopy.channelSoc],
+  [/^BatteryTemperature(\d+)$/, deviceCopy.channelTemperature],
 ];
 
 export function dynLabel(key: string): string | undefined {
@@ -94,5 +94,7 @@ export function groupDevice(dataList: DeviceData[]): DGroup[] {
   return groups.filter((g) => g.items.length > 0);
 }
 
-export const INVERTER_TYPE_TH = (t: string) =>
-  /three phase/i.test(t) ? "อินเวอร์เตอร์ 3 เฟส ไฮบริด" : /hybrid/i.test(t) ? "อินเวอร์เตอร์ไฮบริด" : t;
+export { deyeAlarmLabel } from "../locales/device";
+
+export const inverterType = (t: string) =>
+  /three[- ]phase/i.test(t) ? deviceCopy.threePhase : /hybrid/i.test(t) ? deviceCopy.hybrid : t;

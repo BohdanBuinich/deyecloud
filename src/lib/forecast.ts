@@ -1,6 +1,5 @@
 import type { Weather, WeatherDay } from "./api";
 
-// Expected PV production for a forecast day, in kWh (หน่วย). Self-calibrating and
 // unit-safe:
 //   energy ≈ effectiveCapacity(kWp) × clear-sky PSH(h) × skyFactor(by cloud cond)
 // • effectiveCapacity = the station's installed kWp, or — when the station never
@@ -9,14 +8,14 @@ import type { Weather, WeatherDay } from "./api";
 // • clear-sky PSH (peak-sun-hours) is astronomical (from the weather payload's sun
 //   info); it changes slowly across a week, so today's value is a fine baseline.
 // • skyFactor folds the cloud derate + typical system losses (PR ~0.8) into one
-//   factor per sky condition — keyed on the same TMD cond codes used everywhere.
+//   factor per normalized sky condition.
 // Regional PRIOR only — the worker learns the site's own factors from forecast-vs-
 // actual history (lib/skylearn.ts) and every caller passes the learned map in.
 export const DEFAULT_SKY: Record<number, number> = {
-  1: 0.80, 2: 0.72, 12: 0.80, // แจ่มใส / มีเมฆบางส่วน / ร้อนจัด(โปร่ง)
-  3: 0.52,                      // เมฆเป็นส่วนมาก
-  4: 0.40, 9: 0.40, 10: 0.42, 11: 0.42, // เมฆมาก / หนาว
-  5: 0.30, 6: 0.22, 7: 0.15, 8: 0.18,   // ฝนเล็ก→หนัก / ฟ้าคะนอง
+  1: 0.80, 2: 0.72, 12: 0.80,
+  3: 0.52,
+  4: 0.40, 9: 0.40, 10: 0.42, 11: 0.42,
+  5: 0.30, 6: 0.22, 7: 0.15, 8: 0.18,
 };
 export type SkyMap = Record<number, number>;
 

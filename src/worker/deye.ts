@@ -1,5 +1,7 @@
 // Deye Cloud Open API client (https://developer.deyecloud.com)
 // Read-only: token, station list, station latest, station history.
+import { SITE_TIME_ZONE } from "../lib/format";
+import { addDays, dayAt, selectSiteTimeZone, type SiteTimeZone } from "../lib/siteTime";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -12,13 +14,13 @@ export interface Env {
   DEYE_PASSWORD: string;
   DEYE_COMPANY_ID?: string;
   DEYE_STATION_ID?: string;
+  SITE_TIME_ZONE?: SiteTimeZone;
   WEATHER_LAT?: string;
   WEATHER_LON?: string;
   WEATHER_PLACE?: string;
-  TMD_BASE?: string;
-  TMD_TOKEN?: string;
   CONTACT_EMAIL?: string;
   APP_PIN?: string;
+  BUILDING_MODE?: string;
   SESSION_SECRET?: string; // optional cookie-signing secret (falls back to DEYE_APP_SECRET)
   // Grid nominals for the health checks. Optional and deliberately NOT defaulted:
   // they must describe the site independently of what the inverter is measuring,
@@ -30,19 +32,17 @@ export interface Env {
   ALERT_WEBHOOK_URL?: string;   // Discord-compatible webhook
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  TELEGRAM_BUILDING_BOT_TOKEN?: string;
+  TELEGRAM_BUILDING_GROUP_ID?: string;
+  TELEGRAM_BUILDING_WEBHOOK_SECRET?: string;
   ALERT_SOC_MIN?: string;       // e.g. "20" — battery-low alert threshold (%)
   ALERT_REPEAT_MIN?: string;    // re-send an ongoing alert every N minutes (default 360)
   ALERT_HEURISTICS?: string;    // "1" = also push analysis findings (attention:*) outbound; default off
   ALERT_MUTE?: string;          // comma list of rule keys/prefixes to silence, e.g. "offline,no_production"
 }
 
-// Day key in Thailand local time (UTC+7, no DST). Deye reports "today" energy in
-// station-local time and Thai users' clocks are UTC+7, so day boundaries must roll
-// at Thai midnight — a plain UTC date would roll at 07:00 local and mis-attribute
-// the early-morning hours to the previous day.
-export function bkkDay(offsetDays = 0): string {
-  return new Date(Date.now() + 7 * 3600 * 1000 + offsetDays * 86400000).toISOString().slice(0, 10);
-}
+export const stationZone = (env: Env) => selectSiteTimeZone(env.SITE_TIME_ZONE || SITE_TIME_ZONE);
+export const stationDay = (env: Env, ts = Date.now() / 1000) => dayAt(ts, stationZone(env));
 
 // Range for one day's energy (/station/history granularity=day). Deye wants endAt > startAt,
 // so a day is asked as [day, day+1]. On the last day of a month that range reaches into the
@@ -51,10 +51,8 @@ export function bkkDay(offsetDays = 0): string {
 // [day-1, day] keeps the range inside the month; the end is inclusive (31 Aug backfilled this
 // way) and dayItem() picks the item by date either way.
 export function dayRange(day: string): [string, string] {
-  const ms = Date.parse(day + "T00:00:00Z");
-  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-  const next = iso(ms + 86400000);
-  return next.slice(0, 7) === day.slice(0, 7) ? [day, next] : [iso(ms - 86400000), day];
+  const next = addDays(day, 1);
+  return next.slice(0, 7) === day.slice(0, 7) ? [day, next] : [addDays(day, -1), day];
 }
 
 async function sha256Hex(text: string): Promise<string> {
@@ -327,7 +325,7 @@ export async function getStationId(env: Env): Promise<string> {
 // Deye timestamps arrive in seconds or milliseconds depending on endpoint.
 export const toSec = (t: unknown): number | null => { const v = pointValue(t); if (v == null || v <= 0) return null; return v > 1e12 ? Math.floor(v / 1000) : Math.floor(v); };
 export function pointValue(raw: unknown): number | undefined {
-  if (raw == null) return undefined;
+  if (typeof raw !== "number" && typeof raw !== "string") return undefined;
   if (typeof raw === "string" && raw.trim() === "") return undefined;
   const v = Number(raw);
   return Number.isFinite(v) ? v : undefined;
@@ -341,6 +339,7 @@ export interface Latest {
   // false when Deye's day-history call failed: the *Today fields are then unknown
   // (0 placeholders) and must not be persisted as the day's totals.
   totalsOk: boolean;
+  totalsDay?: string;
   // Observation time (unix s) of the SOURCE whose power values this record
   // carries: the inverter's collectionTime when its live points overrode the
   // station fields, else the station's lastUpdateTime. null = the source gave no
@@ -381,11 +380,16 @@ export async function listStations(env: Env): Promise<Station[]> {
 export async function getStationMeta(env: Env): Promise<Station> {
   // v2 key — drops any older cache that was stored before coords were mapped.
   const cached = await metaGet(env, "station_meta2");
-  if (cached) { try { return JSON.parse(cached); } catch {} }
+  if (cached) {
+    try {
+      const station = JSON.parse(cached) as Station;
+      if (station?.id && (!env.DEYE_STATION_ID || String(station.id) === env.DEYE_STATION_ID)) return station;
+    } catch {}
+  }
   const list = await listStations(env);
-  const picked = (env.DEYE_STATION_ID ? list.find((x) => String(x.id) === String(env.DEYE_STATION_ID)) : null) || list[0] || ({} as Station);
-  await metaSet(env, "station_meta2", JSON.stringify(picked));
-  return picked;
+  const picked = env.DEYE_STATION_ID ? list.find((x) => String(x.id) === env.DEYE_STATION_ID) : list[0];
+  if (picked?.id) await metaSet(env, "station_meta2", JSON.stringify(picked));
+  return picked ?? ({} as Station);
 }
 
 import { composeObservedAt } from "../lib/freeze";
@@ -401,19 +405,19 @@ const n = (v: any) => Number(v) || 0;
 // (/station/history granularity=day). Compose both into one Latest.
 // null when the call failed or came back as an error envelope — callers must
 // treat "no totals" as unknown, never as zero (a zero day would be written to D1).
-async function getDayTotals(env: Env, stationId: string): Promise<any | null> {
-  const today = bkkDay();
+async function getDayTotals(env: Env, stationId: string, today: string): Promise<any | null> {
   const [startAt, endAt] = dayRange(today);
   const res = await apiPost(env, "/station/history", { stationId: Number(stationId), granularity: 2, startAt, endAt });
   if (!res || res.success === false || (typeof res.status === "number" && res.status >= 400)) return null;
-  return dayItem(res, today);
+  return dayItem(res, today, true);
 }
 
 async function getLatestOpen(env: Env, stationId?: string): Promise<Latest> {
   const id = stationId || (await getStationId(env));
+  const today = stationDay(env);
   const [latestRes, t] = await Promise.all([
     apiPost(env, "/station/latest", { stationId: Number(id) }),
-    getDayTotals(env, id).catch(() => null),
+    getDayTotals(env, id, today).catch(() => null),
   ]);
   const totalsOk = !!t;
   const tt = t || {};
@@ -432,6 +436,7 @@ async function getLatestOpen(env: Env, stationId?: string): Promise<Latest> {
   const useToday = n(tt.consumptionValue);
   const buyToday = n(tt.purchaseValue);
   const selfSuff = useToday > 0 ? Math.max(0, Math.min(100, (1 - buyToday / useToday) * 100)) : 0;
+  const stationObservedAt = toSec(d.lastUpdateTime);
 
   const out: Latest = {
     // accept the common field-name variants across Deye regions/models
@@ -451,10 +456,10 @@ async function getLatestOpen(env: Env, stationId?: string): Promise<Latest> {
     battStatus: batt > 20 ? "DISCHARGE" : batt < -20 ? "CHARGE" : "STATIC",
     gridStatus: wire >= 0 ? "PURCHASE" : "REVERSE",
     warningStatus: "NORMAL",
-    totalsOk,
+    totalsOk, totalsDay: today,
     selfSufficiency: selfSuff,
-    updatedAt: n(d.lastUpdateTime) || Math.floor(Date.now() / 1000), // display only — never a freshness proof
-    observedAt: toSec(d.lastUpdateTime),
+    updatedAt: stationObservedAt ?? Math.floor(Date.now() / 1000), // display only — never a freshness proof
+    observedAt: stationObservedAt,
     raw: d,
   };
 
@@ -479,7 +484,7 @@ async function getLatestOpen(env: Env, stationId?: string): Promise<Latest> {
       if (inv.soc != null) { out.soc = inv.soc; out.socKnown = true; }
       if (inv.genTotal != null) out.genTotal = inv.genTotal; // lifetime kWh (not in station API)
     }
-    out.observedAt = composeObservedAt(inv, toSec(d.lastUpdateTime), stationSocKnown);
+    out.observedAt = composeObservedAt(inv, stationObservedAt, stationSocKnown);
   } catch {}
   return out;
 }
@@ -524,10 +529,10 @@ async function getInverterFlow(
 // so when the station recorded nothing on `day` the first item is the NEXT day.
 // Pick the item stamped with the day asked for; items without a date (never seen,
 // but older payloads may lack year/month/day) keep the first-item behaviour.
-export function dayItem(res: any, day: string): any | null {
+export function dayItem(res: any, day: string, requireDate = false): any | null {
   const items: any[] = (res && res.stationDataItems) || [];
   if (!items.length) return null;
-  if (!items.some((x) => x && x.year != null)) return items[0];
+  if (!requireDate && !items.some((x) => x && x.year != null)) return items[0];
   const p2 = (n: number) => String(n).padStart(2, "0");
   return items.find((x) => x && `${x.year}-${p2(x.month)}-${p2(x.day)}` === day) || null;
 }

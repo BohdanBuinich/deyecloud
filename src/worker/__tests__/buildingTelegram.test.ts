@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getBuildingStatus, formatBuildingTime } from "../../lib/buildingStatus";
+import { handleBuildingTelegramWebhook } from "../buildingTelegram";
+import card from "../buildingTelegramCard.json";
+
+const group = { id: -1001234567890, type: "supergroup", title: "Будинок" };
+const config = { botToken: "123:BOT_TOKEN", groupId: String(group.id), webhookSecret: "webhook_secret" };
+const resident = { id: 456, is_bot: false, first_name: "Олена" };
+const bot = { id: 123, is_bot: true, first_name: "Deye", username: "building_test_bot" };
+const reading = { soc: 42, socKnown: true, observedAt: 1797688800, battPower: 300, usePower: 800 };
+const readStatus = vi.fn(async () => getBuildingStatus(reading, reading.observedAt + 1));
+const api = vi.fn(async (url: string | URL) => {
+  if (String(url).endsWith("/getMe")) return Response.json({ ok: true, result: bot });
+  throw new Error("Unexpected Telegram API call");
+});
+
+function callback(chat = group, data = card.checkChargeAction) {
+  return {
+    update_id: 1,
+    callback_query: {
+      id: "callback-1",
+      from: resident,
+      message: { message_id: 1, chat, date: 1, from: bot },
+      chat_instance: "test-group",
+      data,
+    },
+  };
+}
+
+function request(update: object, secret: string | null = config.webhookSecret) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (secret != null) headers.set("X-Telegram-Bot-Api-Secret-Token", secret);
+  return new Request("https://monitor.example.com/api/telegram/building", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(update),
+  });
+}
+
+async function alertText(response: Response): Promise<string> {
+  expect(response.status).toBe(200);
+  const result = await response.json() as { text: string };
+  expect(result).toEqual({
+    method: "answerCallbackQuery",
+    callback_query_id: "callback-1",
+    show_alert: true,
+    text: expect.any(String),
+  });
+  expect([...result.text].length).toBeLessThanOrEqual(200);
+  return result.text;
+}
+
+describe("building Telegram webhook", () => {
+  beforeEach(() => {
+    readStatus.mockClear();
+    api.mockClear();
+    vi.stubGlobal("fetch", api);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([null, "wrong_secret", "wébhook_secret"])("rejects an invalid webhook secret (%s) before touching telemetry or Telegram", async (secret) => {
+    const response = await handleBuildingTelegramWebhook(request(callback(), secret), config, readStatus);
+    expect(response.status).toBe(401);
+    expect(readStatus).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: "another group", update: callback({ ...group, id: group.id - 1 }) },
+    { label: "private chat", update: callback({ ...group, type: "private" }) },
+    { label: "unknown action", update: callback(group, "unknown") },
+    { label: "regular message", update: { update_id: 1, message: { message_id: 1, chat: group, from: resident, date: 1, text: "Вітаю" } } },
+    { label: "inline callback", update: { update_id: 1, callback_query: { id: "inline", from: resident, inline_message_id: "inline-message", data: card.checkChargeAction } } },
+  ])("ignores $label", async ({ update }) => {
+    const response = await handleBuildingTelegramWebhook(request(update), config, readStatus);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("");
+    expect(readStatus).not.toHaveBeenCalled();
+  });
+
+  it("returns the current measurement only to the resident who pressed the button, even on redelivery", async () => {
+    for (const delivery of [request(callback()), request(callback())]) {
+      const text = await alertText(await handleBuildingTelegramWebhook(delivery, config, readStatus));
+      expect(text).toBe(`Заряд акумулятора · 42%\nРозряджається\nВимірювання Deye · ${formatBuildingTime(reading.observedAt)} за Києвом`);
+    }
+    expect(readStatus).toHaveBeenCalledTimes(2);
+    expect(api.mock.calls.every(([url]) => String(url).endsWith("/getMe"))).toBe(true);
+  });
+
+  it("labels a stale measurement with its original time and last known charge", async () => {
+    readStatus.mockResolvedValueOnce(getBuildingStatus(reading, reading.observedAt + 3600));
+    const text = await alertText(await handleBuildingTelegramWebhook(request(callback()), config, readStatus));
+    expect(text).toBe(`Останній відомий заряд · 42%\nДані застаріли\nВимірювання Deye · ${formatBuildingTime(reading.observedAt)} за Києвом`);
+  });
+
+  it("distinguishes an unknown charge from a measured 0%", async () => {
+    const zeroReading = { ...reading, soc: 0 };
+    readStatus.mockResolvedValueOnce(getBuildingStatus({ ...zeroReading, socKnown: false }, reading.observedAt + 1));
+    readStatus.mockResolvedValueOnce(getBuildingStatus(zeroReading, reading.observedAt + 1));
+    const text = await alertText(await handleBuildingTelegramWebhook(request(callback()), config, readStatus));
+    const zeroText = await alertText(await handleBuildingTelegramWebhook(request(callback()), config, readStatus));
+    expect(text).toContain("Даних про заряд немає");
+    expect(text).not.toContain("0%");
+    expect(zeroText).toContain("Заряд акумулятора · 0%");
+  });
+
+  it("reports unavailable telemetry after a read failure without revealing the error", async () => {
+    readStatus.mockRejectedValueOnce(new Error("sensitive details"));
+    const text = await alertText(await handleBuildingTelegramWebhook(request(callback()), config, readStatus));
+    expect(text).toBe("Актуальні дані недоступні");
+  });
+});

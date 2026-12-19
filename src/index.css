@@ -29,9 +29,7 @@
   --color-ok: #18a673;
   --color-warn: #e8603c;
 
-  /* system font first — on iPhone this is SF + the iOS Thai face, on Android Noto Sans Thai:
-     the app reads as native. Sarabun stays as the web fallback. */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans Thai", "Sarabun", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --color-ios-bg: #f2f2f7;         /* iOS systemGroupedBackground */
   --color-ios-sep: rgba(60, 60, 67, .13);
 }

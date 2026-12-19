@@ -11,27 +11,27 @@ import drizzle from "@meteocons/svg/fill/drizzle.svg";
 import rain from "@meteocons/svg/fill/rain.svg";
 import storm from "@meteocons/svg/fill/thunderstorms-rain.svg";
 
-// TMD condition code (1-12) + day/night -> Meteocons asset URL.
+// Normalized weather condition and time of day map to a Meteocons asset.
 export function wxIconSrc(cond: number, night = false): string {
   switch (cond) {
-    case 1: // ท้องฟ้าแจ่มใส
-    case 12: // ร้อนจัด
+    case 1:
+    case 12:
       return night ? clearNight : clearDay;
-    case 2: // มีเมฆบางส่วน
-    case 11: // อากาศเย็น
+    case 2:
+    case 11:
       return night ? partlyNight : partlyDay;
-    case 3: // เมฆเป็นส่วนมาก
+    case 3:
       return cloudy;
-    case 4: // มีเมฆมาก
-    case 9: // หนาวจัด
-    case 10: // อากาศหนาว
+    case 4:
+    case 9:
+    case 10:
       return night ? overcastNight : overcastDay;
-    case 5: // ฝนเล็กน้อย
+    case 5:
       return drizzle;
-    case 6: // ฝนปานกลาง
-    case 7: // ฝนหนัก
+    case 6:
+    case 7:
       return rain;
-    case 8: // ฝนฟ้าคะนอง
+    case 8:
       return storm;
     default:
       return cloudy;

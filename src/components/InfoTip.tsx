@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { shellCopy } from "../lib/locale";
 
 // A small (i) button that pops a short explanation on tap — the mobile-friendly
 // take on a hover tooltip. The bubble renders in a portal at fixed coords so it's
 // never clipped by a card's overflow, and a full-screen catcher closes it on any
 // outside tap. Keep `text` short and plain.
-export function InfoTip({ text, label = "ข้อมูล", className = "" }: { text: ReactNode; label?: string; className?: string }) {
+export function InfoTip({ text, label = shellCopy.info, className = "" }: { text: ReactNode; label?: string; className?: string }) {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const toggle = (e: React.MouseEvent) => {
     e.stopPropagation();

@@ -5,7 +5,7 @@ import { rememberGap, retryGap } from "./gaps";
 import { settleYesterday } from "./settle";
 import { checkLastMonth, monthDiff, monthGaps, parseMonth, type DayTotals } from "./monthCheck";
 import { Hono } from "hono";
-import { getLatest, getHistory, listStations, getStationMeta, dayRange, listDevices, deviceLatest, deviceMeasurePoints, loginStatus, getStationId, dayItem, isAuthHold, isAuthEnvelope, stationAlerts, type DeyeAlert, bkkDay, DeyeNonJsonError, type Env } from "./deye";
+import { getLatest, getHistory, listStations, getStationMeta, dayRange, listDevices, deviceLatest, deviceMeasurePoints, loginStatus, getStationId, dayItem, isAuthHold, isAuthEnvelope, stationAlerts, type DeyeAlert, stationDay, stationZone, toSec, DeyeNonJsonError, type Env } from "./deye";
 import { sunInfo } from "./sun";
 import { analyzeDevice } from "../lib/diagnostics";
 import { evaluateAlerts, notify, alertsConfigured, delivered } from "./alerts";
@@ -14,16 +14,24 @@ import { calibKwFrom } from "../lib/calib";
 import { observedChannelActivity, activeChannels } from "./battChannels";
 import { learnSky, learnRadPr, accuracySummary } from "../lib/skylearn";
 import { batteryHealth, sohIdentity } from "../lib/battery";
-import { isFrozenReading } from "../lib/freeze";
+import { isFrozenReading, isObservationTimeValid } from "../lib/freeze";
 import { forecastDayKwh, DEFAULT_SKY, RAD_PR_PRIOR } from "../lib/forecast";
+import { shellCopy } from "../lib/locale";
+import { deyeAlarmLabel } from "../locales/device";
+import { workerCopy } from "../locales/worker";
+import { buildingOperatorReady, buildingStationId, isBuilding, isPublicBuildingRead } from "./buildingAccess";
+import { ensureBuildingDatabase, readBuildingReading, storeBuildingReading } from "./buildingTelemetry";
+import { handleBuildingTelegramWebhook } from "./buildingTelegram";
+import { getBuildingStatus } from "../lib/buildingStatus";
+import { timingSafeEq } from "./timingSafeEq";
+import { addDays, calendarDayMs, dayBounds, monthBounds, offsetMinutes, siteHourStart, siteParts, type SiteTimeZone } from "../lib/siteTime";
+import { APP_LOCALE } from "../locales/config";
 
 // --- External endpoints + defaults — centralized, not scattered as inline literals.
 //     Per-account/site values (email, coords) come from env; stable public API
 //     bases are named constants here so there's a single place to change them.
 const NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse";
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
-const TMD_DEFAULT_BASE = "https://data.tmd.go.th/nwpapi/v1/forecast/location";
-const DEFAULT_LAT = 13.7, DEFAULT_LON = 100.5; // last-resort coords; env WEATHER_LAT/LON override
 const AUTH_COOKIE_MAX_AGE = 31536000; // 1 year, seconds
 
 // --- Auto-migrate: tables build themselves on first use (no setup step) --
@@ -36,7 +44,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, gen REAL, use REAL, buy REAL, sell REAL, charge REAL, discharge REAL, peak_power REAL, peak_ts INTEGER)`,
   `CREATE TABLE IF NOT EXISTS device_samples (sn TEXT, ts INTEGER, data TEXT, PRIMARY KEY (sn, ts))`,
   `DROP INDEX IF EXISTS idx_samples_ts`,
-  // day-ahead forecast log: the 'พรุ่งนี้คาดผลิต' figure as last shown on day-1,
+  // Day-ahead forecast as last shown the day before,
   // evaluated against daily.gen once the day completes (accuracy + sky learning)
   `CREATE TABLE IF NOT EXISTS forecast_log (day TEXT PRIMARY KEY, predicted REAL, cond INTEGER, psh REAL, cap_kw REAL, made_at INTEGER, rad REAL)`,
 ];
@@ -75,36 +83,27 @@ async function ensureSchema(env: Env) {
 }
 
 // --- Auth (PIN -> signed cookie) ---------------------------------------
-// Cookie = `<issuedAt>.<epoch>.<hex HMAC-SHA256(APP_PIN, "deye-monitor-v3:" + issuedAt + "." + epoch)>`.
-// Binding the issue time into the MAC means (a) a token expires on its own even
-// if the cookie lingers, and (b) it is not one constant string per PIN. Changing
-// APP_PIN revokes everything at once; so does bumping the session epoch (meta
-// 'auth_epoch', POST /api/_logout_all) without touching the PIN. Compared in constant time.
+type SessionRole = "operator" | "public";
 const AUTH_SCHEME = "deye-monitor-v4:";
 async function hmacHex(secret: string, msg: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-function timingSafeEq(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-// Cookie signing key. Never the PIN itself: a short PIN as the HMAC key lets anyone holding one
-// cookie brute-force the PIN offline. The key comes from a long server-side secret
-// (SESSION_SECRET if set, else the Deye app secret), mixed with the PIN so changing the PIN
-// still signs everyone out.
-let signKeyMemo: { src: string; key: string } | null = null;
+let cachedSignKey: { src: string; key: string } | undefined;
 async function signKey(env: Env): Promise<string> {
-  const base = env.SESSION_SECRET || env.DEYE_APP_SECRET || "deye-monitor-no-secret"; // Deye cannot work without its secret; this only keeps tests and half-configured installs from crashing
-  const src = base + "\u0000" + (env.APP_PIN || "");
-  if (signKeyMemo?.src !== src) signKeyMemo = { src, key: await hmacHex(base, "deye-session-key|" + (env.APP_PIN || "")) };
-  return signKeyMemo.key;
+  // Keep the existing operator cookie format; building mode requires SESSION_SECRET.
+  const base = env.SESSION_SECRET || env.DEYE_APP_SECRET || "deye-monitor-no-secret";
+  const label = `deye-session-key|${env.APP_PIN || ""}`;
+  const src = `${base}\u0000${label}`;
+  if (cachedSignKey?.src === src) return cachedSignKey.key;
+  const key = await hmacHex(base, label);
+  cachedSignKey = { src, key };
+  return key;
 }
 async function authToken(env: Env, epoch: number, iat = Math.floor(Date.now() / 1000)): Promise<string> {
-  return `${iat}.${epoch}.${await hmacHex(await signKey(env), AUTH_SCHEME + iat + "." + epoch)}`;
+  const value = `${iat}.${epoch}`;
+  return `${value}.${await hmacHex(await signKey(env), AUTH_SCHEME + value)}`;
 }
 function getCookie(req: Request, name: string): string | null {
   const m = (req.headers.get("Cookie") || "").match(new RegExp("(?:^|; )" + name + "=([^;]+)"));
@@ -128,25 +127,28 @@ async function authEpoch(env: Env): Promise<number | null> {
   try { return await readEpoch(env); }
   catch { return null; }
 }
-async function isAuthed(req: Request, env: Env): Promise<boolean> {
-  if (!env.APP_PIN) return true; // no PIN configured = public read-only dashboard (owner's choice)
-  const parts = (getCookie(req, "deye_auth") || "").split(".");
-  if (parts.length !== 3) return false; // older cookie formats are void
+async function sessionRole(req: Request, env: Env): Promise<SessionRole | null> {
+  const building = isBuilding(env);
+  const fallback = building || !env.APP_PIN ? "public" : null;
+  if (!env.APP_PIN || (building && !buildingOperatorReady(env))) return fallback;
+  const cookie = getCookie(req, "deye_auth") || "";
+  const parts = cookie.split(".");
+  if (parts.length !== 3) return fallback;
   const iat = Number(parts[0]), ep = Number(parts[1]);
   const now = Math.floor(Date.now() / 1000);
-  if (!Number.isInteger(iat) || !Number.isInteger(ep) || iat > now + 60 || now - iat > AUTH_COOKIE_MAX_AGE) return false;
-  if (!timingSafeEq(parts.join("."), await authToken(env, ep, iat))) return false;
+  if (!Number.isInteger(iat) || !Number.isInteger(ep) || iat > now + 60 || now - iat > AUTH_COOKIE_MAX_AGE) return fallback;
+  if (!timingSafeEq(cookie, await authToken(env, ep, iat))) return fallback;
   let cur = await authEpoch(env);
   // epochs only grow: a genuine cookie from a newer epoch means our cached copy is behind
   // (logout_all ran on another isolate) — re-read now instead of bouncing a fresh login
   if (cur != null && ep > cur) cur = await readEpoch(env).catch(() => null);
-  return cur != null && ep === cur;
+  return cur != null && ep === cur ? "operator" : fallback;
 }
 // Operator routes (/api/_poll, _backfill, _debug, _dev, _hist) write or dump raw
 // upstream payloads. They need a real credential — "no PIN" opens the dashboard,
 // it must not open these.
 async function isOperator(req: Request, env: Env): Promise<boolean> {
-  return !!env.APP_PIN && (await isAuthed(req, env));
+  return (await sessionRole(req, env)) === "operator";
 }
 
 // PIN brute-force guard. One meta row 'pin_guard' = "fails|nextAllowed". A
@@ -189,26 +191,38 @@ const DEVICE_RETENTION_DAYS = 180;
 // the self-heal in pollAndStore, and echoed to the client for its banner.
 const CRON_INTERVAL_S = 5 * 60;
 const STALE_AFTER_S = CRON_INTERVAL_S * 2 + 120;
-// Thailand day key for an arbitrary ms timestamp (bkkDay() only does now±n).
-const bkkDayOf = (ms: number) => new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 10);
+
+async function requireBuildingStation(env: Env): Promise<string> {
+  const station = buildingStationId(env);
+  if (!station) throw new Error("Building mode requires DEYE_STATION_ID");
+  await ensureBuildingDatabase(env.DB, station, stationZone(env));
+  return station;
+}
 
 // --- Cron poll ---------------------------------------------------------
 async function pollAndStore(env: Env) {
+  const buildingStation = isBuilding(env) ? await requireBuildingStation(env) : null;
   // Newest sample BEFORE this write: if it is older than the healthy window the
   // cron was down and today's curve has a hole Deye can still fill (see below).
   const prev = (await env.DB.prepare("SELECT MAX(ts) m FROM samples").first()) as { m: number | null } | null;
   const l = await getLatest(env);
-  const ts = Math.floor(Date.now() / 60000) * 60;
-  const day = bkkDay();
-  // Frozen reading (logger offline, Deye re-serving its last value): record that
-  // the poll itself succeeded, but write NO sample/daily — see lib/freeze.ts.
-  const fz = isFrozenReading(l.observedAt, Math.floor(Date.now() / 1000), STALE_AFTER_S);
-  if (fz.frozen) {
-    console.warn("poll: stale/frozen reading — not stored:", fz.reason);
+  const now = Math.floor(Date.now() / 1000);
+  const ts = Math.floor(now / 60) * 60;
+  const observedAt = isObservationTimeValid(l.observedAt, now) ? l.observedAt : null;
+  const reading = buildingStation ? storeBuildingReading(env.DB, buildingStation, l, now) : null;
+  const zone = stationZone(env);
+  const day = stationDay(env, ts);
+  const earliest = addDays(day, 1 - SELF_HEAL_MAX_DAYS);
+  const healFrom = siteHourStart(earliest, 0, zone);
+  // Keep the last valid building snapshot even when it is too old for history.
+  const fz = isFrozenReading(observedAt, now, STALE_AFTER_S);
+  if (observedAt == null || fz.frozen) {
+    console.warn("poll: stale/frozen reading — skipped history:", fz.reason);
     await env.DB.batch([
       env.DB.prepare("INSERT INTO meta (k,v) VALUES ('last_poll_ok',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(String(ts)),
-      env.DB.prepare("INSERT INTO meta (k,v) VALUES ('frozen_since',?) ON CONFLICT(k) DO UPDATE SET v=v").bind(String(l.observedAt ?? ts)), // keep the FIRST frozen timestamp
+      env.DB.prepare("INSERT INTO meta (k,v) VALUES ('frozen_since',?) ON CONFLICT(k) DO UPDATE SET v=v").bind(String(observedAt ?? ts)), // keep the FIRST frozen timestamp
       env.DB.prepare("DELETE FROM meta WHERE k='last_poll_error'"),
+      ...(reading ? [reading] : []),
     ]);
     // Alerts still run so the offline rule can fire from the device snapshot.
     if (alertsConfigured(env)) {
@@ -218,15 +232,23 @@ async function pollAndStore(env: Env) {
     }
     return l;
   }
+  const sampleTs = Math.floor(observedAt / 60) * 60;
+  const sampleDay = stationDay(env, sampleTs);
+  const sampleIsToday = sampleDay === day;
   // Day totals unavailable (Deye history call failed): keep the live sample, but
   // do NOT write today's `daily` row (it would be zeros) and carry the last known
   // today-energies forward in the served cache instead of showing 0.
-  if (!l.totalsOk) {
+  if (!l.totalsOk || l.totalsDay !== day) {
+    const fields = ["genToday", "useToday", "buyToday", "sellToday", "chargeToday", "dischargeToday"] as const;
+    for (const field of fields) l[field] = 0;
+    l.selfSufficiency = 0;
+    l.totalsOk = false;
+    l.totalsDay = day;
     const cc = (await env.DB.prepare("SELECT v FROM meta WHERE k='latest_cache'").first()) as { v: string } | null;
     try {
       const prevL = cc ? JSON.parse(cc.v) : null;
-      if (prevL && prevL.data && bkkDayOf(prevL._at) === day) {
-        for (const k of ["genToday", "useToday", "buyToday", "sellToday", "chargeToday", "dischargeToday", "genTotal"] as const) (l as any)[k] = prevL.data[k];
+      if (prevL?.data?.totalsDay === day) {
+        for (const field of fields) l[field] = prevL.data[field];
         l.selfSufficiency = prevL.data.selfSufficiency;
       }
     } catch {}
@@ -238,17 +260,20 @@ async function pollAndStore(env: Env) {
       `INSERT INTO samples (ts, gen_power, use_power, grid_power, batt_power, soc, gen_today, use_today, buy_today, sell_today, charge_today, discharge_today, gen_total)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(ts) DO UPDATE SET gen_power=excluded.gen_power, use_power=excluded.use_power, grid_power=excluded.grid_power,
-         batt_power=excluded.batt_power, soc=excluded.soc, gen_today=excluded.gen_today, use_today=excluded.use_today,
-         buy_today=excluded.buy_today, sell_today=excluded.sell_today, charge_today=excluded.charge_today,
-         discharge_today=excluded.discharge_today, gen_total=excluded.gen_total`
-    ).bind(ts, l.genPower, l.usePower, l.gridPower, l.battPower, l.socKnown ? l.soc : null, // unknown SOC → NULL, never a fake 0
-           ...(l.totalsOk ? [l.genToday, l.useToday, l.buyToday, l.sellToday, l.chargeToday, l.dischargeToday] : [null, null, null, null, null, null]), l.genTotal),
+         batt_power=excluded.batt_power, soc=excluded.soc,
+         gen_today=COALESCE(excluded.gen_today, samples.gen_today), use_today=COALESCE(excluded.use_today, samples.use_today),
+         buy_today=COALESCE(excluded.buy_today, samples.buy_today), sell_today=COALESCE(excluded.sell_today, samples.sell_today),
+         charge_today=COALESCE(excluded.charge_today, samples.charge_today), discharge_today=COALESCE(excluded.discharge_today, samples.discharge_today),
+         gen_total=excluded.gen_total`
+    ).bind(sampleTs, l.genPower, l.usePower, l.gridPower, l.battPower, l.socKnown ? l.soc : null, // unknown SOC → NULL, never a fake 0
+           ...(l.totalsOk && sampleIsToday ? [l.genToday, l.useToday, l.buyToday, l.sellToday, l.chargeToday, l.dischargeToday] : [null, null, null, null, null, null]), l.genTotal),
     // The poll succeeded, so any recorded cron failure is history (one statement
     // in the same batch — no extra round trip).
     env.DB.prepare("DELETE FROM meta WHERE k='last_poll_error'"),
     env.DB.prepare("DELETE FROM meta WHERE k='frozen_since'"),
     env.DB.prepare("INSERT INTO meta (k,v) VALUES ('last_poll_ok',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(String(ts)),
   ];
+  if (reading) stmts.push(reading);
   if (l.totalsOk) stmts.push(
     env.DB.prepare(
       // peak_power/peak_ts track the day's highest PV power (COALESCE handles the
@@ -257,7 +282,12 @@ async function pollAndStore(env: Env) {
        ON CONFLICT(day) DO UPDATE SET gen=excluded.gen, use=excluded.use, buy=excluded.buy, sell=excluded.sell, charge=excluded.charge, discharge=excluded.discharge,
          peak_power=CASE WHEN excluded.peak_power > COALESCE(daily.peak_power, -1) THEN excluded.peak_power ELSE daily.peak_power END,
          peak_ts=CASE WHEN excluded.peak_power > COALESCE(daily.peak_power, -1) THEN excluded.peak_ts ELSE daily.peak_ts END`
-    ).bind(day, l.genToday, l.useToday, l.buyToday, l.sellToday, l.chargeToday, l.dischargeToday, l.genPower, ts),
+    ).bind(day, l.genToday, l.useToday, l.buyToday, l.sellToday, l.chargeToday, l.dischargeToday,
+           sampleIsToday ? l.genPower : null, sampleIsToday ? sampleTs : null),
+  );
+  if (!sampleIsToday) stmts.push(
+    env.DB.prepare("UPDATE daily SET peak_power=?, peak_ts=? WHERE day=? AND ?>COALESCE(peak_power,-1)")
+      .bind(l.genPower, sampleTs, sampleDay, l.genPower),
   );
   // Auto-prune so D1 never bloats (runs once/day). Retention:
   //   • samples (5-min snapshots) → 90 days  (intraday detail; month/year use daily)
@@ -265,37 +295,35 @@ async function pollAndStore(env: Env) {
   //   • daily (roll-ups) → kept forever (tiny + power the month/year charts)
   const lp = await env.DB.prepare("SELECT v FROM meta WHERE k='last_prune'").first();
   if (!lp || (lp as any).v !== day) {
-    stmts.push(env.DB.prepare("DELETE FROM samples WHERE ts < ?").bind(ts - SAMPLES_RETENTION_DAYS * 86400));
-    stmts.push(env.DB.prepare("DELETE FROM device_samples WHERE ts < ?").bind(ts - DEVICE_RETENTION_DAYS * 86400));
+    stmts.push(env.DB.prepare("DELETE FROM samples WHERE ts < ?").bind(siteHourStart(addDays(day, -SAMPLES_RETENTION_DAYS), 0, zone)));
+    stmts.push(env.DB.prepare("DELETE FROM device_samples WHERE ts < ?").bind(siteHourStart(addDays(day, -DEVICE_RETENTION_DAYS), 0, zone)));
     stmts.push(env.DB.prepare("INSERT INTO meta (k,v) VALUES ('last_prune',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(day));
   }
   await env.DB.batch(stmts);
 
-  // Self-heal after an outage: the gap between the previous newest sample and
-  // now is refilled from Deye's own history (frames + certified day totals) for
+  // Self-heal after an outage: the gap between the previous and current sample
+  // is refilled from Deye's own history (frames + certified day totals) for
   // every day the gap touches inside the retention window — nobody has to notice
   // and run /api/_backfill by hand. Best-effort, never blocks the core poll.
   const gapFrom = prev && prev.m ? Number(prev.m) : null;
-  if (gapFrom != null && ts - gapFrom > STALE_AFTER_S) {
+  if (gapFrom != null && sampleTs - gapFrom > STALE_AFTER_S) {
     // Newest days first (today's chart is what people look at); anything older
     // than the self-heal window is logged for a manual /api/_backfill.
-    const gapDay = bkkDayOf(gapFrom * 1000);
-    const earliest = bkkDayOf(Date.now() - (SELF_HEAL_MAX_DAYS - 1) * 86400000);
+    const gapDay = stationDay(env, gapFrom);
     const from = gapDay > earliest ? gapDay : earliest;
     if (gapDay < earliest) console.warn(`self-heal: gap starts ${gapDay}, refilling only ${from}..${day}; run /api/_backfill?from=${gapDay} for the rest`);
     const r = await backfillRange(env, from, day, SELF_HEAL_MAX_DAYS).catch((e) => { console.error("self-heal backfill failed", e); return null; });
-    if (r) console.log(`self-heal: refilled ${r.samplesWritten} samples over ${r.daysProcessed} day(s) after a ${Math.round((ts - gapFrom) / 60)}-min gap`);
+    if (r) console.log(`self-heal: refilled ${r.samplesWritten} samples over ${r.daysProcessed} day(s) after a ${Math.round((sampleTs - gapFrom) / 60)}-min gap`);
     // The logger often uploads its buffer minutes or hours after it reconnects, so the refill
     // above can find nothing yet. Remember the gap and retry it hourly for 24 h (below).
-    await rememberGap(env.DB, Math.max(gapFrom, Math.floor(Date.now() / 1000) - SELF_HEAL_MAX_DAYS * 86400), ts).catch(() => {});
+    await rememberGap(env.DB, Math.max(gapFrom, healFrom), sampleTs, ts).catch(() => {});
   } else {
-    const healFrom = Math.floor(Date.parse(bkkDayOf(Date.now() - (SELF_HEAL_MAX_DAYS - 1) * 86400000) + "T00:00:00+07:00") / 1000);
-    await retryGap(env.DB, ts, (from, to) => backfillRange(env, from, to, SELF_HEAL_MAX_DAYS), healFrom).catch((e) => console.error("gap retry failed", e));
+    await retryGap(env.DB, ts, (from, to) => backfillRange(env, from, to, SELF_HEAL_MAX_DAYS), healFrom, zone).catch((e) => console.error("gap retry failed", e));
     // Yesterday's final totals (and its last samples) from Deye, hourly until they settle.
-    await settleYesterday(env.DB, ts, async (d) => !!(await backfillRange(env, d, d, SELF_HEAL_MAX_DAYS)).detail?.[0]?.totals)
+    await settleYesterday(env.DB, ts, async (d) => !!(await backfillRange(env, d, d, SELF_HEAL_MAX_DAYS)).detail?.[0]?.totals, zone)
       .catch((e) => console.error("settle yesterday failed", e));
     // Once a month: last month's stored day totals against Deye's month list.
-    await checkLastMonth(env.DB, ts, async (ym) => { const r = await refreshMonthTotals(env, ym, true); return { wrote: r.changes.length, gaps: r.gaps.length }; })
+    await checkLastMonth(env.DB, ts, async (ym) => { const r = await refreshMonthTotals(env, ym, true); return { wrote: r.changes.length, gaps: r.gaps.length }; }, zone)
       .catch((e) => console.error("month check failed", e));
   }
 
@@ -320,18 +348,18 @@ async function pollAndStore(env: Env) {
     if (dev) warm.push(env.DB.prepare("INSERT INTO meta (k,v) VALUES ('device_cache',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ _at: Date.now(), data: dev })));
     await env.DB.batch(warm);
     // Keep the weather cache warm too (getWeather refetches only when its own 30-min
-    // TTL lapses) so the อากาศ tab never waits on TMD/Open-Meteo.
+    // TTL lapses) so the weather tab usually avoids waiting on Open-Meteo.
     const wx = await getWeather(env).catch(() => null);
     // Day-ahead forecast log: overwrite tomorrow's row every tick so that at
     // midnight it holds the LAST figure the owner could have seen today. Uses the
     // same model (calibrated kWp + learned sky) the app shows. 1 statement.
     try {
       const fm = await forecastModel(env);
-      const tmr = wx && wx.daily && wx.daily[1];
-      const sm = await getStationMeta(env).catch(() => null);
-      if (fm.capKw > 0 && tmr && sm && sm.lat != null && sm.lng != null) {
-        const tday = bkkDay(1);
-        const psh = sunInfo(Number(sm.lat), Number(sm.lng), 420, Date.parse(tday + "T05:00:00Z")).psh;
+      const tday = addDays(day, 1);
+      const tmr = wx?.daily?.find((d: { time: string }) => d.time === tday);
+      const coords = tmr && await weatherCoordinates(env);
+      if (fm.capKw > 0 && tmr && coords) {
+        const psh = sunForDay(coords, tday, zone).psh;
         const predicted = forecastDayKwh(tmr, psh, fm.capKw, fm.sky, fm.pr);
         const rad = Number(tmr.rad) > 0 ? Number(tmr.rad) : null;
         await env.DB.prepare("INSERT INTO forecast_log (day, predicted, cond, psh, cap_kw, made_at, rad) VALUES (?,?,?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET predicted=excluded.predicted, cond=excluded.cond, psh=excluded.psh, cap_kw=excluded.cap_kw, made_at=excluded.made_at, rad=excluded.rad")
@@ -393,9 +421,9 @@ async function buildDeviceData(env: Env, sid?: string) {
   const ageS = collTs ? Math.floor(Date.now() / 1000) - (collTs > 1e12 ? Math.floor(collTs / 1000) : collTs) : null;
   const st = Number(dd.deviceState);
   const availability =
-    st === 3 || inv.connectStatus === 0 ? { status: "offline", reason: "Deye รายงานว่าอินเวอร์เตอร์ออฟไลน์" }
-    : ageS != null && ageS > STALE_AFTER_S ? { status: "offline", reason: `ข้อมูลล่าสุดจากเครื่องเมื่อ ${Math.round(ageS / 60)} นาทีที่แล้ว` }
-    : st === 1 || st === 2 || inv.connectStatus === 1 ? { status: "online", reason: st === 2 ? "Deye รายงานสถานะแจ้งเตือนที่ตัวเครื่อง" : "" }
+    st === 3 || inv.connectStatus === 0 ? { status: "offline", reason: workerCopy.offline }
+    : ageS != null && ageS > STALE_AFTER_S ? { status: "offline", reason: workerCopy.delayed(Math.round(ageS / 60)) }
+    : st === 1 || st === 2 || inv.connectStatus === 1 ? { status: "online", reason: st === 2 ? workerCopy.deviceAlarm : "" }
     : { status: "unknown", reason: "" };
   // Battery channels ever observed carrying current (learned by captureTelemetry,
   // never aged out — see battChannels.ts). undefined until history exists →
@@ -416,7 +444,7 @@ async function buildDeviceData(env: Env, sid?: string) {
     // active = still ongoing anywhere in the 180-day window; recent = last 7 days for the UI log
     alarms = { active: mine.filter((a) => a.end == null), recent: mine.filter((a) => a.start >= nowS - 7 * 86400).slice(0, 20) };
   } catch (e) { console.warn("alertList unavailable", (e as Error).message); }
-  if (st === 2 && !(alarms && alarms.active.length)) attention.unshift("Deye รายงานสถานะแจ้งเตือนที่ตัวเครื่อง (ดูรายละเอียดในแอป Deye)");
+  if (st === 2 && !(alarms && alarms.active.length)) attention.unshift(workerCopy.deviceAlarmDetails);
   return {
     sn, type: inv.deviceType, state: dd.deviceState,
     online: availability.status === "online",
@@ -434,7 +462,7 @@ async function buildDeviceData(env: Env, sid?: string) {
 function applyWarnings(l: any, dev: any) {
   const active: DeyeAlert[] = dev && dev.alarms ? dev.alarms.active : [];
   const heur: string[] = dev && Array.isArray(dev.attention) ? dev.attention : [];
-  const reasons = [...active.map((a) => `${a.level >= 2 ? "Fault" : "Warning"} ${a.name}`), ...heur];
+  const reasons = [...active.map((a) => `${a.level >= 2 ? workerCopy.fault : workerCopy.warning} ${deyeAlarmLabel(a.name)}`), ...heur];
   l.warningStatus = active.length ? "ALARM" : heur.length ? "ATTENTION" : "NORMAL";
   l.warningReasons = reasons;
   if (dev && dev.availability) l.availability = dev.availability;
@@ -476,174 +504,167 @@ async function captureTelemetry(env: Env, ts: number) {
   await env.DB.batch(rows);
 }
 
-// Reverse-geocode the station coords to a readable Thai place (e.g. "เมืองพัทยา · ชลบุรี").
+// Reverse-geocode the station coordinates using the installation's language.
 // Cached in D1 — the station never moves. Free, no key (Nominatim/OpenStreetMap).
 async function geoPlace(env: Env, lat: string, lng: string): Promise<string> {
-  const k = `geoplace2_${Number(lat).toFixed(2)}_${Number(lng).toFixed(2)}`;
+  const lang = APP_LOCALE;
+  const k = `geoplace3_${lang}_${Number(lat).toFixed(2)}_${Number(lng).toFixed(2)}`;
   const row = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(k).first();
   if (row && (row as any).v) return (row as any).v;
-  const strip = (s: any) => String(s || "").replace(/^(จังหวัด|อำเภอ|เขต|ตำบล)\s?/, "").trim();
-  const join = (arr: any[]) => arr.map(strip).filter((v: string, i: number, a: string[]) => v && a.indexOf(v) === i).join(" · ");
   let place = "";
   // Nominatim / OpenStreetMap only (no other provider). Needs a real contact UA per
   // their policy — from env so no personal address is baked into the source.
   const contact = env.CONTACT_EMAIL || "https://github.com/botnick/deyecloud";
   try {
     const j: any = await fetch(
-      `${NOMINATIM_REVERSE_URL}?lat=${lat}&lon=${lng}&format=jsonv2&addressdetails=1&accept-language=th&layer=address`,
-      { headers: { "User-Agent": `deyecloud-solar-pwa/1.0 (${contact})`, "Accept-Language": "th" } }
+      `${NOMINATIM_REVERSE_URL}?lat=${lat}&lon=${lng}&format=jsonv2&addressdetails=1&accept-language=${lang}&layer=address`,
+      { headers: { "User-Agent": `deyecloud-solar-pwa/1.0 (${contact})`, "Accept-Language": lang } }
     ).then((r) => (r.ok ? r.json() : null));
     const a = (j && j.address) || {};
     const locality = a.city || a.town || a.municipality || a.village || a.suburb || a.neighbourhood;
     const district = a.city_district || a.county || a.district;
     const province = a.state || a.province;
-    place = join([locality, district, province]);
+    place = [...new Set([locality, district, province].map((v) => String(v || "").trim()).filter(Boolean))].join(" · ");
   } catch {}
   if (place) await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, place).run();
   return place;
 }
 
-// --- Weather: TMD NWP (primary) + Open-Meteo (fallback), cached 30 min --
+type Coordinates = [number, number];
+
+function coordinates(lat: unknown, lon: unknown): Coordinates | null {
+  if (lat == null || lon == null || String(lat).trim() === "" || String(lon).trim() === "") return null;
+  const y = Number(lat), x = Number(lon);
+  return Math.abs(y) <= 90 && Math.abs(x) <= 180 && (y !== 0 || x !== 0) ? [y, x] : null;
+}
+
+async function weatherCoordinates(env: Env): Promise<Coordinates | null> {
+  const configured = coordinates(env.WEATHER_LAT, env.WEATHER_LON);
+  if (configured) return configured;
+  const meta = await getStationMeta(env).catch(() => null);
+  const station = (!env.DEYE_STATION_ID || String(meta?.id) === env.DEYE_STATION_ID) && coordinates(meta?.lat, meta?.lng);
+  return station || null;
+}
+
+function sunForDay([lat, lon]: Coordinates, day: string, zone: SiteTimeZone) {
+  const noon = siteHourStart(day, 12, zone);
+  return sunInfo(lat, lon, offsetMinutes(noon, zone), noon * 1000);
+}
+
 async function getWeather(env: Env): Promise<any> {
-  const row = await env.DB.prepare("SELECT v FROM meta WHERE k='weather_cache3'").first();
+  const zone = stationZone(env);
+  const ck = `weather_cache5:${APP_LOCALE}:${zone}:${env.DEYE_STATION_ID || ""}:${env.WEATHER_LAT || ""}:${env.WEATHER_LON || ""}:${env.WEATHER_PLACE || ""}`;
+  const today = stationDay(env);
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(ck).first();
   if (row) {
     try {
       const c = JSON.parse((row as any).v);
-      // Full 30 min for the real TMD source; only 5 min when we fell back to
-      // Open-Meteo (or errored) so it retries TMD soon after a token is added.
-      const ttl = c.data && c.data.source === "tmd" ? 30 * 60 * 1000 : 5 * 60 * 1000;
-      if (Date.now() - c._at < ttl && c.data && (c.data.error || (c.data.sun && c.data.sun.arc))) return c.data;
+      const ttl = c.data?.error ? 5 * 60 * 1000 : 30 * 60 * 1000;
+      if (c.day === today && Date.now() - c._at < ttl && c.data && (c.data.error || c.data.sun?.arc)) return c.data;
     } catch {}
   }
-  // Coords come from the Deye station (cached); WEATHER_LAT/LON are an optional fallback.
-  const meta = await getStationMeta(env).catch(() => null);
-  const lat = String(meta && meta.lat != null ? meta.lat : (env.WEATHER_LAT || DEFAULT_LAT));
-  const lng = String(meta && meta.lng != null ? meta.lng : (env.WEATHER_LON || DEFAULT_LON));
-  // Readable Thai place name from the station coords; rough coords as last resort.
+  const coords = await weatherCoordinates(env);
+  if (!coords) return { error: workerCopy.weatherNeedsCoordinates };
+  const [lat, lng] = coords.map(String);
   const co = (v: string, p: string, n: string) => `${Math.abs(Number(v)).toFixed(1)}°${Number(v) >= 0 ? p : n}`;
   const place = env.WEATHER_PLACE || (await geoPlace(env, lat, lng).catch(() => "")) || `${co(lat, "N", "S")} ${co(lng, "E", "W")}`;
-  let data = await fetchTMD(env, lat, lng, place).catch(() => null);
-  if (!data || data.temp == null) {
-    const fb = await fetchOpenMeteo(env, lat, lng, place).catch(() => null);
-    if (fb && fb.temp != null) data = fb;
-  }
-  if (!data) data = { error: "weather unavailable" };
-  if (data && data.temp != null && data.uv == null) data.uv = await fetchUV(lat, lng).catch(() => null);
-  // The production forecast runs on Open-Meteo's daily radiation sum (lib/forecast.ts); TMD's
-  // daily has no comparable field, so it is merged onto the days by date. Missing = the day
-  // falls back to the cond model.
-  if (data && Array.isArray(data.daily) && data.daily.some((d: any) => d.rad == null)) {
-    const rad = await fetchRad(lat, lng).catch(() => null);
-    if (rad) for (const d of data.daily) if (d.rad == null && rad[String(d.time).slice(0, 10)] != null) d.rad = rad[String(d.time).slice(0, 10)];
-  }
-  if (data && data.temp != null) data.sun = sunInfo(Number(lat), Number(lng));
-  await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('weather_cache3',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ _at: Date.now(), data })).run();
+  const data = (await fetchOpenMeteo(zone, lat, lng, place).catch(() => null)) ?? { error: workerCopy.weatherUnavailable };
+  if (data.temp != null) data.sun = sunForDay(coords, today, zone);
+  await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(ck, JSON.stringify({ _at: Date.now(), day: today, data })).run();
   return data;
-}
-async function fetchTMD(env: Env, lat: string, lng: string, place: string): Promise<any> {
-  if (!env.TMD_TOKEN) return null;
-  const base = env.TMD_BASE || TMD_DEFAULT_BASE;
-  const q = `lat=${lat}&lon=${lng}`;
-  const opt = { headers: { accept: "application/json", authorization: "Bearer " + env.TMD_TOKEN }, signal: AbortSignal.timeout(15000) };
-  const [h, d] = await Promise.all([
-    fetch(`${base}/hourly/at?${q}&fields=tc,rh,cond,rain,ws10m&duration=12`, opt).then((r) => r.json() as Promise<any>),
-    fetch(`${base}/daily/at?${q}&fields=tc_max,tc_min,rh,cond,rain,swdown&duration=7`, opt).then((r) => r.json() as Promise<any>),
-  ]);
-  const hf = (h.WeatherForecasts || [])[0]?.forecasts || [];
-  const cur = hf[0]?.data || {};
-  if (cur.tc == null) return null;
-  return {
-    source: "tmd", place: place || "พื้นที่ของคุณ",
-    temp: cur.tc, humidity: cur.rh, cond: cur.cond, rain: cur.rain,
-    wind: cur.ws10m != null ? Math.round(cur.ws10m * 3.6) : null,
-    hourly: hf.map((f: any) => ({ time: f.time, tc: f.data.tc, cond: f.data.cond, rain: f.data.rain })),
-    daily: ((d.WeatherForecasts || [])[0]?.forecasts || []).map((f: any) => ({ time: f.time, ...f.data })),
-  };
 }
 const wmoToCond = (w: number): number =>
   w === 0 ? 1 : w <= 2 ? 2 : w === 3 ? 4 : w <= 48 ? 4 : w <= 57 ? 5 : w <= 65 ? 6 : w <= 67 ? 7 : w <= 77 ? 4 : w <= 81 ? 6 : w <= 82 ? 7 : w <= 86 ? 4 : 8;
-async function fetchOpenMeteo(env: Env, lat: string, lng: string, place: string): Promise<any> {
+async function fetchOpenMeteo(zone: SiteTimeZone, lat: string, lng: string, place: string): Promise<any> {
   const url =
     `${OPEN_METEO_URL}?latitude=${lat}&longitude=${lng}` +
     `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,uv_index` +
     `&hourly=temperature_2m,weather_code,precipitation` +
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,shortwave_radiation_sum` +
-    `&timezone=Asia%2FBangkok&forecast_days=7`;
+    `&timezone=${encodeURIComponent(zone)}&timeformat=unixtime&forecast_days=7`;
   const j: any = await fetch(url, { signal: AbortSignal.timeout(15000) }).then((r) => r.json());
   const c = j.current || {};
-  const now = Date.now() - 3600 * 1000;
+  if (c.temperature_2m == null) return null;
+  const since = Date.now() / 1000 - 3600;
   const H = j.hourly || {};
-  // Open-Meteo returns naive local wall-clock strings ("2026-08-17T13:00") for the
-  // requested timezone; the Worker runs in UTC, so parse them with the offset the
-  // response itself declares — otherwise "now" lands ~7 h in the past.
-  const offMs = (Number(j.utc_offset_seconds) || 0) * 1000;
-  const localMs = (t: string) => Date.parse(`${t}Z`) - offMs;
   const hourly = (H.time || [])
-    .map((t: string, i: number) => ({ time: t, tc: H.temperature_2m[i], cond: wmoToCond(H.weather_code[i]), rain: H.precipitation[i] }))
-    .filter((x: any) => localMs(x.time) >= now).slice(0, 12);
+    .flatMap((t: number, i: number) => Number.isFinite(t) && t >= since
+      ? [{ time: new Date(t * 1000).toISOString(), tc: H.temperature_2m[i], cond: wmoToCond(H.weather_code[i]), rain: H.precipitation[i] }] : [])
+    .slice(0, 12);
   const D = j.daily || {};
-  const daily = (D.time || []).map((t: string, i: number) => ({
-    time: t, tc_max: D.temperature_2m_max[i], tc_min: D.temperature_2m_min[i],
+  // Decode the provider's calendar labels with the fixed offset of its daily bins.
+  // Hourly instants above do not use the offset, so a DST fold stays unambiguous.
+  const dailyOffset = Number(j.utc_offset_seconds) || 0;
+  const daily = (D.time || []).map((t: number, i: number) => ({
+    time: new Date((t + dailyOffset) * 1000).toISOString().slice(0, 10), tc_max: D.temperature_2m_max[i], tc_min: D.temperature_2m_min[i],
     cond: wmoToCond(D.weather_code[i]), rain: D.precipitation_sum[i],
     swdown: D.shortwave_radiation_sum ? Math.round((D.shortwave_radiation_sum[i] || 0) * 11.57) : null,
     rad: D.shortwave_radiation_sum && Number(D.shortwave_radiation_sum[i]) > 0 ? Number(D.shortwave_radiation_sum[i]) : null,
   }));
   return {
-    source: "open-meteo", place: place || "พื้นที่ของคุณ",
+    source: "open-meteo", place,
     temp: c.temperature_2m, humidity: c.relative_humidity_2m, cond: wmoToCond(c.weather_code), rain: 0,
     wind: c.wind_speed_10m != null ? Math.round(c.wind_speed_10m) : null,
     uv: c.uv_index != null ? Math.round(c.uv_index) : null, hourly, daily,
   };
 }
-async function fetchRad(lat: string, lng: string): Promise<Record<string, number> | null> {
-  const url = `${OPEN_METEO_URL}?latitude=${lat}&longitude=${lng}&daily=shortwave_radiation_sum&timezone=Asia%2FBangkok&forecast_days=7`;
-  const j: any = await fetch(url, { signal: AbortSignal.timeout(15000) }).then((r) => r.json());
-  const D = j.daily || {};
-  if (!Array.isArray(D.time) || !Array.isArray(D.shortwave_radiation_sum)) return null;
-  const out: Record<string, number> = {};
-  D.time.forEach((t: string, i: number) => { const v = Number(D.shortwave_radiation_sum[i]); if (v > 0) out[String(t).slice(0, 10)] = v; });
-  return out;
-}
-// TMD has no UV field — pull the live UV index from Open-Meteo (free, no key).
-async function fetchUV(lat: string, lng: string): Promise<number | null> {
-  const url = `${OPEN_METEO_URL}?latitude=${lat}&longitude=${lng}&current=uv_index&timezone=Asia%2FBangkok&forecast_days=1`;
-  const j: any = await fetch(url, { signal: AbortSignal.timeout(15000) }).then((r) => r.json());
-  const uv = j.current && j.current.uv_index;
-  return uv != null ? Math.round(uv) : null;
-}
-
 // ===================== Hono app =====================
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<{ Bindings: Env; Variables: { buildingVisitor: boolean } }>();
+
+app.use("/api/*", async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  await next();
+});
+
+app.post("/api/telegram/building", (c) => {
+  const env = c.env;
+  const { TELEGRAM_BUILDING_BOT_TOKEN: botToken, TELEGRAM_BUILDING_GROUP_ID: groupId, TELEGRAM_BUILDING_WEBHOOK_SECRET: webhookSecret } = env;
+  if (!isBuilding(env) || !botToken || !groupId || !webhookSecret) return c.notFound();
+  return handleBuildingTelegramWebhook(c.req.raw, { botToken, groupId, webhookSecret }, async () => {
+    await ensureSchema(env);
+    const station = await requireBuildingStation(env);
+    return getBuildingStatus(await readBuildingReading(env.DB, station), Date.now() / 1000);
+  });
+});
 
 app.use("/api/*", async (c, next) => { await ensureSchema(c.env); await next(); });
 
 app.post("/api/login", async (c) => {
   const env = c.env;
-  const { pin } = await c.req.json().catch(() => ({ pin: undefined }));
-  if (env.APP_PIN) {
-    const g = await pinClaim(env); // claim BEFORE comparing — see pinClaim
-    if (!g.ok) {
-      c.header("Retry-After", String(g.retryAfter));
-      return c.json({ ok: false, error: `ลองผิดหลายครั้ง — รออีก ${g.retryAfter} วินาที`, retryAfter: g.retryAfter }, 429);
-    }
-    if (typeof pin !== "string" || !timingSafeEq(pin, env.APP_PIN)) {
-      const next = pinHoldFor(g.fails);
-      return c.json({ ok: false, error: next ? `PIN ไม่ถูกต้อง — ลองใหม่ได้ในอีก ${next} วินาที` : "PIN ไม่ถูกต้อง", retryAfter: next }, 401);
-    }
-    // Reset only OUR claim: a wrong attempt that claimed after us must keep its hold.
-    await env.DB.prepare("DELETE FROM meta WHERE k='pin_guard' AND v=?").bind(g.claimed).run();
+  const building = isBuilding(env);
+  if (building && !buildingOperatorReady(env)) return c.json({ ok: false, error: shellCopy.auth.operatorUnavailable }, 503);
+  if (!env.APP_PIN) return c.json({ ok: true, session: { authed: true, role: "public", building } });
+  const body = await c.req.json<{ pin?: unknown } | null>().catch(() => null);
+  const pin = body?.pin;
+  const g = await pinClaim(env);
+  if (!g.ok) {
+    c.header("Retry-After", String(g.retryAfter));
+    return c.json({ ok: false, error: shellCopy.auth.rateLimited(g.retryAfter), retryAfter: g.retryAfter }, 429);
   }
-  if (!env.APP_PIN) return c.json({ ok: true }); // nothing to sign; the gate is open anyway
+  if (typeof pin !== "string" || !timingSafeEq(pin, env.APP_PIN)) {
+    const next = pinHoldFor(g.fails);
+    return c.json({ ok: false, error: shellCopy.auth.invalidPin(next), retryAfter: next }, 401);
+  }
+  await env.DB.prepare("DELETE FROM meta WHERE k='pin_guard' AND v=?").bind(g.claimed).run();
   let epoch: number;
   try { epoch = await readEpoch(env); } // fresh, never the cache: a new login must carry the current epoch
-  catch { return c.json({ ok: false, error: "ระบบไม่พร้อม ลองใหม่อีกครั้ง" }, 503); }
+  catch { return c.json({ ok: false, error: shellCopy.auth.unavailable }, 503); }
   const tok = await authToken(env, epoch);
   const secure = new URL(c.req.url).protocol === "https:" ? "; Secure" : "";
   c.header("Set-Cookie", `deye_auth=${tok}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${AUTH_COOKIE_MAX_AGE}`);
-  return c.json({ ok: true });
+  return c.json({ ok: true, session: { authed: true, role: "operator", building } });
 });
 
-app.get("/api/session", async (c) => c.json({ authed: await isAuthed(c.req.raw, c.env) }));
+app.get("/api/session", async (c) => {
+  const role = await sessionRole(c.req.raw, c.env);
+  return c.json({ authed: role != null, role, building: isBuilding(c.env) });
+});
+
+app.post("/api/logout", (c) => {
+  const secure = new URL(c.req.url).protocol === "https:" ? "; Secure" : "";
+  c.header("Set-Cookie", `deye_auth=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0`);
+  return c.json({ ok: true });
+});
 
 // Public cron/health probe — proves the 5-min cron is actually writing to D1.
 // Registered BEFORE the auth gate so it can be opened in a browser without a PIN
@@ -651,6 +672,10 @@ app.get("/api/session", async (c) => c.json({ authed: await isAuthed(c.req.raw, 
 // sample is ≤12 min old (one cron tick is 5 min, so 2 misses still reads healthy).
 app.get("/api/_health", async (c) => {
   const env = c.env;
+  if (isBuilding(env)) {
+    if (!(await isOperator(c.req.raw, env))) return c.json({ error: "unauthorized" }, 401);
+    await requireBuildingStation(env);
+  }
   await ensureSchema(env);
   const now = Math.floor(Date.now() / 1000);
   const first = async <T = any>(sql: string) => (await env.DB.prepare(sql).first()) as T | null;
@@ -687,7 +712,7 @@ app.get("/api/_health", async (c) => {
   // The route is public (uptime monitors); upstream error text can carry account or endpoint
   // details, so only an operator (configured PIN + valid session; no PIN = nobody) gets it.
   const showErr = await isOperator(c.req.raw, env).catch(() => false);
-  const errMsg = (m: string | null | undefined) => (m == null ? m : showErr ? m : "(เข้าสู่ระบบเพื่อดูรายละเอียด)");
+  const errMsg = (m: string | null | undefined) => (m == null ? m : showErr ? m : workerCopy.hidden);
   const payload = {
     // ok mirrors cronHealthy so uptime monitors can key on status code / `ok`.
     ok: healthy,
@@ -698,12 +723,12 @@ app.get("/api/_health", async (c) => {
     // logger offline: Deye keeps re-serving one reading; the cron polls but stores nothing
     inverterFrozenSince: frozenSince ? new Date(frozenSince * 1000).toISOString() : null,
     lastPollError: lastPollError && { ...lastPollError, msg: errMsg(lastPollError.msg), time: new Date(lastPollError.at * 1000).toISOString() },
-    summary: lastTs
-      ? `cron เขียนล่าสุด ${ageMin} นาทีที่แล้ว · ${(s?.c || 0).toLocaleString()} แถว · ${healthy ? "ปกติ ✅" : "หยุด ⚠️"}` +
-        (frozenSince ? ` · อินเวอร์เตอร์ไม่ส่งข้อมูลใหม่ตั้งแต่ ${new Date(frozenSince * 1000).toISOString()} (ไม่บันทึกค่าซ้ำ) 📡` : "") +
-        (lastPollError ? ` · error ล่าสุด: ${errMsg(lastPollError.msg)}` : "") +
-        (loginBad ? ` · ล็อกอิน Deye ล้มเหลว ${login!.fails} ครั้ง (${errMsg(login!.msg)}) ⛔` : "")
-      : "ยังไม่มีข้อมูล cron",
+    summary: lastTs ? [
+      workerCopy.health(ageMin, s.c, healthy),
+      frozenSince ? workerCopy.frozen(new Date(frozenSince * 1000).toISOString()) : null,
+      lastPollError ? `${workerCopy.lastError}: ${errMsg(lastPollError.msg)}` : null,
+      loginBad ? workerCopy.loginError(login!.fails, errMsg(login!.msg)) : null,
+    ].filter(Boolean).join(" · ") : workerCopy.noData,
     // Deye login guard — a wrong secret is retried with an exponential hold, never
     // every tick, so it can't walk the account's lockout counter down.
     deyeLogin: login && {
@@ -714,27 +739,37 @@ app.get("/api/_health", async (c) => {
     daily: { count: d?.c || 0, lastDay: (d && d.m) || null },
     deviceSamples: { count: ds?.c || 0, lastTs: (ds && ds.m) || 0 },
   };
-  // Explicit UTF-8 + pretty-print so the Thai summary reads correctly when opened
+  // Explicit UTF-8 and pretty-printing keep the summary readable when opened
   // raw in a browser (Safari otherwise decodes application/json as Latin-1).
   return c.body(JSON.stringify(payload, null, 2), healthy ? 200 : 503, { "content-type": "application/json; charset=utf-8" });
 });
 
-// auth gate — applies to every /api/* route registered below
 app.use("/api/*", async (c, next) => {
-  if (!(await isAuthed(c.req.raw, c.env))) return c.json({ error: "unauthorized" }, 401);
-  await next();
-});
-// operator gate — /api/_* (poll, backfill, debug, dev, hist) additionally require a
-// configured PIN; without one they answer 403 instead of being world-writable.
-app.use("/api/*", async (c, next) => {
-  const p = new URL(c.req.url).pathname;
-  if (p.startsWith("/api/_") && !(await isOperator(c.req.raw, c.env))) {
-    return c.json({ error: "operator routes need APP_PIN configured + login" }, 403);
+  const role = await sessionRole(c.req.raw, c.env);
+  if (!role) return c.json({ error: "unauthorized" }, 401);
+  const url = new URL(c.req.url);
+  const buildingVisitor = isBuilding(c.env) && role === "public";
+  if (buildingVisitor && !isPublicBuildingRead(c.req.raw)) return c.json({ error: "unauthorized" }, 401);
+  if (role === "public" && (url.pathname.startsWith("/api/_") || c.req.method !== "GET")) return c.json({ error: "forbidden" }, 403);
+  if (isBuilding(c.env)) {
+    const station = await requireBuildingStation(c.env);
+    if (url.searchParams.getAll("station").some((id) => id !== station)) return c.json({ error: "forbidden" }, 403);
   }
+  c.set("buildingVisitor", buildingVisitor);
   await next();
 });
 
-app.get("/api/stations", async (c) => c.json(await listStations(c.env)));
+app.get("/api/building/status", async (c) => {
+  if (!isBuilding(c.env)) return c.notFound();
+  const station = await requireBuildingStation(c.env);
+  return c.json({ reading: await readBuildingReading(c.env.DB, station) });
+});
+
+app.get("/api/stations", async (c) => {
+  if (!isBuilding(c.env)) return c.json(await listStations(c.env));
+  const station = await getStationMeta(c.env);
+  return c.json(station?.id == null ? [] : [station]);
+});
 app.get("/api/station", async (c) => c.json(await getStationMeta(c.env)));
 
 app.get("/api/latest", async (c) => {
@@ -744,7 +779,12 @@ app.get("/api/latest", async (c) => {
   const cached = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(ck).first();
   // 6-min window so the cron-warmed cache (every 5 min) serves the home screen
   // instantly from D1 — data stays ≤5 min old (≈ Deye's own update cadence).
-  if (cached) { try { const cc = JSON.parse((cached as any).v); if (Date.now() - cc._at < 6 * 60 * 1000) return c.json(cc.data); } catch {} }
+  if (cached) {
+    try {
+      const cc = JSON.parse((cached as any).v);
+      if (Date.now() - cc._at < 6 * 60 * 1000 && cc.data?.totalsDay === stationDay(env)) return c.json(cc.data);
+    } catch {}
+  }
   let l;
   try { l = await getLatest(env, sid); }
   catch { return c.json({ error: "unreachable", offline: true }, 503); } // Deye down → let the UI show the offline banner
@@ -755,29 +795,33 @@ app.get("/api/latest", async (c) => {
 });
 
 // CSV export of what D1 holds — day = 5-min samples, month = daily rows, year =
-// monthly roll-up, all = every daily row. UTF-8 BOM so Excel opens Thai headers
+// monthly roll-up, all = every daily row. UTF-8 BOM so Excel opens the file
 // correctly. Same auth as the rest of /api.
 app.get("/api/export", async (c) => {
   const env = c.env;
   const range = c.req.query("range") || "month";
-  const dateStr = (c.req.query("date") || bkkDay()).slice(0, 10);
+  const dateStr = (c.req.query("date") || stationDay(env)).slice(0, 10);
+  const zone = stationZone(env);
   if (!["day", "month", "year", "all"].includes(range)) return c.json({ error: "bad range" }, 400);
-  if (!exactDay(dateStr)) return c.json({ error: "bad date" }, 400);
+  if (calendarDayMs(dateStr) == null) return c.json({ error: "bad date" }, 400);
   const csvCell = (v: any) => { const t = v == null ? "" : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const rows: any[][] = [];
   let name = `deye-${range}-${dateStr}.csv`;
   if (range === "day") {
     const d = await histFromD1(env, "day", dateStr);
-    rows.push(["time (Asia/Bangkok)", "unix_ts", "pv_w", "load_w", "grid_w (+import/−export)", "battery_w (+discharge/−charge)", "soc_%"]);
-    for (const p of d.points as any[]) rows.push([new Date(p.ts * 1000 + 7 * 3600 * 1000).toISOString().slice(0, 19).replace("T", " "), p.ts, p.gen_power, p.use_power, p.grid_power, p.batt_power, p.soc]);
+    rows.push([`time (${zone})`, "unix_ts", "pv_w", "load_w", "grid_w (+import/−export)", "battery_w (+discharge/−charge)", "soc_%"]);
+    for (const p of d.points as any[]) {
+      const { day, time } = siteParts(p.ts, zone);
+      rows.push([`${day} ${time}`, p.ts, p.gen_power, p.use_power, p.grid_power, p.batt_power, p.soc]);
+    }
   } else if (range === "month" || range === "all") {
     let sql = "SELECT day, gen, use, buy, sell, charge, discharge, peak_power, peak_ts FROM daily";
     const bind: any[] = [];
-    if (range === "month") { const ym = dateStr.slice(0, 7); const [y, m] = ym.split("-").map(Number); sql += " WHERE day >= ? AND day < ?"; bind.push(`${ym}-01`, new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10)); }
+    if (range === "month") { sql += " WHERE day >= ? AND day < ?"; bind.push(...monthBounds(dateStr)); }
     sql += " ORDER BY day";
     const { results } = await env.DB.prepare(sql).bind(...bind).all();
     rows.push(["day", "pv_kwh", "load_kwh", "grid_import_kwh", "grid_export_kwh", "battery_charge_kwh", "battery_discharge_kwh", "peak_pv_w", "peak_time"]);
-    for (const r of results as any[]) rows.push([r.day, r.gen, r.use, r.buy, r.sell, r.charge, r.discharge, r.peak_power, r.peak_ts ? new Date(r.peak_ts * 1000 + 7 * 3600 * 1000).toISOString().slice(11, 16) : ""]);
+    for (const r of results as any[]) rows.push([r.day, r.gen, r.use, r.buy, r.sell, r.charge, r.discharge, r.peak_power, r.peak_ts ? siteParts(r.peak_ts, zone).time.slice(0, 5) : ""]);
     if (range === "all") name = `deye-daily-all.csv`;
   } else {
     const d = await histFromD1(env, "year", dateStr);
@@ -791,26 +835,30 @@ app.get("/api/export", async (c) => {
 // ---- forecast model: calibrated capacity + site-learned sky factors ----
 // One place both the app (/api/totals) and the cron's day-ahead log read from, so
 // what gets evaluated is exactly what was shown. Memoised per isolate 30 min.
-let memModel: { at: number; m: { capKw: number; calibDays: number; sky: Record<number, number>; skyDays: number; pr: number; prDays: number } } | null = null;
+type ForecastModel = { capKw: number; calibDays: number; sky: Record<number, number>; skyDays: number; pr: number; prDays: number };
+let memModel: { at: number; day: string; zone: SiteTimeZone; m: ForecastModel } | null = null;
 // 06:00–17:59 = 144 five-minute samples; require 80 % of them
 const DAYLIGHT_COVER_MIN = 115;
 async function evaluatedForecastRows(env: Env, days: number) {
-  const today = bkkDayOf(Date.now());
-  const cutoff = bkkDayOf(Date.now() - days * 86400000);
+  const zone = stationZone(env);
+  const today = stationDay(env);
+  const cutoff = addDays(today, -days);
   // A day only counts as "actual" when our own 5-min samples cover most of its daylight: a
   // logger outage leaves Deye's day total partial (e.g. 2.1 kWh for a ~30 kWh day), and judging
   // the forecast — or teaching the sky model — on that would be wrong. Such days come back with
   // actual = null and incomplete = true.
-  const since = Math.floor(Date.parse(cutoff + "T00:00:00+07:00") / 1000);
-  const retainedFrom = bkkDayOf(Date.now() - (SAMPLES_RETENTION_DAYS - 1) * 86400000);
+  const retainedFrom = addDays(today, 1 - SAMPLES_RETENTION_DAYS);
+  const windows = Array.from({ length: days }, (_, i) => {
+    const day = addDays(cutoff, i);
+    return [day, siteHourStart(day, 6, zone), siteHourStart(day, 18, zone)];
+  });
   const { results } = await env.DB.prepare(
-    `SELECT f.day, f.predicted, f.cond, f.psh, f.cap_kw, f.rad, d.gen AS actual, COALESCE(c.n, 0) AS cover
-       FROM forecast_log f
+    `SELECT f.day, f.predicted, f.cond, f.psh, f.cap_kw, f.rad, d.gen AS actual,
+            (SELECT COUNT(*) FROM samples WHERE ts >= json_extract(w.value, '$[1]') AND ts < json_extract(w.value, '$[2]')) AS cover
+       FROM json_each(?) w
+       JOIN forecast_log f ON f.day = json_extract(w.value, '$[0]')
        LEFT JOIN daily d ON d.day = f.day
-       LEFT JOIN (SELECT date(ts + 25200, 'unixepoch') AS day, COUNT(*) AS n FROM samples
-                   WHERE ts >= ? AND CAST(strftime('%H', ts + 25200, 'unixepoch') AS INTEGER) BETWEEN 6 AND 17
-                   GROUP BY 1) c ON c.day = f.day
-      WHERE f.day >= ? AND f.day < ? ORDER BY f.day`).bind(since, cutoff, today).all();
+      ORDER BY f.day`).bind(JSON.stringify(windows)).all();
   return ((results || []) as any[]).map((r) => {
     // samples are pruned after SAMPLES_RETENTION_DAYS: older days can't be judged, so they keep
     // their recorded total (the pre-coverage behaviour) instead of silently dropping out of learning
@@ -821,26 +869,27 @@ async function evaluatedForecastRows(env: Env, days: number) {
   });
 }
 async function forecastModel(env: Env) {
-  if (memModel && Date.now() - memModel.at < 30 * 60 * 1000) return memModel.m;
+  const today = stationDay(env);
+  const zone = stationZone(env);
+  if (memModel?.day === today && memModel.zone === zone && Date.now() - memModel.at < 30 * 60 * 1000) return memModel.m;
   // Building the model scans every daylight sample of the last 120 days (~26k rows). The
   // per-isolate memo above is lost on every cold start, and the cron runs every 5 min, so the
   // model is also kept in meta for 6 h (it only changes once a day, when a new day is judged).
-  const today = bkkDayOf(Date.now());
   try {
     const r = (await env.DB.prepare("SELECT v FROM meta WHERE k='forecast_model'").first()) as { v: string } | null;
     const p = r ? JSON.parse(r.v) : null;
-    if (p && p.day === today && Date.now() - p.at < 6 * 3600 * 1000 && p.m && p.m.pr != null) {
-      memModel = { at: Date.now(), m: p.m };
+    if (p && p.day === today && p.zone === zone && Date.now() - p.at < 6 * 3600 * 1000 && p.m && p.m.pr != null) {
+      memModel = { at: Date.now(), day: today, zone, m: p.m };
       return memModel.m;
     }
   } catch {}
   let capKw = 0, calibDays = 0;
   try {
-    const sm = await getStationMeta(env);
-    if (sm && sm.lat != null && sm.lng != null) {
-      const cutoff = bkkDayOf(Date.now() - 60 * 86400000);
-      const rows = ((await env.DB.prepare("SELECT day, gen FROM daily WHERE gen > 0 AND day >= ? AND day < ?").bind(cutoff, bkkDayOf(Date.now())).all()).results || []) as any[];
-      const c = calibKwFrom(rows.map((r) => ({ gen: Number(r.gen) || 0, psh: sunInfo(Number(sm.lat), Number(sm.lng), 420, Date.parse(r.day + "T05:00:00Z")).psh })));
+    const coords = await weatherCoordinates(env);
+    if (coords) {
+      const cutoff = addDays(today, -60);
+      const rows = ((await env.DB.prepare("SELECT day, gen FROM daily WHERE gen > 0 AND day >= ? AND day < ?").bind(cutoff, today).all()).results || []) as any[];
+      const c = calibKwFrom(rows.map((r) => ({ gen: Number(r.gen) || 0, psh: sunForDay(coords, r.day, zone).psh })));
       capKw = c.kw; calibDays = c.days;
     }
   } catch (e) { console.warn("calibration skipped", (e as Error).message); }
@@ -850,28 +899,28 @@ async function forecastModel(env: Env) {
     const rows = await evaluatedForecastRows(env, 120);
     const obs = rows.filter((r) => r.actual != null && r.actual > 0.5 && r.cap_kw > 0 && r.psh > 0)
       .map((r) => ({ cond: Number(r.cond), ratio: Number(r.actual) / (Number(r.cap_kw) * Number(r.psh)),
-        ageDays: (Date.now() - Date.parse(r.day + "T12:00:00+07:00")) / 86400000 }));
+        ageDays: (Date.now() / 1000 - siteHourStart(r.day, 12, zone)) / 86400 }));
     const l = learnSky(obs);
     sky = l.sky; skyDays = l.days;
     // radiation path: actual vs capKw_at_the_time × forecast sun-hours, on days logged with rad
     const ro = rows.filter((r) => r.actual != null && r.actual > 0.5 && r.cap_kw > 0 && r.rad != null && r.rad > 0)
       .map((r) => ({ actual: Number(r.actual), expected: Number(r.cap_kw) * Number(r.rad) / 3.6,
-        ageDays: (Date.now() - Date.parse(r.day + "T12:00:00+07:00")) / 86400000 }));
+        ageDays: (Date.now() / 1000 - siteHourStart(r.day, 12, zone)) / 86400 }));
     const lp = learnRadPr(ro, RAD_PR_PRIOR);
     pr = lp.pr; prDays = lp.days;
   } catch (e) { console.warn("sky learning skipped", (e as Error).message); }
-  memModel = { at: Date.now(), m: { capKw, calibDays, sky, skyDays, pr, prDays } };
+  memModel = { at: Date.now(), day: today, zone, m: { capKw, calibDays, sky, skyDays, pr, prDays } };
   await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('forecast_model',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v")
-    .bind(JSON.stringify({ at: memModel.at, day: today, m: memModel.m })).run().catch(() => {});
+    .bind(JSON.stringify(memModel)).run().catch(() => {});
   return memModel.m;
 }
 // Clear-sky PSH for the 15th of each month at the station — the site's own
 // seasonality from geometry (year-view projections scale by it). Pure CPU.
 async function pshByMonth(env: Env): Promise<number[] | null> {
-  const sm = await getStationMeta(env).catch(() => null);
-  if (!sm || sm.lat == null || sm.lng == null) return null;
-  const y = Number(bkkDayOf(Date.now()).slice(0, 4));
-  return Array.from({ length: 12 }, (_, i) => sunInfo(Number(sm.lat), Number(sm.lng), 420, Date.UTC(y, i, 15, 5)).psh);
+  const coords = await weatherCoordinates(env);
+  if (!coords) return null;
+  const y = stationDay(env).slice(0, 4), zone = stationZone(env);
+  return Array.from({ length: 12 }, (_, i) => sunForDay(coords, `${y}-${String(i + 1).padStart(2, "0")}-15`, zone).psh);
 }
 
 // Battery health from the 5-min samples (primary station): measured usable capacity
@@ -921,7 +970,7 @@ app.get("/api/battery/health", async (c) => {
   const known = (((await env.DB.prepare("SELECT k FROM meta WHERE k LIKE 'batt_chan_seen_%'").all()).results || []) as { k: string }[])
     .map((r) => r.k.slice("batt_chan_seen_".length));
   const id = sohIdentity(sn, known);
-  const h = batteryHealth(pts, id.ok ? ratedKwh : null, days);
+  const h = batteryHealth(pts, id.ok ? ratedKwh : null, days, stationZone(env));
   const data = h ? { ...h, soh: id.ok ? h.soh : null, ambiguous: !id.ok, identity: id.ok ? "ok" : id.reason, inverters: known.length, ratedAh, nominalV, sn, lastEstimateDay: h.trend.length ? h.trend[h.trend.length - 1].day : null } : null;
   await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(ck, JSON.stringify({ _at: Date.now(), data })).run();
   return c.json(data);
@@ -929,7 +978,7 @@ app.get("/api/battery/health", async (c) => {
 
 // Day-ahead forecast accuracy over the last N completed days (+ the rows, for the card).
 app.get("/api/forecast/accuracy", async (c) => {
-  const days = Math.min(365, Math.max(7, Number(c.req.query("days")) || 30));
+  const days = Math.min(365, Math.max(7, Math.floor(Number(c.req.query("days")) || 30)));
   const rows = await evaluatedForecastRows(c.env, days);
   const s = accuracySummary(rows.filter((r) => r.actual != null).map((r) => ({ day: r.day, predicted: Number(r.predicted), actual: Number(r.actual) })));
   return c.json({ days, ...s, rows: rows.map((r) => ({ day: r.day, predicted: Number(r.predicted), actual: r.actual == null ? null : Number(r.actual), cond: Number(r.cond), incomplete: r.incomplete })) });
@@ -1001,22 +1050,16 @@ app.get("/api/device", async (c) => {
 // daily totals for the month, monthly totals for the year) so charts have real
 // data immediately — no waiting for the cron to accumulate. D1 is the fallback.
 async function histFromD1(env: Env, range: string, dateStr: string) {
-  // half-open range queries (day TEXT 'YYYY-MM-DD' เรียงตามตัวอักษร = ตามเวลา) ใช้ PK index ได้ ต่างจาก LIKE
-  const ref = new Date(dateStr + "T00:00:00Z");
-  const y = ref.getUTCFullYear(), mo = ref.getUTCMonth() + 1;
+  const y = dateStr.slice(0, 4);
   if (range === "day") {
-    // bounds = the requested day in Thailand time (UTC+7) → unix seconds
-    const start = Math.floor(new Date(dateStr + "T00:00:00+07:00").getTime() / 1000);
-    const { results } = await env.DB.prepare("SELECT ts, gen_power, use_power, grid_power, batt_power, soc FROM samples WHERE ts>=? AND ts<? ORDER BY ts").bind(start, start + 86400).all();
+    const { results } = await env.DB.prepare("SELECT ts, gen_power, use_power, grid_power, batt_power, soc FROM samples WHERE ts>=? AND ts<? ORDER BY ts").bind(...dayBounds(dateStr, stationZone(env))).all();
     // certified day totals come from the daily roll-up (cron writes Deye's exact figures)
     const dr = (await env.DB.prepare("SELECT gen,use,buy,sell,charge,discharge FROM daily WHERE day=?").bind(dateStr).first()) as any;
     const totals = dr ? { gen: dr.gen || 0, use: dr.use || 0, buy: dr.buy || 0, sell: dr.sell || 0, charge: dr.charge || 0, discharge: dr.discharge || 0 } : null;
     return { range, date: dateStr, points: results, totals, source: "d1" };
   }
   if (range === "month") {
-    const ym = `${y}-${String(mo).padStart(2, "0")}`;
-    const nextM = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7);
-    const { results } = await env.DB.prepare("SELECT day, gen, use, buy, sell, charge, discharge FROM daily WHERE day >= ? AND day < ? ORDER BY day").bind(ym + "-01", nextM + "-01").all();
+    const { results } = await env.DB.prepare("SELECT day, gen, use, buy, sell, charge, discharge FROM daily WHERE day >= ? AND day < ? ORDER BY day").bind(...monthBounds(dateStr)).all();
     return { range, date: dateStr, points: results, source: "d1" };
   }
   // `days` = coverage (how many daily rows the month really has) so the year
@@ -1025,8 +1068,8 @@ async function histFromD1(env: Env, range: string, dateStr: string) {
   // rated over completed days only.
   const { results } = await env.DB.prepare(
     `SELECT substr(day,1,7) AS month, SUM(gen) gen, SUM(use) use, SUM(buy) buy, SUM(sell) sell, SUM(charge) charge, SUM(discharge) discharge, COUNT(*) days FROM daily WHERE day >= ? AND day < ? GROUP BY month ORDER BY month`
-  ).bind(`${y}-01-01`, `${y + 1}-01-01`).all();
-  const todayRow = (await env.DB.prepare("SELECT gen FROM daily WHERE day = ?").bind(bkkDay()).first()) as { gen: number } | null;
+  ).bind(`${y}-01-01`, monthBounds(`${y}-12`)[1]).all();
+  const todayRow = (await env.DB.prepare("SELECT gen FROM daily WHERE day = ?").bind(stationDay(env)).first()) as { gen: number } | null;
   return { range, date: dateStr, points: results, source: "d1", todayGen: todayRow ? Number(todayRow.gen) || 0 : null };
 }
 
@@ -1034,9 +1077,9 @@ async function histFromD1(env: Env, range: string, dateStr: string) {
 // Used as the cold-start path and as the background revalidator.
 async function fetchHistFromDeye(env: Env, range: string, dateStr: string, sid?: string) {
   const p2 = (n: number) => String(n).padStart(2, "0");
-  const ref = new Date(dateStr + "T00:00:00Z");
-  const y = ref.getUTCFullYear(), mo = ref.getUTCMonth() + 1;
-  const todayStr = bkkDay();
+  const y = dateStr.slice(0, 4);
+  const todayStr = stationDay(env);
+  const zone = stationZone(env);
   let data: any;
   if (range === "day") {
     // frames (granularity 1) = the curve; day energy (granularity 2) = certified totals
@@ -1044,20 +1087,22 @@ async function fetchHistFromDeye(env: Env, range: string, dateStr: string, sid?:
       getHistory(env, 1, dateStr, dateStr, sid),
       getHistory(env, 2, ...dayRange(dateStr), sid).catch(() => null),
     ]);
-    const points = (res.stationDataItems || []).filter((x: any) => x.timeStamp).map((x: any) => ({
-      ts: x.timeStamp, gen_power: x.generationPower ?? 0, use_power: x.consumptionPower ?? 0,
-      grid_power: x.wirePower ?? x.gridPower ?? 0, batt_power: x.batteryPower ?? 0, soc: x.batterySOC ?? null,
-    }));
-    const tot = dayItem(tres, dateStr);
+    const [start, end] = dayBounds(dateStr, zone);
+    const points = (res.stationDataItems || []).flatMap((x: any) => {
+      const ts = toSec(x.timeStamp);
+      return ts != null && ts >= start && ts < end ? [{ ts, gen_power: x.generationPower ?? 0, use_power: x.consumptionPower ?? 0,
+        grid_power: x.wirePower ?? x.gridPower ?? 0, batt_power: x.batteryPower ?? 0, soc: x.batterySOC ?? null }] : [];
+    });
+    const tot = dayItem(tres, dateStr, true);
     const totals = tot ? { gen: tot.generationValue ?? 0, use: tot.consumptionValue ?? 0, buy: tot.purchaseValue ?? 0, sell: tot.gridValue ?? 0, charge: tot.chargeValue ?? 0, discharge: tot.dischargeValue ?? 0 } : null;
     data = { range, date: dateStr, points, totals, source: "deye" };
   } else if (range === "month") {
-    const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-    const res = await getHistory(env, 2, `${y}-${p2(mo)}-01`, `${y}-${p2(mo)}-${p2(last)}`, sid);
+    const [start, end] = monthBounds(dateStr);
+    const res = await getHistory(env, 2, start, addDays(end, -1), sid);
     const points = (res.stationDataItems || []).map((x: any) => ({
       day: `${x.year}-${p2(x.month)}-${p2(x.day)}`, gen: x.generationValue ?? 0, use: x.consumptionValue ?? 0,
       buy: x.purchaseValue ?? 0, sell: x.gridValue ?? 0, charge: x.chargeValue ?? 0, discharge: x.dischargeValue ?? 0,
-    }));
+    })).filter((p: { day: string }) => p.day >= start && p.day < end && calendarDayMs(p.day) != null);
     data = { range, date: dateStr, points, source: "deye" };
     // persist past days into daily (today is owned by cron, which is fresher)
     if (!sid && points.length) {
@@ -1095,14 +1140,12 @@ app.get("/api/history", async (c) => {
   const env = c.env;
   const range = c.req.query("range") || "day";
   if (!["day", "month", "year"].includes(range)) return c.json({ error: "bad range" }, 400);
-  const dateStr = (c.req.query("date") || bkkDay()).slice(0, 10);
+  const dateStr = (c.req.query("date") || stationDay(env)).slice(0, 10);
+  if (calendarDayMs(dateStr) == null) return c.json({ error: "bad date" }, 400);
+  if (c.get("buildingVisitor")) return c.json(await histFromD1(env, range, dateStr));
   const sid = c.req.query("station");
-  const ref = new Date(dateStr + "T00:00:00Z");
-  const y = ref.getUTCFullYear(), mo = ref.getUTCMonth() + 1;
-  const todayStr = bkkDay();
-  const isCurrent = range === "day" ? dateStr === todayStr
-    : range === "month" ? (y === Number(todayStr.slice(0, 4)) && mo === Number(todayStr.slice(5, 7)))
-      : y === Number(todayStr.slice(0, 4));
+  const prefix = range === "day" ? 10 : range === "month" ? 7 : 4;
+  const isCurrent = dateStr.slice(0, prefix) === stationDay(env).slice(0, prefix);
 
   // ─ Default station: serve from D1 instantly (cron keeps samples/daily fresh from
   //   Deye in the background). For the current period also fire a background Deye
@@ -1143,7 +1186,7 @@ const PEAK_WINDOW_DAYS = 60;
 const PEAK_MIN_SAMPLES = 7;
 async function robustPeakW(env: Env): Promise<number> {
   const pick = pickPeak; // shared, unit-tested picker — see src/lib/peak.ts
-  const cutoff = bkkDayOf(Date.now() - (PEAK_WINDOW_DAYS - 1) * 86400000); // inclusive bound → exactly ≤60 dates
+  const cutoff = addDays(stationDay(env), 1 - PEAK_WINDOW_DAYS); // inclusive bound → exactly ≤60 dates
   const recent = ((await env.DB.prepare(
     "SELECT peak_power p FROM daily WHERE peak_power > 0 AND day >= ? ORDER BY p DESC").bind(cutoff).all()).results || []) as any[];
   if (recent.length >= PEAK_MIN_SAMPLES) return pick(recent);
@@ -1152,14 +1195,16 @@ async function robustPeakW(env: Env): Promise<number> {
   return pick(all); // <2 samples degrades to the raw value inside pick()
 }
 
-// Lifetime aggregate across every stored daily roll-up — powers the "ตลอด" tab
+// Lifetime aggregate across every stored daily roll-up — powers the lifetime tab
 // (total production, savings, CO₂, payback). One cheap SUM over the tiny daily
 // table, lightly cached. peakPower (best PV watts ever) lets the production
 // forecast self-calibrate even when the station never reported its installed kWp.
 // (daily holds the cron's primary station only, so lifetime = primary station.)
 app.get("/api/totals", async (c) => {
   const env = c.env;
-  const cached = await env.DB.prepare("SELECT v FROM meta WHERE k='totals_cache'").first();
+  const buildingVisitor = c.get("buildingVisitor");
+  const cacheKey = buildingVisitor ? "building_totals_cache" : "totals_cache";
+  const cached = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(cacheKey).first();
   if (cached) { try { const cc = JSON.parse((cached as any).v); if (Date.now() - cc._at < 30 * 60 * 1000) return c.json(cc.data); } catch {} }
   const agg = (await env.DB.prepare(
     `SELECT COUNT(*) days, MIN(day) firstDay, MAX(day) lastDay,
@@ -1170,7 +1215,7 @@ app.get("/api/totals", async (c) => {
   // Self-calibrated effective capacity from the site's own recent production —
   // see src/lib/calib.ts. psh per past day is recomputed astronomically for the
   // station's coordinates (pure CPU, no requests). 0 = not enough history yet.
-  const fm = await forecastModel(env); // calibrated kWp + learned sky (shared with the cron's day-ahead log)
+  const fm = buildingVisitor ? null : await forecastModel(env); // shared with the cron's day-ahead log
   // genTotal = the inverter's own lifetime kWh meter (more accurate than summing
   // daily, which only goes back to install) — prefer it, fall back to the sum.
   // Skip NULLs: only the cron writes gen_total, so backfilled rows (history frames
@@ -1187,17 +1232,19 @@ app.get("/api/totals", async (c) => {
     charge: agg?.charge || 0, discharge: agg?.discharge || 0,
     genTotal: (last && last.gen_total) || 0,
     peakPower: peakW, // W — robust recent peak (95th pct, 60 d) ≈ real array size; see robustPeakW
-    calibKw: fm.capKw, calibDays: fm.calibDays, // measured clear-sky-equivalent kWp (0 = insufficient history)
-    sky: fm.sky, skyDays: fm.skyDays,           // site-learned sky factors (+ evaluated days behind them)
-    pr: fm.pr, prDays: fm.prDays,               // radiation-path yield factor (lib/forecast.ts) + days behind it
-    pshByMonth: await pshByMonth(env),          // astronomical seasonality at the station (Jan..Dec)
+    ...(fm && {
+      calibKw: fm.capKw, calibDays: fm.calibDays, // measured clear-sky-equivalent kWp (0 = insufficient history)
+      sky: fm.sky, skyDays: fm.skyDays,
+      pr: fm.pr, prDays: fm.prDays,
+      pshByMonth: await pshByMonth(env),          // astronomical seasonality at the station (Jan..Dec)
+    }),
     years: yrs,
   };
-  await env.DB.prepare("INSERT INTO meta (k,v) VALUES ('totals_cache',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify({ _at: Date.now(), data })).run();
+  await env.DB.prepare("INSERT INTO meta (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(cacheKey, JSON.stringify({ _at: Date.now(), data })).run();
   return c.json(data);
 });
 
-// User-tunable economics (฿/หน่วย ค่าไฟ, ค่าขายคืน, ทุนติดตั้ง) stored server-side
+// User-entered tariffs, installation cost and emissions factor live in D1.
 // in D1 so every device sharing the PIN sees the same figures. The frontend merges
 // these over its built-in defaults; an empty object = use defaults everywhere.
 app.get("/api/settings", async (c) => {
@@ -1207,17 +1254,18 @@ app.get("/api/settings", async (c) => {
   return c.json(s);
 });
 app.post("/api/settings", async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const clean: any = {};
+  const body = await c.req.json<Record<string, unknown> | null>().catch(() => null);
+  const clean: Record<string, number | string | null> = {};
   // whitelist + coerce: a finite number ≥0 is stored; an explicit null clears the
   // field (back to default); anything else is ignored so junk never lands in D1.
   for (const k of ["rate", "sellRate", "systemCost", "co2Factor"]) {
-    const raw = (body as any)[k];
+    const raw = body?.[k];
     if (raw === null) { clean[k] = null; continue; }
     if (raw === "" || raw === undefined) continue;
     const n = Number(raw);
     if (isFinite(n) && n >= 0) clean[k] = n;
   }
+  if (body?.tariffCurrency === "UAH") clean.tariffCurrency = body.tariffCurrency;
   await c.env.DB.prepare("INSERT INTO meta (k,v) VALUES ('settings',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(JSON.stringify(clean)).run();
   return c.json({ ok: true, settings: clean });
 });
@@ -1225,7 +1273,7 @@ app.post("/api/settings", async (c) => {
 app.get("/api/_debug", async (c) => c.json(await getLatest(c.env)));
 app.get("/api/_hist", async (c) => {
   const env = c.env;
-  const today = bkkDay();
+  const today = stationDay(env);
   return c.json({ day: await getHistory(env, 2, ...dayRange(today)), frame: await getHistory(env, 1, today, today) });
 });
 app.get("/api/_poll", async (c) => c.json(await pollAndStore(c.env)));
@@ -1271,16 +1319,6 @@ const SELF_HEAL_MAX_DAYS = Math.max(1, Math.min(
   Math.floor((FETCH_BUDGET - FETCH_FIXED - CRON_TICK_FETCH) / FETCH_PER_DAY),
 ));
 
-// Date.parse happily normalises 2026-02-31 into March 3rd. Round-trip the parsed
-// value back to a string and require it to match, so a nonexistent date is a 400
-// instead of silently backfilling a different day than the caller asked for.
-function exactDay(s: string): number | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const ms = Date.parse(s + "T00:00:00Z");
-  if (!Number.isFinite(ms)) return null;
-  return new Date(ms).toISOString().slice(0, 10) === s ? ms : null;
-}
-
 // Deye answers with HTTP 200 even when the call failed, so both shapes have to be
 // checked explicitly or a failure reads back as an empty-but-successful day.
 function deyeFailed(res: any): string | null {
@@ -1294,7 +1332,7 @@ function deyeFailed(res: any): string | null {
 // Deye's history: frames → samples, day totals → daily. Never clobbers cron rows.
 // Processes at most `maxDays` days from `from` and reports the resume point.
 async function backfillRange(env: Env, from: string, to: string, maxDays = BACKFILL_MAX_DAYS) {
-  const startMs = exactDay(from)!, endMs = exactDay(to)!;
+  const startMs = calendarDayMs(from)!, endMs = calendarDayMs(to)!;
   const requested = Math.round((endMs - startMs) / 86400000) + 1;
   const days = Math.min(requested, maxDays);
   const lastMs = startMs + (days - 1) * 86400000;
@@ -1305,6 +1343,7 @@ async function backfillRange(env: Env, from: string, to: string, maxDays = BACKF
   const touched: string[] = []; // days whose D1 rows changed → invalidate once at the end
   let lastErr: string | null = null, stoppedAt: number | null = null;
   const sid = await getStationId(env); // resolved once, not once per getHistory
+  const zone = stationZone(env);
 
   for (let ms = startMs; ms <= lastMs; ms += 86400000) {
     const day = new Date(ms).toISOString().slice(0, 10);
@@ -1325,24 +1364,16 @@ async function backfillRange(env: Env, from: string, to: string, maxDays = BACKF
       if (isAuthEnvelope(tres)) { const e: any = new Error(`totals: ${deyeFailed(tres)}`); e.auth = true; throw e; }
       const tErr = tres && tres.__rejected ? `request failed: ${String(tres.__rejected.message || tres.__rejected)}` : deyeFailed(tres);
 
-      // Canonicalise to the cron's minute grid. Deye stamps frames at :08-ish
-      // seconds; the cron writes Math.floor(now/60000)*60, so raw seconds would
-      // miss the PK and store a second row for the same reading. Dedupe after
-      // flooring, since two frames can land in one minute.
-      //
-      // This does not dedupe against a cron row in an ADJACENT minute (cron fires
-      // on its own clock, so 04:36:00 and a 04:35:08 frame stay separate rows).
-      // Left as-is deliberately: that only happens at the edges of a gap — inside
-      // a real outage there are no cron rows to collide with — and a couple of
-      // extra points are harmless to the charts, whereas snapping to a coarser
-      // bucket would desync every row the cron has already written.
+      // Match the cron's observation minute; raw seconds would miss the PK.
       const seen = new Set<number>();
       const rows: any[] = [];
+      const [start, end] = dayBounds(day, zone);
       let peak = 0, peakTs: number | null = null;
       for (const x of fres.stationDataItems || []) {
-        if (!x.timeStamp) continue;
-        const ts = Math.floor(Number(x.timeStamp) / 60) * 60;
-        if (!Number.isFinite(ts) || seen.has(ts)) continue;
+        const rawTs = toSec(x.timeStamp);
+        if (rawTs == null || rawTs < start || rawTs >= end) continue;
+        const ts = Math.floor(rawTs / 60) * 60;
+        if (seen.has(ts)) continue;
         seen.add(ts);
         const g = x.generationPower ?? 0;
         if (g > peak) { peak = g; peakTs = ts; }
@@ -1365,7 +1396,7 @@ async function backfillRange(env: Env, from: string, to: string, maxDays = BACKF
           ).bind(JSON.stringify(rows))
         );
       }
-      const t = (!tErr && dayItem(tres, day)) || null;
+      const t = (!tErr && dayItem(tres, day, true)) || null;
       if (t) {
         stmts.push(
           env.DB.prepare(
@@ -1422,7 +1453,7 @@ async function backfillRange(env: Env, from: string, to: string, maxDays = BACKF
     await env.DB.batch([
       env.DB.prepare(`DELETE FROM meta WHERE k LIKE 'hist_v3_%' AND (${touched.map(() => "k LIKE ?").join(" OR ")})`)
         .bind(...touched.map((d) => `%${d}%`)),
-      env.DB.prepare("DELETE FROM meta WHERE k='totals_cache'"),
+      env.DB.prepare("DELETE FROM meta WHERE k IN ('totals_cache','building_totals_cache')"),
     ]).catch((e: unknown) => console.error("backfill cache invalidation failed", e));
   }
 
@@ -1446,17 +1477,15 @@ async function backfillRange(env: Env, from: string, to: string, maxDays = BACKF
 // Re-read one month's day totals from Deye (one call) and, with write, store every day whose
 // D1 row is missing or differs (see monthCheck.ts). Peak power is kept. Throws when Deye fails.
 async function refreshMonthTotals(env: Env, ym: string, write: boolean) {
-  const [y, m] = ym.split("-").map(Number);
-  const p2 = (n: number) => String(n).padStart(2, "0");
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const res = await getHistory(env, 2, `${ym}-01`, `${ym}-${p2(last)}`);
+  const [start, end] = monthBounds(ym);
+  const res = await getHistory(env, 2, start, addDays(end, -1));
   const err = deyeFailed(res);
   if (err) throw new Error(`deye: ${err}`);
   const deye = parseMonth(res, ym);
-  const { results } = await env.DB.prepare("SELECT day,gen,use,buy,sell,charge,discharge FROM daily WHERE day >= ? AND day <= ?")
-    .bind(`${ym}-01`, `${ym}-${p2(last)}`).all();
+  const { results } = await env.DB.prepare("SELECT day,gen,use,buy,sell,charge,discharge FROM daily WHERE day >= ? AND day < ?")
+    .bind(start, end).all();
   const d1 = results as unknown as DayTotals[];
-  const today = bkkDay();
+  const today = stationDay(env);
   const rows = monthDiff(deye, d1, today);
   const gaps = monthGaps(deye, d1, today, ym);
   const before = new Map(d1.map((r) => [r.day, r]));
@@ -1469,7 +1498,7 @@ async function refreshMonthTotals(env: Env, ym: string, write: boolean) {
     await env.DB.batch([
       ...rows.map((r) => st.bind(r.day, r.gen, r.use, r.buy, r.sell, r.charge, r.discharge)),
       env.DB.prepare("DELETE FROM meta WHERE k LIKE 'hist_v3_%' AND (k LIKE ? OR k LIKE ?)").bind(`%${ym}%`, `hist_v3_year_${ym.slice(0, 4)}%`),
-      env.DB.prepare("DELETE FROM meta WHERE k='totals_cache'"),
+      env.DB.prepare("DELETE FROM meta WHERE k IN ('totals_cache','building_totals_cache')"),
     ]);
   }
   return { ym, deyeDays: deye.length, changes, gaps };
@@ -1480,7 +1509,7 @@ async function refreshMonthTotals(env: Env, ym: string, write: boolean) {
 app.post("/api/_refresh_month", async (c) => {
   const ym = c.req.query("month") || "";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return c.json({ ok: false, error: "month must be YYYY-MM" }, 400);
-  if (ym > bkkDay().slice(0, 7)) return c.json({ ok: false, error: "month is in the future" }, 400);
+  if (ym > stationDay(c.env).slice(0, 7)) return c.json({ ok: false, error: "month is in the future" }, 400);
   const write = c.req.query("confirm") === "1";
   try {
     return c.json({ ok: true, dryRun: !write, ...(await refreshMonthTotals(c.env, ym, write)) });
@@ -1493,17 +1522,17 @@ app.post("/api/_backfill", async (c) => {
   const env = c.env;
   const ymd = /^\d{4}-\d{2}-\d{2}$/;
   const from = c.req.query("from") || "";
-  const to = c.req.query("to") || bkkDay();
+  const today = stationDay(env);
+  const to = c.req.query("to") || today;
   if (!ymd.test(from) || !ymd.test(to)) return c.json({ ok: false, error: "from/to must be YYYY-MM-DD" }, 400);
 
-  const startMs = exactDay(from), endMs = exactDay(to);
+  const startMs = calendarDayMs(from), endMs = calendarDayMs(to);
   if (startMs == null || endMs == null) return c.json({ ok: false, error: "from/to must be a real YYYY-MM-DD date" }, 400);
   if (startMs > endMs) return c.json({ ok: false, error: "from must be <= to" }, 400);
   // Bound the window on both sides: samples are pruned at the retention horizon
   // (older writes would just be deleted again), and a future date returns empty.
-  const todayMs = exactDay(bkkDay())!;
-  if (endMs > todayMs) return c.json({ ok: false, error: "to is in the future" }, 400);
-  if (startMs < todayMs - SAMPLES_RETENTION_DAYS * 86400000)
+  if (to > today) return c.json({ ok: false, error: "to is in the future" }, 400);
+  if (from < addDays(today, -SAMPLES_RETENTION_DAYS))
     return c.json({ ok: false, error: `from is older than the ${SAMPLES_RETENTION_DAYS}-day samples retention` }, 400);
 
   const r = await backfillRange(env, from, to);
@@ -1541,12 +1570,13 @@ const PURGE_MIN_AGE_DAYS = 14;
 app.post("/api/_purge_day", async (c) => {
   const env = c.env;
   const day = c.req.query("day") || "";
-  const ms = exactDay(day);
+  const ms = calendarDayMs(day);
   if (ms == null) return c.json({ ok: false, error: "day must be YYYY-MM-DD" }, 400);
-  if (day >= bkkDay()) return c.json({ ok: false, error: "only past days" }, 400);
+  const today = stationDay(env);
+  if (day >= today) return c.json({ ok: false, error: "only past days" }, 400);
   // Deye can publish a day's totals late (2026-10-31 still had none the next morning), so a
   // recent day is never judged absent: it waits for the gap retry / a later backfill.
-  if (day > bkkDay(-PURGE_MIN_AGE_DAYS)) return c.json({ ok: false, error: `only days at least ${PURGE_MIN_AGE_DAYS} days old (deye may still publish it)` }, 400);
+  if (day > addDays(today, -PURGE_MIN_AGE_DAYS)) return c.json({ ok: false, error: `only days at least ${PURGE_MIN_AGE_DAYS} days old (deye may still publish it)` }, 400);
   const res = await getHistory(env, 2, ...dayRange(day));
   const err = deyeFailed(res);
   if (err) return c.json({ ok: false, error: `deye: ${err}` }, 502);
@@ -1556,7 +1586,7 @@ app.post("/api/_purge_day", async (c) => {
   const items = res && res.success === true && Array.isArray(res.stationDataItems) ? res.stationDataItems : null;
   const p2 = (n: number) => String(n).padStart(2, "0");
   const dated = (x: any) => x && [x.year, x.month, x.day].every((v) => Number.isInteger(v) && v > 0)
-    && exactDay(`${String(x.year).padStart(4, "0")}-${p2(x.month)}-${p2(x.day)}`) != null; // a real calendar date, not 2026-13-03 / 02-31 / day 0
+    && calendarDayMs(`${String(x.year).padStart(4, "0")}-${p2(x.month)}-${p2(x.day)}`) != null;
   if (!items || !items.every(dated)) return c.json({ ok: false, error: "deye answer not understood; nothing deleted" }, 502);
   const item = dayItem(res, day);
   if (item) return c.json({ ok: false, error: "deye has totals for this day; use /api/_backfill instead", deye: item }, 409);
@@ -1573,7 +1603,7 @@ app.post("/api/_purge_day", async (c) => {
     env.DB.prepare("DELETE FROM daily WHERE day=?").bind(day),
     env.DB.prepare("DELETE FROM meta WHERE k LIKE 'hist_v3_%' AND k LIKE ?").bind(`%${day.slice(0, 7)}%`),
     env.DB.prepare("DELETE FROM meta WHERE k LIKE 'hist_v3_year_%' AND k LIKE ?").bind(`%${day.slice(0, 4)}%`),
-    env.DB.prepare("DELETE FROM meta WHERE k='totals_cache'"),
+    env.DB.prepare("DELETE FROM meta WHERE k IN ('totals_cache','building_totals_cache')"),
   ]);
   return c.json({ ok: true, dryRun: false, day, deleted: row });
 });
@@ -1590,7 +1620,7 @@ app.post("/api/_logout_all", async (c) => {
 
 app.post("/api/_alert_test", async (c) => {
   if (!alertsConfigured(c.env)) return c.json({ ok: false, error: "no alert channel configured (ALERT_WEBHOOK_URL / TELEGRAM_BOT_TOKEN+TELEGRAM_CHAT_ID)" }, 400);
-  const r = await notify(c.env, "🔔 ทดสอบการแจ้งเตือนจาก Solar Monitor — ถ้าเห็นข้อความนี้แปลว่าช่องทางใช้ได้");
+  const r = await notify(c.env, workerCopy.alertTest);
   return c.json({ ok: delivered(r), delivered: r }, delivered(r) ? 200 : 502);
 });
 app.get("/api/_dev", async (c) => {

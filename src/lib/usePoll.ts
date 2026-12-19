@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Smart polling for a "เสมือน realtime" feel without burning the free-tier quota.
+ * Poll only while useful so the app stays current without wasting requests.
  *
  * Fires `fn` on `intervalMs` while the tab is visible, but:
  *   • pauses entirely when the tab is hidden / backgrounded (no wasted upstream hits)

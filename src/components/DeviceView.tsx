@@ -1,8 +1,10 @@
+import { dateLocale, formatNumber } from "../lib/locale";
+import { deviceViewCopy } from "../locales/deviceView";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getDevice, type Device, type DeviceData, type Latest } from "../lib/api";
-import { batteryChannels, groupDevice, INVERTER_TYPE_TH } from "../lib/device";
+import { batteryChannels, groupDevice, inverterType, deyeAlarmLabel } from "../lib/device";
 import { useSmartPoll } from "../lib/usePoll";
-import { timeStr } from "../lib/format";
+import { powerUnits, SITE_TIME_ZONE, siteClock, timeStr } from "../lib/format";
 import { IconChevron } from "../lib/icons";
 import { card, cardP } from "../lib/ui";
 import { FlowDiagram } from "./FlowDiagram";
@@ -23,7 +25,7 @@ function TempChip({ label, t }: { label: string; t: number }) {
         </span>
         <span className="leading-tight">{label}</span>
       </div>
-      <div className="text-[24px] font-extrabold tabnum mt-1.5 leading-none" style={{ color: c }}>{t.toFixed(1)}<span className="text-[14px] font-bold ml-0.5">°C</span></div>
+      <div className="text-[24px] font-extrabold tabnum mt-1.5 leading-none" style={{ color: c }}>{formatNumber(t, 1)}<span className="text-[14px] font-bold ml-0.5">°C</span></div>
       <div className="mt-2.5 h-1.5 rounded-full bg-line overflow-hidden"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: c }} /></div>
     </div>
   );
@@ -78,7 +80,7 @@ function Section({ title, count, open, onToggle, children }: { title: string; co
     <div className={`${card} mt-3.5 overflow-hidden`}>
       <button onClick={onToggle} aria-expanded={open} aria-controls={id} className="w-full flex items-center justify-between p-5 text-left">
         <span className="text-[17px] font-bold">{title}</span>
-        <span className="flex items-center gap-2 text-muted text-[13px]">{count != null ? `${count} ค่า` : ""}<IconChevron className={`w-5 h-5 transition-transform duration-300 ${open ? "rotate-90" : ""}`} /></span>
+        <span className="flex items-center gap-2 text-muted text-[13px]">{count != null ? deviceViewCopy.count(count) : ""}<IconChevron className={`w-5 h-5 transition-transform duration-300 ${open ? "rotate-90" : ""}`} /></span>
       </button>
       <div id={id} className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} aria-hidden={!open}>
         <div className="overflow-hidden"><div className="px-5 pb-5">{children}</div></div>
@@ -87,15 +89,13 @@ function Section({ title, count, open, onToggle, children }: { title: string; co
   );
 }
 
-// iOS push-screen header: "‹ หน้าหลัก" back button + large title.
 function DeviceHeader({ onBack }: { onBack: () => void }) {
   return (
     <div className="mb-3.5">
-      <button onClick={onBack} aria-label="กลับหน้าหลัก" className="flex items-center gap-0.5 -ml-2 h-11 pr-3 text-secondary text-[17px] font-semibold active:opacity-50 transition-opacity">
-        <IconChevron className="w-6 h-6 rotate-180" />หน้าหลัก
-      </button>
-      <h1 className="text-[32px] font-extrabold tracking-tight leading-tight text-title">รายละเอียดเครื่อง</h1>
-      <div className="text-[13.5px] font-semibold text-muted">อินเวอร์เตอร์ · แบตเตอรี่ · การแจ้งเตือน</div>
+      <button onClick={onBack} aria-label={deviceViewCopy.back} className="flex items-center gap-0.5 -ml-2 h-11 pr-3 text-secondary text-[17px] font-semibold active:opacity-50 transition-opacity">
+        <IconChevron className="w-6 h-6 rotate-180" />{deviceViewCopy.home}</button>
+      <h1 className="text-[32px] font-extrabold tracking-tight leading-tight text-title">{deviceViewCopy.title}</h1>
+      <div className="text-[13.5px] font-semibold text-muted">{deviceViewCopy.subtitle}</div>
     </div>
   );
 }
@@ -131,9 +131,9 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
         <DeviceHeader onBack={onBack} />
         {failed ? (
           <div className={`${cardP} text-center py-8`}>
-            <div className="text-[16px] font-bold text-title">โหลดข้อมูลอุปกรณ์ไม่ได้</div>
-            <div className="text-[14px] text-body mt-1">เชื่อมต่อระบบไม่ได้ในขณะนี้</div>
-            <button onClick={load} className="mt-4 h-11 px-5 rounded-xl bg-primary text-ink font-bold active:scale-95 transition-transform">ลองใหม่</button>
+            <div className="text-[16px] font-bold text-title">{deviceViewCopy.error}</div>
+            <div className="text-[14px] text-body mt-1">{deviceViewCopy.errorDetail}</div>
+            <button onClick={load} className="mt-4 h-11 px-5 rounded-xl bg-primary text-ink font-bold active:scale-95 transition-transform">{deviceViewCopy.retry}</button>
           </div>
         ) : (
           <div className="space-y-3.5">
@@ -157,19 +157,16 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
   const temps = { inv: numOf(/AC Temperature|Inverter.*[Tt]emp|Radiator|IGBT|Heat ?[Ss]ink/), batt: numOf(/Temperature.*Battery|Battery.*[Tt]emp/) };
   const freq = numOf(/[Ff]requenc/);
 
-  // ผลิตสะสม (lifetime kWh) ไม่มีใน /station/latest — อ่านจาก inverter measure point
-  // `TotalActiveProduction` (fallback: latest.genTotal เผื่อบางโมเดลส่งมาทาง station)
   const genTotalKwh = numOf(/^TotalActiveProduction$/) ?? (latest?.genTotal || undefined);
 
   // Deye-dashboard summary tiles (real values; "—" when unavailable)
   const summary = [
-    { label: "ผลิตวันนี้", v: latest ? latest.genToday.toFixed(2) : "—", u: "หน่วย", a: "#3aa0e6", b: "#2d79cf" },
-    { label: "ผลิตสะสม", v: genTotalKwh != null ? Math.round(genTotalKwh).toLocaleString("th-TH") : "—", u: "หน่วย", a: "#2bb6a8", b: "#1d9486" },
-    { label: "ความถี่ไฟ", v: freq != null ? freq.toFixed(2) : "—", u: "Hz", a: "#7b86e8", b: "#5860d4" },
-    { label: "กำลังผลิตตอนนี้", v: latest ? String(Math.round(latest.genPower)) : "—", u: "W", a: "#f3a64c", b: "#ed8a36" },
+    { label: deviceViewCopy.dailyProduction, v: latest ? formatNumber(latest.genToday, 2) : "—", u: deviceViewCopy.energyUnit, a: "#3aa0e6", b: "#2d79cf" },
+    { label: deviceViewCopy.totalProduction, v: genTotalKwh != null ? formatNumber(genTotalKwh) : "—", u: deviceViewCopy.energyUnit, a: "#2bb6a8", b: "#1d9486" },
+    { label: deviceViewCopy.frequency, v: freq != null ? formatNumber(freq, 2) : "—", u: powerUnits.hz, a: "#7b86e8", b: "#5860d4" },
+    { label: deviceViewCopy.liveProduction, v: latest ? String(Math.round(latest.genPower)) : "—", u: powerUnits.w, a: "#f3a64c", b: "#ed8a36" },
   ];
 
-  // per-phase tables (rows = phases, columns = แรงดัน/กระแส/กำลัง)
   const pvRows = [1, 2, 3, 4].filter((i) => has(`DCVoltagePV${i}`)).map((i) => [`PV${i}`, cell(`DCVoltagePV${i}`), cell(`DCCurrentPV${i}`), cell(`DCPowerPV${i}`)]);
   const acDefs: [string, string, number][] = [["L1", "RUA", 1], ["L2", "SVB", 2], ["L3", "TWC", 3]];
   const acRows = acDefs.filter(([, s]) => has(`ACVoltage${s}`)).map(([ph, s, n]) => [ph, cell(`ACVoltage${s}`), cell(`ACCurrent${s}`), cell(`InverterOutputPowerL${n}`)]);
@@ -189,9 +186,9 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
   const battRows = chans.map((ch) => {
     const a = numOf(new RegExp(`^BatteryCurrent${ch}$`));
     return [
-      `ช่อง ${ch}`,
-      a != null ? a.toFixed(2) + " A" : "—",
-      a != null && battV != null ? "≈ " + Math.round(a * battV) + " W" : "—",
+      deviceViewCopy.channel(ch),
+      a != null ? formatNumber(a, 2) + " A" : "—",
+      a != null && battV != null ? "≈ " + Math.round(a * battV) + " " + powerUnits.w : "—",
     ];
   });
   // Device-level health checks (phase balance, channel sharing, V/Hz, temps).
@@ -200,24 +197,24 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
   const diag = analyzeDevice(dev.dataList, dev.gridNominal || {}, { activeBatteryChannels: dev.battChannelsActive });
 
   const battNote = battAh
-    ? `ความจุที่ตั้งไว้ ${Math.round(battAh)} Ah` +
-      (battV ? ` ≈ ${((battAh * battV) / 1000).toFixed(1)} kWh` : "") +
-      (chans.length > 1 ? ` · อินเวอร์เตอร์รายงาน ${chans.length} ช่องแบตเตอรี่` : "")
+    ? deviceViewCopy.ratedBattery(Math.round(battAh)) +
+      (battV ? ` ≈ ${formatNumber((battAh * battV) / 1000, 1)} ${deviceViewCopy.energyUnit}` : "") +
+      (chans.length > 1 ? deviceViewCopy.channels(chans.length) : "")
     : undefined;
 
-  // remaining scalar readings, grouped + Thai-labelled (table keys removed)
+  // Group the remaining scalar readings after removing table keys.
   const grouped = groupDevice(dev.dataList.filter((d) => !TABLE_KEYS.test(d.key)));
   const gItems = (id: string) => grouped.find((g) => g.id === id)?.items || [];
   const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   const sections: { id: string; title: string; tag?: string; tagColor?: string; cols?: string[]; rows?: string[][]; note?: string }[] = [
-    { id: "pv", title: "แผงโซลาร์ (PV)", tag: "DC", tagColor: "#f5a623", cols: ["แรงดัน", "กระแส", "กำลัง"], rows: pvRows },
-    { id: "ac", title: "ไฟขาออก (AC)", tag: "AC", tagColor: "#0ea5a4", cols: ["แรงดัน", "กระแส", "กำลัง"], rows: acRows },
-    { id: "grid", title: "การไฟฟ้า (Grid)", tag: "Grid", tagColor: "#0d4add", cols: ["แรงดัน", "กระแส", "กำลัง"], rows: gridRows },
-    { id: "load", title: "ใช้ไฟในบ้าน (Load)", tag: "Load", tagColor: "#18a673", cols: ["แรงดัน", "กำลัง"], rows: loadRows },
-    { id: "batt", title: "แบตเตอรี่ + BMS", tag: "แบต", tagColor: "#7b5cf0", cols: ["กระแส", "กำลัง"], rows: battRows, note: battNote },
-    { id: "gen", title: "เครื่องปั่นไฟ (Generator)", tag: "Gen", tagColor: "#94a3b8", cols: ["แรงดัน", "กำลัง"], rows: genRows },
-    { id: "other", title: "อื่นๆ" },
+    { id: "pv", title: deviceViewCopy.solar, tag: "DC", tagColor: "#f5a623", cols: [deviceViewCopy.voltage, deviceViewCopy.current, deviceViewCopy.power], rows: pvRows },
+    { id: "ac", title: deviceViewCopy.output, tag: "AC", tagColor: "#0ea5a4", cols: [deviceViewCopy.voltage, deviceViewCopy.current, deviceViewCopy.power], rows: acRows },
+    { id: "grid", title: deviceViewCopy.grid, tag: deviceViewCopy.gridTag, tagColor: "#0d4add", cols: [deviceViewCopy.voltage, deviceViewCopy.current, deviceViewCopy.power], rows: gridRows },
+    { id: "load", title: deviceViewCopy.load, tag: deviceViewCopy.loadTag, tagColor: "#18a673", cols: [deviceViewCopy.voltage, deviceViewCopy.power], rows: loadRows },
+    { id: "batt", title: deviceViewCopy.battery, tag: deviceViewCopy.batteryShort, tagColor: "#7b5cf0", cols: [deviceViewCopy.current, deviceViewCopy.power], rows: battRows, note: battNote },
+    { id: "gen", title: deviceViewCopy.generator, tag: "Gen", tagColor: "#94a3b8", cols: [deviceViewCopy.voltage, deviceViewCopy.power], rows: genRows },
+    { id: "other", title: deviceViewCopy.other },
   ];
 
   return (
@@ -227,13 +224,13 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
       <div className={cardP}>
         <div className="flex items-center gap-2.5">
           <span className={`w-3 h-3 rounded-full ${dev.online ? "bg-ok shadow-[0_0_0_4px_rgba(24,166,115,.15)]" : "bg-muted"}`} />
-          <span className="font-bold">{dev.online ? "ออนไลน์" : "ออฟไลน์"}</span>
-          <span className="ml-auto text-[14px] text-muted">อัปเดต {timeStr(dev.collectionTime)}</span>
+          <span className="font-bold">{dev.online ? deviceViewCopy.online : deviceViewCopy.offline}</span>
+          <span className="ml-auto text-[14px] text-muted">{deviceViewCopy.updated + " "}{timeStr(dev.collectionTime)}</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[14px]">
-          <div className="text-body">รุ่น</div><div className="text-right font-semibold">{INVERTER_TYPE_TH(dev.type)}</div>
-          <div className="text-body">หมายเลขเครื่อง</div><div className="text-right font-semibold tabnum">{dev.sn}</div>
-          {has("RatedPower") && (<><div className="text-body">กำลังพิกัด</div><div className="text-right font-semibold tabnum">{(Number(byKey("RatedPower")!.value) / 1000).toFixed(0)} kW</div></>)}
+          <div className="text-body">{deviceViewCopy.model}</div><div className="text-right font-semibold">{inverterType(dev.type)}</div>
+          <div className="text-body">{deviceViewCopy.serial}</div><div className="text-right font-semibold tabnum">{dev.sn}</div>
+          {has("RatedPower") && (<><div className="text-body">{deviceViewCopy.ratedPower}</div><div className="text-right font-semibold tabnum">{(Number(byKey("RatedPower")!.value) / 1000).toFixed(0)} {powerUnits.kw}</div></>)}
         </div>
       </div>
 
@@ -250,28 +247,28 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
       {/* Deye's own alarm log — real faults/warnings the inverter raised */}
       {dev.alarms && (dev.alarms.active.length > 0 || dev.alarms.recent.length > 0) && (
         <div className="mt-3.5">
-          <div className="text-[15px] font-bold mb-2">การแจ้งเตือนจากอินเวอร์เตอร์ (Deye)</div>
+          <div className="text-[15px] font-bold mb-2">{deviceViewCopy.alarmTitle}</div>
           <div className={`${card} divide-y divide-line`}>
             {[...dev.alarms.active, ...dev.alarms.recent.filter((r) => !dev.alarms!.active.some((a) => a.alertId === r.alertId))].slice(0, 8).map((a) => (
               <div key={a.alertId} className="flex items-start gap-3 px-4 py-3">
                 <span className={`mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${a.end == null ? (a.level >= 2 ? "bg-[#e5484d]" : "bg-warn") : "bg-muted/50"}`} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-semibold leading-tight">{a.name} <span className="text-[12px] font-normal text-muted">· {a.level >= 2 ? "Fault" : "Warning"}</span></div>
+                  <div className="text-[14px] font-semibold leading-tight">{deyeAlarmLabel(a.name)} <span className="text-[12px] font-normal text-muted">· {a.level >= 2 ? deviceViewCopy.alarmFault : deviceViewCopy.alarmWarning}</span></div>
                   <div className="text-[12.5px] text-muted mt-0.5">
-                    {a.end == null ? "กำลังเกิดขึ้น · เริ่มเมื่อ " : ""}{new Date(a.start * 1000).toLocaleString("th-TH-u-ca-gregory", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" })}
-                    {a.end != null && ` · สิ้นสุดเมื่อ ${new Date(a.end * 1000).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" })} (${Math.max(1, Math.round((a.end - a.start) / 60))} นาที)`}
+                    {a.end == null ? deviceViewCopy.alarmActive : ""}{new Date(a.start * 1000).toLocaleString(dateLocale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: SITE_TIME_ZONE })}
+                    {a.end != null && deviceViewCopy.alarmEnded(siteClock(a.end), Math.max(1, Math.round((a.end - a.start) / 60)))}
                   </div>
                 </div>
               </div>
             ))}
           </div>
-          <div className="text-[12px] text-muted mt-1.5 px-1">รหัส F = ข้อผิดพลาด, W = คำเตือน ตามคู่มือ Deye · แสดงย้อนหลัง 7 วัน</div>
+          <div className="text-[12px] text-muted mt-1.5 px-1">{deviceViewCopy.alarmKey}</div>
         </div>
       )}
 
       {diag.length > 0 && (
         <div className="mt-3.5">
-          <div className="text-[15px] font-bold mb-2">ตรวจสุขภาพระบบ <span className="text-[12px] font-normal text-muted">(วิเคราะห์จากค่าที่วัดได้)</span></div>
+          <div className="text-[15px] font-bold mb-2">{deviceViewCopy.diagnostics + " "}<span className="text-[12px] font-normal text-muted">{deviceViewCopy.diagnosticsSource}</span></div>
           <InsightList items={diag} />
         </div>
       )}
@@ -284,8 +281,8 @@ export function DeviceView({ latest, active, stationId, isPrimary = true, onBack
           <div className={`${card} px-2 py-3`}><FlowDiagram latest={latest} /></div>
           {(temps.inv != null || temps.batt != null) && (
             <div className="grid grid-cols-2 gap-3">
-              {temps.inv != null && <TempChip label="อุณหภูมิเครื่อง" t={temps.inv} />}
-              {temps.batt != null && <TempChip label="อุณหภูมิแบตเตอรี่" t={temps.batt} />}
+              {temps.inv != null && <TempChip label={deviceViewCopy.inverterTemperature} t={temps.inv} />}
+              {temps.batt != null && <TempChip label={deviceViewCopy.batteryTemperature} t={temps.batt} />}
             </div>
           )}
         </div>

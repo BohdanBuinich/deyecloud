@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-// @ts-expect-error — node:sqlite (Node ≥22) has no type declarations in this project
 import { DatabaseSync } from "node:sqlite";
 import { checkLastMonth, monthDiff, monthGaps, parseMonth, prevMonth, MONTH_CHECK_RETRY_S, type DayTotals } from "../../worker/monthCheck";
 
@@ -17,12 +16,12 @@ function mk() {
 const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 const row = (day: string, gen: number, use = 40, buy = 10, sell = 0, charge = 12, discharge = 11): DayTotals => ({ day, gen, use, buy, sell, charge, discharge });
 
-describe("prevMonth (Bangkok time)", () => {
-  it("rolls over the year and uses Bangkok midnight", () => {
-    expect(prevMonth(at("2027-01-02T09:00:00+07:00"))).toBe("2026-12");
-    expect(prevMonth(at("2026-08-02T09:00:00+07:00"))).toBe("2026-07");
-    expect(prevMonth(at("2026-08-01T00:30:00+07:00"))).toBe("2026-07"); // still 31 Jul in UTC
-    expect(prevMonth(at("2026-07-31T23:30:00+07:00"))).toBe("2026-06");
+describe("prevMonth (Kyiv time)", () => {
+  it("rolls over the year and uses Kyiv midnight", () => {
+    expect(prevMonth(at("2027-01-02T09:00:00+02:00"))).toBe("2026-12");
+    expect(prevMonth(at("2026-08-02T09:00:00+03:00"))).toBe("2026-07");
+    expect(prevMonth(at("2026-08-01T00:30:00+03:00"))).toBe("2026-07"); // still 31 Jul in UTC
+    expect(prevMonth(at("2026-07-31T23:30:00+03:00"))).toBe("2026-06");
   });
 });
 
@@ -50,19 +49,19 @@ describe("checkLastMonth", () => {
     const { DB } = mk();
     const asked: string[] = [];
     const fix = async (ym: string) => { asked.push(ym); return { wrote: 2, gaps: 0 }; };
-    expect(await checkLastMonth(DB, at("2026-08-01T12:00:00+07:00"), fix)).toBe("early");
-    expect(await checkLastMonth(DB, at("2026-08-02T08:30:00+07:00"), fix)).toBe("early");
-    expect(await checkLastMonth(DB, at("2026-08-02T09:05:00+07:00"), fix)).toBe("fixed 2");
-    expect(await checkLastMonth(DB, at("2026-08-02T15:00:00+07:00"), fix)).toBe("done");
-    expect(await checkLastMonth(DB, at("2026-08-20T15:00:00+07:00"), fix)).toBe("done");
-    expect(await checkLastMonth(DB, at("2026-09-02T10:00:00+07:00"), async () => ({ wrote: 0, gaps: 0 }))).toBe("ok");
+    expect(await checkLastMonth(DB, at("2026-08-01T12:00:00+03:00"), fix)).toBe("early");
+    expect(await checkLastMonth(DB, at("2026-08-02T08:30:00+03:00"), fix)).toBe("early");
+    expect(await checkLastMonth(DB, at("2026-08-02T09:05:00+03:00"), fix)).toBe("fixed 2");
+    expect(await checkLastMonth(DB, at("2026-08-02T15:00:00+03:00"), fix)).toBe("done");
+    expect(await checkLastMonth(DB, at("2026-08-20T15:00:00+03:00"), fix)).toBe("done");
+    expect(await checkLastMonth(DB, at("2026-09-02T10:00:00+03:00"), async () => ({ wrote: 0, gaps: 0 }))).toBe("ok");
     expect(asked).toEqual(["2026-07"]);
   });
   it("retries hourly while Deye fails", async () => {
     const { DB } = mk();
     let fail = true, calls = 0;
     const fix = async () => { calls++; if (fail) throw new Error("deye down"); return { wrote: 0, gaps: 0 }; };
-    const t = at("2026-12-02T09:10:00+07:00");
+    const t = at("2026-12-02T09:10:00+02:00");
     expect(await checkLastMonth(DB, t, fix)).toBe("failed");
     expect(await checkLastMonth(DB, t + 600, fix)).toBe("wait");
     fail = false;
@@ -127,7 +126,7 @@ describe("checkLastMonth with gaps", () => {
     const { DB } = mk();
     let gaps = 1, calls = 0;
     const fix = async () => { calls++; return { wrote: gaps ? 0 : 1, gaps }; };
-    const t = at("2026-07-02T09:10:00+07:00");
+    const t = at("2026-07-02T09:10:00+03:00");
     expect(await checkLastMonth(DB, t, fix)).toBe("ok, 1 gap(s)");
     expect(await checkLastMonth(DB, t + 600, fix)).toBe("wait");
     gaps = 0;
@@ -138,17 +137,17 @@ describe("checkLastMonth with gaps", () => {
   it("a genuine zero day stops retrying on day 8", async () => {
     const { DB } = mk();
     const fix = async () => ({ wrote: 0, gaps: 1 });
-    expect(await checkLastMonth(DB, at("2026-07-07T23:00:00+07:00"), fix)).toBe("ok, 1 gap(s)");
-    expect(await checkLastMonth(DB, at("2026-07-08T09:30:00+07:00"), fix)).toBe("ok, 1 gap(s) (closed)");
-    expect(await checkLastMonth(DB, at("2026-07-20T09:30:00+07:00"), fix)).toBe("done");
+    expect(await checkLastMonth(DB, at("2026-07-07T23:00:00+03:00"), fix)).toBe("ok, 1 gap(s)");
+    expect(await checkLastMonth(DB, at("2026-07-08T09:30:00+03:00"), fix)).toBe("ok, 1 gap(s) (closed)");
+    expect(await checkLastMonth(DB, at("2026-07-20T09:30:00+03:00"), fix)).toBe("done");
   });
   it("a Deye failure on day 8 closes the month too (no retry on 8 Jul 10:10 or 9 Jul)", async () => {
     const { DB } = mk();
     let calls = 0;
     const fix = async () => { calls++; throw new Error("deye down"); };
-    expect(await checkLastMonth(DB, at("2026-07-08T09:10:00+07:00"), fix)).toBe("failed (closed)");
-    expect(await checkLastMonth(DB, at("2026-07-08T10:10:00+07:00"), fix)).toBe("done");
-    expect(await checkLastMonth(DB, at("2026-07-09T09:10:00+07:00"), fix)).toBe("done");
+    expect(await checkLastMonth(DB, at("2026-07-08T09:10:00+03:00"), fix)).toBe("failed (closed)");
+    expect(await checkLastMonth(DB, at("2026-07-08T10:10:00+03:00"), fix)).toBe("done");
+    expect(await checkLastMonth(DB, at("2026-07-09T09:10:00+03:00"), fix)).toBe("done");
     expect(calls).toBe(1);
   });
 });

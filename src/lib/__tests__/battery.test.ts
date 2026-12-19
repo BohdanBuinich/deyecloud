@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { dischargeSegments, batteryHealth, sohIdentity, batteryEta, batteryCard } from "../battery";
 
 // Synthetic pack: 20 kWh usable. A 6-hour discharge at 2 kW = 12 kWh should cost 60 % SOC.
-const T0 = Math.floor(1_790_000_000 / 86400) * 86400 - 3600; // 23:00Z = 06:00 Bangkok, so a 6 h stretch stays inside one BKK day
+const T0 = Math.floor(1_790_000_000 / 86400) * 86400 - 3600; // A 6 h stretch stays inside one station day.
 function discharge(hours: number, kw: number, soc0: number, capKwh: number, t0 = T0) {
   const pts = []; const n = hours * 12; // 5-min samples
   for (let i = 0; i <= n; i++) { const h = i / 12; pts.push({ ts: t0 + i * 300, p: kw * 1000, soc: soc0 - (kw * h / capKwh) * 100 }); }

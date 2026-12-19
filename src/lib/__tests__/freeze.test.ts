@@ -13,6 +13,10 @@ describe("isFrozenReading — freshness of the value source, independent of mono
     expect(isFrozenReading(null, NOW, STALE).frozen).toBe(true);
     expect(isFrozenReading(0, NOW, STALE).frozen).toBe(true);
   });
+  it("allows brief clock skew but rejects a timestamp more than a minute ahead", () => {
+    expect(isFrozenReading(NOW + 60, NOW, STALE).frozen).toBe(false);
+    expect(isFrozenReading(NOW + 61, NOW, STALE).frozen).toBe(true);
+  });
 });
 
 describe("observedAtOf — oldest contributing source bounds freshness", () => {

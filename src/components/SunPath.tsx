@@ -1,4 +1,6 @@
+import { sunPathCopy } from "../locales/sunPath";
 import { useEffect, useRef, useState } from "react";
+import { siteMinutes } from "../lib/weather";
 import type { SunInfo } from "../lib/api";
 
 const toMin = (t: string) => { const [h, m] = (t || "0:0").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
@@ -40,14 +42,14 @@ const PlayIcon = () => <svg viewBox="0 0 24 24" className="w-5 h-5" fill="curren
 const PauseIcon = () => <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor"><rect x="6.5" y="5.5" width="4" height="13" rx="1" /><rect x="13.5" y="5.5" width="4" height="13" rx="1" /></svg>;
 
 /* Interactive sun simulator — scrub the day; sun, sky colour and the clear-sky
-   solar reception update live. Play animates the whole day; "ตอนนี้" = now.
+   solar reception update live. Play animates the whole day.
    Every value comes from the real `sun` data (NOAA arc + Haurwitz GHI). */
 export function SunPath({ sun }: { sun: SunInfo }) {
   const arc = sun.arc && sun.arc.length > 1 ? sun.arc : [0, 1, 0];
   const n = arc.length;
   const peak = Math.max(1, sun.noonElev || Math.max(...arc));
   const riseMin = toMin(sun.rise), setMin = toMin(sun.set), span = Math.max(1, setMin - riseMin);
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const nowMin = siteMinutes(new Date());
   const nowFrac = Math.max(0, Math.min(1, (nowMin - riseMin) / span));
   const nightNow = nowMin < riseMin || nowMin > setMin; // currently before sunrise / after sunset
   const nowClock = `${pad(Math.floor(nowMin / 60))}:${pad(nowMin % 60)}`;
@@ -173,7 +175,7 @@ export function SunPath({ sun }: { sun: SunInfo }) {
       <div className="mt-1 flex items-center gap-3">
         <button
           onClick={() => { if (playing) { setPlaying(false); } else { setSim(0); setPlaying(true); } }}
-          aria-label={playing ? "หยุด" : "เล่นจำลองทั้งวัน"}
+          aria-label={playing ? sunPathCopy.pause : sunPathCopy.play}
           className="grid place-items-center w-11 h-11 rounded-full bg-pv text-white shrink-0 active:scale-95 transition-transform shadow-[0_6px_16px_-6px_rgba(245,166,35,0.8)]"
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
@@ -181,29 +183,27 @@ export function SunPath({ sun }: { sun: SunInfo }) {
         <input
           type="range" min={0} max={1} step={0.002} value={f}
           onChange={(e) => { setPlaying(false); setSim(Number(e.target.value)); }}
-          aria-label="เลื่อนเวลาจำลองดวงอาทิตย์"
+          aria-label={sunPathCopy.slider}
           className="flex-1 h-2.5 cursor-pointer rounded-full accent-pv"
         />
         <button
           onClick={() => { setPlaying(false); setSim(null); }}
           className={`shrink-0 h-9 px-3 rounded-xl text-[14px] font-bold transition-colors ${live ? "bg-secondary-soft text-secondary" : "bg-canvas text-body active:bg-line"}`}
-        >
-          ตอนนี้
-        </button>
+        >{sunPathCopy.now}</button>
       </div>
 
       {/* live readouts at the scrubbed time */}
       <div className="mt-3 grid grid-cols-3 gap-2.5">
         <div className="bg-canvas rounded-2xl px-3 py-2.5 text-center">
-          <div className="text-[12px] text-body">{live ? (nightNow ? "ตอนนี้ · กลางคืน" : "เวลาตอนนี้") : "เวลาจำลอง"}</div>
+          <div className="text-[12px] text-body">{live ? (nightNow ? sunPathCopy.nowAtNight : sunPathCopy.currentTime) : sunPathCopy.simulatedTime}</div>
           <div className="text-[17px] font-extrabold tabnum mt-0.5">{live && nightNow ? nowClock : clock}</div>
         </div>
         <div className="bg-canvas rounded-2xl px-3 py-2.5 text-center">
-          <div className="text-[12px] text-body">มุมเงยดวงอาทิตย์</div>
+          <div className="text-[12px] text-body">{sunPathCopy.elevation}</div>
           <div className="text-[17px] font-extrabold tabnum mt-0.5">{live && nightNow ? "—" : `${Math.round(elev)}°`}</div>
         </div>
         <div className="bg-canvas rounded-2xl px-3 py-2.5 text-center">
-          <div className="text-[12px] text-body">กำลังผลิตโดยประมาณ</div>
+          <div className="text-[12px] text-body">{sunPathCopy.expectedPower}</div>
           <div className="text-[17px] font-extrabold tabnum mt-0.5 text-pv-high">{prod}%</div>
         </div>
       </div>

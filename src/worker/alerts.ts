@@ -14,7 +14,10 @@
 //   attention:*    a warn-level finding from analyzeDevice (one alert per finding)
 // A cleared rule sends one "recovered" message; an active one repeats every
 // ALERT_REPEAT_MIN (default 360) so a long outage isn't a single lost ping.
-import type { Env } from "./deye";
+import { stationZone, type Env } from "./deye";
+import { siteParts } from "../lib/siteTime";
+import { shellCopy } from "../lib/locale";
+import { workerCopy as copy } from "../locales/worker";
 
 export interface AlertEnv extends Env {
   ALERT_WEBHOOK_URL?: string;
@@ -31,7 +34,7 @@ const CONSECUTIVE_TICKS = 3;     // ~15 min at */5 — one bad sample is noise
 const NO_PROD_TICKS = 4;         // ~20 min: production needs the longest confirmation (clouds move)
 const NO_PROD_FRACTION = 0.02;   // "≈0" = under 2 % of the array's known size
 const NO_PROD_CORE_MARGIN_MIN = 60; // ignore the first/last hour of the sun-peak window (low-angle sun + haze)
-const CLEAR_COND_MAX = 2;        // TMD cond 1–2 = clear / partly cloudy; anything cloudier explains low PV by itself
+const CLEAR_COND_MAX = 2;        // Codes 1–2 are clear or partly cloudy.
 
 // ---- pure policy helpers (unit-tested) ----
 export const parseMute = (s?: string) => (s || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -54,7 +57,7 @@ export const inCoreWindow = (nowHHMM: string, peakStart: string, peakEnd: string
 interface Cond { key: string; title: string; detail: string; active: boolean; evidence?: boolean; }
 interface AlertState { [key: string]: { since: number; lastSent: number; sent: boolean; ticks: number; title?: string } }
 
-export const alertsConfigured = (env: AlertEnv) => !!(env.ALERT_WEBHOOK_URL || (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID));
+export const alertsConfigured = (env: AlertEnv) => env.BUILDING_MODE !== "1" && !!(env.ALERT_WEBHOOK_URL || (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID));
 
 async function loadState(env: Env): Promise<AlertState> {
   const row = (await env.DB.prepare("SELECT v FROM meta WHERE k='alert_state'").first()) as { v: string } | null;
@@ -76,7 +79,7 @@ export async function notify(env: AlertEnv, text: string): Promise<{ webhook?: n
   if (env.ALERT_WEBHOOK_URL) {
     jobs.push(fetch(env.ALERT_WEBHOOK_URL, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ content: text.slice(0, 1900), username: "Solar Monitor", allowed_mentions: { parse: [] } }), // never @everyone from a station or alarm name
+      body: JSON.stringify({ content: text.slice(0, 1900), username: shellCopy.app.name, allowed_mentions: { parse: [] } }), // never @everyone from a station or alarm name
       signal: AbortSignal.timeout(10000),
     }).then((r) => { out.webhook = r.status; }).catch(() => { out.webhook = 0; }));
   }
@@ -91,15 +94,14 @@ export async function notify(env: AlertEnv, text: string): Promise<{ webhook?: n
   return out;
 }
 
-const hhmm = (ms: number) => new Date(ms + 7 * 3600 * 1000).toISOString().slice(11, 16); // Thailand wall clock
-const mins = (s: number) => (s >= 7200 ? `${Math.round(s / 3600)} ชม.` : `${Math.round(s / 60)} นาที`);
+const mins = (s: number) => s >= 7200 ? copy.alertHours(Math.round(s / 3600)) : copy.alertMinutes(Math.round(s / 60));
 const keyOf = (title: string) => "attention:" + title.replace(/[\d.,%()\s]+/g, "").slice(0, 40);
 
 export interface EvalInput {
   latest: any | null;            // Latest (with warningReasons/availability applied) or null when the poll failed
   dev: any | null;               // buildDeviceData() result
   sun: { peakStart: string; peakEnd: string } | null;
-  weatherCond?: number | null;   // TMD cond code of the current weather (5+ = rain) — gates no_production
+  weatherCond?: number | null;   // Current weather condition gates no_production.
   capacityW: number | null;      // installed kWp×1000, else peakPower — null = unknown
   stationName?: string;
   pollError?: string | null;     // set by the scheduled catch path
@@ -109,6 +111,8 @@ export interface EvalInput {
 export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<void> {
   if (!alertsConfigured(env)) return;
   const now = Math.floor(Date.now() / 1000);
+  const zone = stationZone(env);
+  const hhmm = (ts: number) => siteParts(ts, zone).time.slice(0, 5);
   const st = await loadState(env);
   const repeatS = (Number(env.ALERT_REPEAT_MIN) || 360) * 60;
   const conds: Cond[] = [];
@@ -119,7 +123,7 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
   pf.ticks = inp.pollError ? pf.ticks + 1 : 0;
   if (inp.pollError && pf.ticks === 1) pf.since = now;
   st.poll_failed = pf;
-  conds.push({ key: "poll_failed", title: "ดึงข้อมูลจาก Deye ไม่ได้", detail: inp.pollError ? `ล้มเหลวติดต่อกัน ${pf.ticks} รอบ · ${inp.pollError}` : "", active: pf.ticks >= CONSECUTIVE_TICKS });
+  conds.push({ key: "poll_failed", title: copy.alertPollFailed, detail: inp.pollError ? copy.alertPollDetail(pf.ticks, inp.pollError) : "", active: pf.ticks >= CONSECUTIVE_TICKS });
 
   if (dev && dev.availability) {
     // Deye's device timestamp can lag a few minutes behind the poll; a single
@@ -133,11 +137,11 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
     else off.ticks = isOff ? off.ticks + 1 : 0;
     if (isOff && !off.sent && off.ticks === 1) off.since = now;
     st.offline = off;
-    conds.push({ key: "offline", title: "อินเวอร์เตอร์ออฟไลน์", detail: `${dev.availability.reason || ""} · ติดต่อกัน ${off.ticks} รอบ`, active: isOff && (off.sent || off.ticks >= CONSECUTIVE_TICKS) });
+    conds.push({ key: "offline", title: copy.alertOffline, detail: copy.alertOfflineDetail(dev.availability.reason || "", off.ticks), active: isOff && (off.sent || off.ticks >= CONSECUTIVE_TICKS) });
   }
 
   if (l && inp.sun && inp.capacityW && inp.capacityW > 0) {
-    const t = hhmm(Date.now());
+    const t = hhmm(now);
     const inCore = inCoreWindow(t, inp.sun.peakStart, inp.sun.peakEnd);
     // Only a clear / partly-cloudy sky makes "≈0 W" suspicious. Unknown weather
     // counts as not-clear: never raise on missing data.
@@ -154,8 +158,8 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
     if (zero && !np.sent && np.ticks === 1) np.since = now;
     st.no_production = np;
     conds.push({
-      key: "no_production", title: "ฟ้าโปร่งกลางวันแต่ไม่ผลิตไฟเลย",
-      detail: `ผลิต ${Math.round(Number(l.genPower))} W ทั้งที่ท้องฟ้าโปร่ง ในช่วงแดดแรง (${inp.sun.peakStart}–${inp.sun.peakEnd} ตัดหัวท้าย 1 ชม.) ติดต่อกัน ${np.ticks} รอบ`,
+      key: "no_production", title: copy.alertNoProduction,
+      detail: copy.alertNoProductionDetail(Math.round(Number(l.genPower)), inp.sun.peakStart, inp.sun.peakEnd, np.ticks),
       // raise only on evidence; an open incident stays open until production is
       // actually observed (a dead array is still dead under a cloud, and at night)
       // Open-incident invariant (same as offline): once sent, it stays active
@@ -171,7 +175,7 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
     const gv = ["GridVoltageL1", "GridVoltageL2", "GridVoltageL3"].map(num).filter((v): v is number => v != null);
     const load = num("TotalConsumptionPower");
     if (gv.length && load != null) {
-      conds.push({ key: "grid_out", title: "ไฟดับ", detail: `แรงดันไฟจากการไฟฟ้า ${gv.map((v) => v.toFixed(0)).join("/")} V ขณะใช้ไฟ ${Math.round(load)} W`, active: gv.every((v) => v < GRID_ABSENT_V) && load > 0 });
+      conds.push({ key: "grid_out", title: copy.alertGridOut, detail: copy.alertGridDetail(gv.map((v) => v.toFixed(0)).join("/"), Math.round(load)), active: gv.every((v) => v < GRID_ABSENT_V) && load > 0 });
     }
   }
 
@@ -181,14 +185,14 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
   if (env.ALERT_SOC_MIN && Number.isFinite(socMin) && socMin > 0) {
     const mp = dev && Array.isArray(dev.dataList) ? dev.dataList.find((x: any) => x.key === "BMSSOC" || x.key === "SOC") : null;
     const soc = mp ? Number(mp.value) : l && Number(l.soc) > 0 ? Number(l.soc) : NaN;
-    if (Number.isFinite(soc)) conds.push({ key: "soc_low", title: `แบตเตอรี่ต่ำกว่า ${socMin}%`, detail: `SOC ${Math.round(soc)}%`, active: soc < socMin });
+    if (Number.isFinite(soc)) conds.push({ key: "soc_low", title: copy.alertCharge(socMin), detail: `SOC ${Math.round(soc)}%`, active: soc < socMin });
   }
 
   // Deye's own alarm log — one condition per ongoing alarm, cleared when it ends.
   const seenAl = new Set<string>();
   for (const a of (dev && dev.alarms && dev.alarms.active) || []) {
     const k = "deye:" + a.alertId; seenAl.add(k);
-    conds.push({ key: k, title: `${a.level >= 2 ? "ข้อผิดพลาด" : "การแจ้งเตือน"}จากอินเวอร์เตอร์: ${a.name}`, detail: `เริ่ม ${hhmm(a.start * 1000)}${a.impact ? " · กระทบการทำงาน" : ""}`, active: true });
+    conds.push({ key: k, title: copy.alertDeviceTitle(a.level >= 2 ? copy.fault : copy.warning, a.name), detail: copy.alertDeviceDetail(hhmm(a.start), !!a.impact), active: true });
   }
   if (dev && dev.alarms) for (const k of Object.keys(st)) if (k.startsWith("deye:") && !seenAl.has(k)) conds.push({ key: k, title: st[k].title || k, detail: "", active: false });
 
@@ -201,7 +205,7 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
     const seenAtt = new Set<string>();
     for (const title of (dev && dev.attention) || []) {
       const k = keyOf(title); seenAtt.add(k);
-      conds.push({ key: k, title, detail: "จากการวิเคราะห์ค่าจากเครื่อง (ไม่ใช่การแจ้งเตือนของ Deye)", active: true });
+      conds.push({ key: k, title, detail: copy.alertHeuristic, active: true });
     }
     for (const k of Object.keys(st)) if (k.startsWith("attention:") && !seenAtt.has(k)) conds.push({ key: k, title: st[k].title || k, detail: "", active: false });
   } else {
@@ -229,11 +233,11 @@ export async function evaluateAlerts(env: AlertEnv, inp: EvalInput): Promise<voi
       s.title = c.title;
       st[c.key] = s;
       if (!s.sent || (now - s.lastSent >= repeatS && c.evidence !== false)) {
-        msgs.push(`${s.sent ? "🔁" : "🚨"} ${name}${c.title}${c.detail ? `\n${c.detail}` : ""}${s.sent ? `\nยังไม่หาย · เริ่ม ${hhmm(s.since * 1000)} (${mins(now - s.since)})` : ""}`);
+        msgs.push(`${s.sent ? "🔁" : "🚨"} ${name}${c.title}${c.detail ? `\n${c.detail}` : ""}${s.sent ? `\n${copy.alertOngoing(hhmm(s.since), mins(now - s.since))}` : ""}`);
         onDelivered.push(() => { s.sent = true; s.lastSent = now; });
       }
     } else if (s.sent) {
-      msgs.push(`✅ ${name}กลับมาปกติ: ${c.title} (นาน ${mins(now - s.since)})`);
+      msgs.push(`✅ ${name}${copy.alertRecovered(c.title, mins(now - s.since))}`);
       onDelivered.push(() => { if (isTransient(c.key)) delete st[c.key]; else st[c.key] = { since: 0, lastSent: 0, sent: false, ticks: 0 }; });
     } else if (c.key === "poll_failed" || c.key === "no_production") {
       st[c.key] = s; // keep tick counters

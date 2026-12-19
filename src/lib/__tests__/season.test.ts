@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthStats, bestWorst, seasonSummary, yearOverYear, projectYear, daysInMonth } from "../season";
+import { monthStats, bestWorst, yearOverYear, projectYear, daysInMonth } from "../season";
 
 // rows: {month: gen} with full coverage unless a [gen, days] tuple is given
 const rows = (o: Record<number, number | [number, number]>, y = 2026) => Object.entries(o).map(([m, v]) => {
@@ -34,16 +34,14 @@ describe("monthStats — coverage-aware rates", () => {
   });
 });
 
-describe("bestWorst / seasons / YoY use complete months only", () => {
+describe("bestWorst and year-over-year summaries use complete months only", () => {
   it("a verified-zero August is the worst month, not dropped", () => {
     const s = monthStats(rows({ 7: 1240, 8: [0, 31] }), 2026, TODAY);
     const bw = bestWorst(s)!; expect(bw.best.m).toBe(7); expect(bw.worst.m).toBe(8);
-    expect(seasonSummary(s).find((x) => x.season === "rainy")!.days).toBe(62);
   });
   it("partial months are excluded from baselines", () => {
     const s = monthStats(rows({ 3: 1860, 4: 1500, 8: [40, 1] }), 2026, TODAY);
     expect(bestWorst(s)!.worst.m).toBe(4);
-    expect(seasonSummary(s).find((x) => x.season === "rainy")!.perDay).toBeNull();
   });
   it("YoY only over months complete in BOTH years", () => {
     const cur = monthStats(rows({ 7: 1240, 8: 1550, 9: [800, 21] }), 2026, TODAY, 40);

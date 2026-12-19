@@ -11,15 +11,16 @@
     "typecheck": "tsc --noEmit",
     "setup": "node scripts/setup.mjs",
     "deploy": "npm run build && wrangler deploy --keep-vars",
-    "db:create": "wrangler d1 create deye-monitor",
-    "db:init": "wrangler d1 execute deye-monitor --remote --file=./schema.sql",
+    "db:create": "wrangler d1 create deye-monitor-building",
+    "db:init": "wrangler d1 execute DB --remote --file=./schema.sql",
     "tail": "wrangler tail",
     "test": "vitest run",
     "lint": "eslint ."
   },
   "dependencies": {
     "@meteocons/svg": "^0.1.0",
-    "hono": "^4.13.13",
+    "grammy": "^1.48.0",
+    "hono": "^4.13.27",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.185.1"
@@ -29,6 +30,7 @@
     "@cloudflare/workers-types": "^5.20261018.1",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^22.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",
@@ -40,7 +42,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.72.0",
-    "vite": "^6.4.4",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^0.21.0",
     "vitest": "^4.1.11",
     "wrangler": "^4.151.1"

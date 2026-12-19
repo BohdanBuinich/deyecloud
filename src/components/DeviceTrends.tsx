@@ -1,3 +1,6 @@
+import { SITE_TIME_ZONE, siteClock } from "../lib/format";
+import { dateLocale } from "../lib/locale";
+import { deviceTrendsCopy } from "../locales/deviceTrends";
 import { useEffect, useMemo, useState } from "react";
 import { getDeviceHistory, type Device, type DeviceHistory } from "../lib/api";
 import { LineMini } from "./Chart";
@@ -12,12 +15,12 @@ const first = (dev: Device, ...keys: string[]) => keys.find((k) => dev.dataList.
 
 // Telemetry timestamps are site moments — pin the site's zone so a viewer abroad
 // sees the same clock the inverter lived through.
-const TZ = { timeZone: "Asia/Bangkok" } as const;
+const TZ = { timeZone: SITE_TIME_ZONE } as const;
 function fmtT(t: number, days: number) {
   const d = new Date(t * 1000);
   return days <= 1
-    ? d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", ...TZ })
-    : d.toLocaleDateString("th-TH-u-ca-gregory", { day: "numeric", month: "short", ...TZ });
+    ? siteClock(t)
+    : d.toLocaleDateString(dateLocale, { day: "numeric", month: "short", ...TZ });
 }
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -56,56 +59,56 @@ export function DeviceTrends({ dev }: { dev: Device }) {
   const notes: string[] = [];
   if (h) {
     const socMin = vals(want.soc, "min"); const st = times(want.soc);
-    if (socMin.length) { const i = socMin.indexOf(Math.min(...socMin)); notes.push(`แบตเตอรี่ต่ำสุด ${Math.round(socMin[i])}% (${fmtT(st[i], days)}${days > 1 ? " " + new Date(st[i] * 1000).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", ...TZ }) : ""})`); }
-    const tb = vals(want.tBatt, "max"); if (tb.length) notes.push(`แบตเตอรี่ร้อนสุด ${r1(Math.max(...tb))}°C`);
-    const ti = vals(want.tInv, "max"); if (ti.length) notes.push(`เครื่องร้อนสุด ${r1(Math.max(...ti))}°C`);
+    if (socMin.length) { const i = socMin.indexOf(Math.min(...socMin)); notes.push(deviceTrendsCopy.minCharge(Math.round(socMin[i]), fmtT(st[i], days), days > 1 ? " " + siteClock(st[i]) : "")); }
+    const tb = vals(want.tBatt, "max"); if (tb.length) notes.push(deviceTrendsCopy.maxBattery(r1(Math.max(...tb))));
+    const ti = vals(want.tInv, "max"); if (ti.length) notes.push(deviceTrendsCopy.maxInverter(r1(Math.max(...ti))));
     if (want.pv.length >= 2) {
       const sums = want.pv.map((k) => vals(k).reduce((a, b) => a + b, 0));
       const tot = sums.reduce((a, b) => a + b, 0);
       if (tot > 0) {
         const share = sums.map((x) => Math.round((x / tot) * 100));
         const active = share.filter((x) => x > 0).length;
-        notes.push(`สัดส่วนพลังงานต่อสตริง ${share.map((p, i) => `PV${i + 1} ${p}%`).join(" · ")}` + (active >= 2 && Math.max(...share) - Math.min(...share.filter((x) => x > 0)) >= 25 ? " — ต่างกันมาก ควรตรวจดูเงาบังหรือการเชื่อมต่อสายไฟ" : ""));
+        notes.push(deviceTrendsCopy.pvShares(share.map((p, i) => `PV${i + 1} ${p}%`).join(" · ")) + (active >= 2 && Math.max(...share) - Math.min(...share.filter((x) => x > 0)) >= 25 ? deviceTrendsCopy.unequalShares : ""));
       }
     }
-    const gv = want.grid.map((k) => vals(k, "min")).flat(); if (gv.length) notes.push(`แรงดันการไฟฟ้าต่ำสุด ${Math.round(Math.min(...gv))} V`);
+    const gv = want.grid.map((k) => vals(k, "min")).flat(); if (gv.length) notes.push(deviceTrendsCopy.minGrid(Math.round(Math.min(...gv))));
   }
 
   return (
-    <Collapsible title="แนวโน้มสุขภาพระบบ" subtitle={`จากค่าที่บันทึกทุก 15 นาที · ย้อนหลัง ${days} วัน`} variant="bare">
+    <Collapsible title={deviceTrendsCopy.title} subtitle={deviceTrendsCopy.subtitle(days)} variant="bare">
       <div className="flex gap-1.5 mt-2 mb-2.5">
         {RANGES.map((d) => (
-          <button key={d} onClick={() => setDays(d)} className={`h-8 px-3 rounded-full text-[13px] font-semibold ${days === d ? "bg-ink text-white" : "bg-canvas text-body"}`}>{d === 1 ? "24 ชม." : `${d} วัน`}</button>
+          <button key={d} onClick={() => setDays(d)} className={`h-8 px-3 rounded-full text-[13px] font-semibold ${days === d ? "bg-ink text-white" : "bg-canvas text-body"}`}>{d === 1 ? deviceTrendsCopy.last24h : deviceTrendsCopy.days(d)}</button>
         ))}
       </div>
-      {err && <div className={`${cardP} text-center text-muted`}>โหลดแนวโน้มไม่ได้</div>}
+      {err && <div className={`${cardP} text-center text-muted`}>{deviceTrendsCopy.error}</div>}
       {!err && !h && <div className="skeleton h-40 rounded-[20px]" />}
       {h && notes.length > 0 && (
         <div className={`${cardP} mb-2.5`}>
-          <div className="text-[13px] text-muted mb-1">สรุปช่วงนี้</div>
+          <div className="text-[13px] text-muted mb-1">{deviceTrendsCopy.summary}</div>
           <ul className="text-[14px] text-body space-y-1">{notes.map((n, i) => <li key={i}>• {n}</li>)}</ul>
         </div>
       )}
       {h && enough(want.soc) && (
-        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">ระดับแบตเตอรี่ (SOC)</div>
+        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">{deviceTrendsCopy.charge}</div>
           <LineMini values={vals(want.soc)} color="#7b5cf0" unit="%" xLabels={xl(want.soc)} /></div>
       )}
       {h && (enough(want.tBatt) || enough(want.tInv)) && (
-        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">อุณหภูมิ <span className="text-[12px] font-normal text-muted">แบตเตอรี่ (เส้นทึบ) · เครื่อง (เส้นประ)</span></div>
+        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">{deviceTrendsCopy.temperature + " "}<span className="text-[12px] font-normal text-muted">{deviceTrendsCopy.temperatureLegend}</span></div>
           <LineMini values={enough(want.tBatt) ? vals(want.tBatt) : vals(want.tInv)} color="#f97316" unit="°C" area={false} xLabels={xl(enough(want.tBatt) ? want.tBatt : want.tInv)}
             secondary={enough(want.tBatt) && enough(want.tInv) ? { values: vals(want.tInv), color: "#ef4444", max: Math.max(1, ...vals(want.tInv, "max")) } : undefined} /></div>
       )}
       {h && enough(want.battV) && (
-        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">แรงดันแบตเตอรี่</div>
+        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">{deviceTrendsCopy.batteryVoltage}</div>
           <LineMini values={vals(want.battV)} color="#0ea5a4" unit="V" area={false} xLabels={xl(want.battV)} /></div>
       )}
       {h && want.pv.length > 0 && enough(want.pv[0]) && (
-        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">กำลังผลิตต่อสตริง <span className="text-[12px] font-normal text-muted">PV1 (ทึบ){want.pv[1] ? " · PV2 (ประ)" : ""}</span></div>
+        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">{deviceTrendsCopy.solarPower + " "}<span className="text-[12px] font-normal text-muted">{deviceTrendsCopy.pv1}{want.pv[1] ? deviceTrendsCopy.pv2 : ""}</span></div>
           <LineMini values={vals(want.pv[0])} color="#f5a623" unit="W" xLabels={xl(want.pv[0])}
             secondary={want.pv[1] && enough(want.pv[1]) ? { values: vals(want.pv[1]), color: "#b45309", max: Math.max(1, ...vals(want.pv[0], "max"), ...vals(want.pv[1], "max")) } : undefined} /></div>
       )}
       {h && want.grid.length > 0 && enough(want.grid[0]) && (
-        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">แรงดันการไฟฟ้า {want.grid.length > 1 ? "L1" : ""}</div>
+        <div className={`${cardP} mb-2.5`}><div className="font-bold text-[15px] mb-1.5">{deviceTrendsCopy.gridVoltage + " "}{want.grid.length > 1 ? "L1" : ""}</div>
           <LineMini values={vals(want.grid[0])} color="#0d4add" unit="V" area={false} xLabels={xl(want.grid[0])} /></div>
       )}
     </Collapsible>

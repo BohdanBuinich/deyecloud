@@ -3,7 +3,7 @@
 // The forecast is  kWh ≈ capKw × PSH × sky[cond].  capKw is already calibrated from
 // clear days (lib/calib.ts); the sky factors were fixed regional constants. Every
 // completed day gives one observation  ratio_d = actual / (capKw × PSH)  under the
-// TMD condition that was forecast for it — so per condition we can replace the
+// condition forecast for that day — so per condition we can replace the
 // constant with what THIS site really does under that forecast (which also folds
 // in the local forecaster's bias). Estimator: weighted median per cond, shrunk
 // toward the prior with pseudo-count K so a couple of freak days can't swing it:

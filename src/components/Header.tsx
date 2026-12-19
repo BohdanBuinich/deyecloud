@@ -4,6 +4,7 @@ import { IconRefresh, IconChevron } from "../lib/icons";
 import { haptic } from "../lib/haptics";
 import { StationSwitcher } from "./StationSwitcher";
 import type { Station } from "../lib/api";
+import { shellCopy } from "../lib/locale";
 
 /* iOS-style navigation: a large title in the page flow, and a compact glass bar with the
    same title that fades in once the large one scrolls away. The refresh button lives in the
@@ -20,7 +21,8 @@ export function Header({ title, stationName, stations, selectedId, onSwitch, onR
   }, []);
   const multi = !!(stations && stations.length > 1);
   const cooling = cooldown > 0;
-  const station = stationName || "ระบบโซลาร์";
+  const copy = shellCopy.header;
+  const station = stationName || copy.station;
   return (
     <>
       <div className={`ios-bar ${compact ? "on" : ""}`}>
@@ -30,7 +32,7 @@ export function Header({ title, stationName, stations, selectedId, onSwitch, onR
           <button
             onClick={() => { if (cooling) return; haptic(); onRefresh(); }}
             disabled={cooling}
-            aria-label={cooling ? `โหลดข้อมูลใหม่ได้ในอีก ${cooldown} วินาที` : "โหลดข้อมูลใหม่"}
+            aria-label={cooling ? copy.refreshAfter(cooldown) : copy.refresh}
             className="ios-btn absolute right-3"
             style={{ top: "calc(5px + env(safe-area-inset-top))" }}
           >
@@ -40,7 +42,7 @@ export function Header({ title, stationName, stations, selectedId, onSwitch, onR
       </div>
       <header className="ios-large pr-16">
         {multi ? (
-          <button onClick={() => { haptic(); setOpen(true); }} aria-label="เปลี่ยนสถานี" className="cap flex items-center gap-1 max-w-full active:opacity-60 transition-opacity">
+          <button onClick={() => { haptic(); setOpen(true); }} aria-label={copy.switchStation} className="cap flex items-center gap-1 max-w-full active:opacity-60 transition-opacity">
             <span className="truncate">{greeting()} · {station}</span><IconChevron className="w-3.5 h-3.5 rotate-90 shrink-0" />
           </button>
         ) : (

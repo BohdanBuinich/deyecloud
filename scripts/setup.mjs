@@ -4,7 +4,7 @@
  *
  *   1) npm install
  *   2) npx wrangler login           (browser login, once)
- *   3) fill secrets in .dev.vars     (DEYE_APP_SECRET, DEYE_PASSWORD, APP_PIN, TMD_TOKEN)
+ *   3) fill secrets in .dev.vars     (Deye account, building station ID, operator PIN, session secret)
  *   4) npm run setup                 ← this script: D1 + secrets + deploy, automatically
  *
  * Idempotent — safe to re-run. Tables auto-create on first request (ensureSchema),
@@ -13,7 +13,10 @@
 import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { execSync } from "node:child_process";
 
-const DB_NAME = "deye-monitor";
+const cfg = readFileSync("wrangler.jsonc", "utf8");
+const dbNameField = /^([ \t]*)"database_name":\s*"([A-Za-z0-9_-]+)"[ \t]*(,?)[ \t]*$/m;
+const DB_NAME = cfg.match(dbNameField)?.[2];
+if (!DB_NAME) throw new Error("Missing database_name in wrangler.jsonc");
 const W = "npx wrangler";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const PLACEHOLDER = "00000000-0000-0000-0000-000000000000";
@@ -24,10 +27,29 @@ const log = (m) => console.log("\x1b[36m▸\x1b[0m " + m);
 const ok = (m) => console.log("\x1b[32m✓\x1b[0m " + m);
 const die = (m) => { console.error("\x1b[31m✗ " + m + "\x1b[0m"); process.exit(1); };
 
+if (!existsSync(".dev.vars")) die("Скопіюйте .dev.vars.example до .dev.vars і задайте параметри будинку");
+const secrets = {};
+for (const line of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) {
+  const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
+  if (!match) continue;
+  const value = match[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+  if (value) secrets[match[1]] = value;
+}
+const credentials = ["DEYE_APP_ID", "DEYE_EMAIL", "DEYE_APP_SECRET", "DEYE_PASSWORD"];
+const missing = credentials.filter((key) => !secrets[key] || secrets[key].startsWith("your_"));
+if (missing.length) die(`Задайте значення у .dev.vars (${missing.join(", ")})`);
+if (/"BUILDING_MODE":\s*"1"/.test(cfg)) {
+  if (!/^\d{6,8}$/.test(secrets.APP_PIN ?? "")) die("Задайте PIN оператора (APP_PIN) з 6–8 цифр");
+  if ((secrets.SESSION_SECRET?.length ?? 0) < 32) die("Задайте SESSION_SECRET довжиною щонайменше 32 символи");
+  if (!/^[1-9]\d*$/.test(secrets.DEYE_STATION_ID ?? "") || !Number.isSafeInteger(Number(secrets.DEYE_STATION_ID))) {
+    die("Задайте DEYE_STATION_ID для станції будинку");
+  }
+}
+
 // 1) Cloudflare auth ---------------------------------------------------------
 try { cap(`${W} whoami`); }
-catch { die("ยังไม่ได้ล็อกอิน Cloudflare — รัน `npx wrangler login` ก่อน แล้วค่อย `npm run setup`"); }
-ok("ล็อกอิน Cloudflare แล้ว");
+catch { die("Виконайте npx wrangler login і повторіть npm run setup"); }
+ok("Обліковий запис Cloudflare підключено");
 
 // 2) D1 database — find or create, then write the real id into wrangler.jsonc -
 let dbId;
@@ -36,44 +58,41 @@ try { out = cap(`${W} d1 info ${DB_NAME}`); } catch { out = ""; }
 let m = out.match(UUID);
 if (m && m[0] !== PLACEHOLDER) {
   dbId = m[0];
-  ok(`พบ D1 "${DB_NAME}" แล้ว`);
+  ok(`Знайдено базу D1 ${DB_NAME}`);
 } else {
-  log(`สร้าง D1 "${DB_NAME}"...`);
+  log(`Створюємо базу D1 ${DB_NAME}`);
   try { out = cap(`${W} d1 create ${DB_NAME}`); } catch (e) { out = (e.stdout || "") + (e.stderr || ""); }
   m = out.match(UUID);
   if (!m || m[0] === PLACEHOLDER) { try { m = cap(`${W} d1 info ${DB_NAME}`).match(UUID); } catch {} }
-  if (!m) die("อ่าน database_id ไม่ได้ — ลองรัน `npx wrangler d1 create deye-monitor` เองแล้วใส่ id ลง wrangler.jsonc");
+  if (!m || m[0] === PLACEHOLDER) die(`Не вдалося отримати ідентифікатор D1 для ${DB_NAME}`);
   dbId = m[0];
-  ok(`สร้าง D1 แล้ว (id ${dbId.slice(0, 8)}…)`);
+  ok(`Базу D1 створено (${dbId.slice(0, 8)}…)`);
 }
-let cfg = readFileSync("wrangler.jsonc", "utf8");
 if (cfg.includes(PLACEHOLDER)) {
   writeFileSync("wrangler.jsonc", cfg.replace(PLACEHOLDER, dbId));
-  ok("ใส่ database_id ลง wrangler.jsonc แล้ว");
+  ok("Ідентифікатор D1 записано у wrangler.jsonc");
+} else if (!/^\s*"database_id":/m.test(cfg)) {
+  writeFileSync("wrangler.jsonc", cfg.replace(dbNameField, (_, indent, name, comma) =>
+    `${indent}"database_name": "${name}",\n${indent}"database_id": "${dbId}"${comma}`));
+  ok("Окрему базу D1 під’єднано у wrangler.jsonc");
 } else {
-  log("wrangler.jsonc มี database_id อยู่แล้ว");
+  const bound = cfg.match(/^\s*"database_id":\s*"([^"]+)"/m)?.[1];
+  if (bound !== dbId) die("Ідентифікатор D1 у wrangler.jsonc відрізняється від бази, знайденої за назвою");
+  log("Базу D1 уже під’єднано");
 }
 
-// 3) Secrets — push everything in .dev.vars via `secret bulk` (no value is echoed) -
-if (!existsSync(".dev.vars")) die(".dev.vars ไม่พบ — ใส่ DEYE_APP_SECRET / DEYE_PASSWORD / APP_PIN / TMD_TOKEN ก่อน");
-const secrets = {};
-for (const line of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) {
-  const mm = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
-  if (mm) secrets[mm[1]] = mm[2].replace(/^["']|["']$/g, "");
-}
-if (!Object.keys(secrets).length) die("ไม่พบ secret ใน .dev.vars");
+// 3) Secrets — upload the non-empty values without printing them.
 const tmp = ".secrets.tmp.json";
-writeFileSync(tmp, JSON.stringify(secrets));
+writeFileSync(tmp, JSON.stringify(secrets), { mode: 0o600, flag: "wx" });
 try {
-  log(`ตั้งค่า secret ${Object.keys(secrets).length} ตัว (${Object.keys(secrets).join(", ")})...`);
+  log(`Завантажуємо секрети (${Object.keys(secrets).join(", ")})`);
   show(`${W} secret bulk ${tmp}`);
-  ok("ตั้งค่า secret แล้ว");
+  ok("Секрети збережено");
 } finally {
   rmSync(tmp, { force: true });
 }
 
 // 4) Build + deploy ----------------------------------------------------------
-log("build + deploy...");
+log("Збираємо й розгортаємо застосунок");
 show("npm run deploy");
-console.log("\n\x1b[32m✓ เสร็จ! แอพขึ้น Cloudflare Workers แล้ว — เปิด URL ที่ wrangler แสดงด้านบนได้เลย\x1b[0m");
-console.log("  อัปเดตครั้งต่อไป: \x1b[36mnpm run deploy\x1b[0m   ·   ดู log: \x1b[36mnpm run tail\x1b[0m");
+console.log("\n\x1b[32m✓ Worker розгорнуто. Відкрийте адресу, яку показав Wrangler.\x1b[0m");

@@ -9,6 +9,8 @@
 // minimum ΔSOC is required. Per-day estimate = median of that day's stretches;
 // "current capacity" = median of the last RECENT_DAYS daily estimates. Cycle count
 // = lifetime discharge energy ÷ capacity (equivalent full cycles).
+import { KYIV, dayAt, dayBounds, type SiteTimeZone } from "./siteTime";
+
 export interface SamplePt { ts: number; soc: number | null; p: number } // p = battery W, +discharge / −charge
 export interface Segment { start: number; end: number; kwh: number; dSoc: number; capKwh: number }
 export interface DayEstimate { day: string; capKwh: number; segments: number }
@@ -50,7 +52,6 @@ export function cleanSoc(pts: SamplePt[]): SamplePt[] {
   }
   return out;
 }
-const bkkDay = (ts: number) => new Date((ts + 7 * 3600) * 1000).toISOString().slice(0, 10);
 const median = (a: number[]) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 export function dischargeSegments(pts: SamplePt[]): Segment[] {
@@ -77,13 +78,16 @@ export function dischargeSegments(pts: SamplePt[]): Segment[] {
   return out;
 }
 
-export function batteryHealth(raw: SamplePt[], ratedKwh: number | null, days: number): BatteryHealth | null {
+export function batteryHealth(raw: SamplePt[], ratedKwh: number | null, days: number, zone: SiteTimeZone = KYIV): BatteryHealth | null {
   const pts = cleanSoc(raw);
   const withSoc = pts.filter((p) => p.soc != null); // genuine 0 % is a reading and counts toward DoD
   if (withSoc.length < 50 || !pts.some((p) => Math.abs(p.p) > SEG_MIN_W)) return null; // no battery / no data
   const segs = dischargeSegments(pts);
   const byDay = new Map<string, number[]>();
-  for (const s of segs) (byDay.get(bkkDay(s.end)) || byDay.set(bkkDay(s.end), []).get(bkkDay(s.end))!).push(s.capKwh);
+  for (const s of segs) {
+    const day = dayAt(s.end, zone);
+    (byDay.get(day) || byDay.set(day, []).get(day)!).push(s.capKwh);
+  }
   const trend: DayEstimate[] = [...byDay.entries()].map(([day, caps]) => ({ day, capKwh: median(caps)!, segments: caps.length })).sort((a, b) => a.day.localeCompare(b.day));
   const capKwh = median(trend.slice(-RECENT_DAYS).map((d) => d.capKwh));
   const firstCapKwh = trend.length >= RECENT_DAYS * 2 ? median(trend.slice(0, RECENT_DAYS).map((d) => d.capKwh)) : null;
@@ -96,7 +100,14 @@ export function batteryHealth(raw: SamplePt[], ratedKwh: number | null, days: nu
   }
   // daily depth of discharge + floor
   const socByDay = new Map<string, number[]>();
-  for (const p of withSoc) (socByDay.get(bkkDay(p.ts)) || socByDay.set(bkkDay(p.ts), []).get(bkkDay(p.ts))!).push(p.soc as number);
+  let day = "", start = Infinity, end = -Infinity;
+  for (const p of withSoc) {
+    if (p.ts < start || p.ts >= end) {
+      day = dayAt(p.ts, zone);
+      [start, end] = dayBounds(day, zone);
+    }
+    (socByDay.get(day) || socByDay.set(day, []).get(day)!).push(p.soc as number);
+  }
   const swings: number[] = []; let minSoc: number | null = null, lowDays = 0;
   for (const arr of socByDay.values()) { const mx = Math.max(...arr), mn = Math.min(...arr); swings.push(mx - mn); minSoc = minSoc == null ? mn : Math.min(minSoc, mn); if (mn < 20) lowDays++; }
   // Learned discharge floor: the inverter's cut-off SOC isn't exposed by the API, but the

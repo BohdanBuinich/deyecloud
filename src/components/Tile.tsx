@@ -18,16 +18,16 @@ export function Tile({
 }) {
   const t = TONE[tone];
   return (
-    <div className={cardP}>
+    <div className={`${cardP} min-w-0`}>
       <div className="flex items-center gap-2 text-[15px] font-semibold text-body">
-        <span className={`grid place-items-center w-9 h-9 rounded-xl ${t.chip}`}>
+        <span className={`grid place-items-center w-9 h-9 shrink-0 rounded-xl ${t.chip}`}>
           <span className="w-5 h-5 block">{icon}</span>
         </span>
-        {label}
+        <span className="min-w-0">{label}</span>
       </div>
-      <div className={`mt-2.5 text-[34px] font-extrabold leading-none ${t.val}`}>
+      <div className={`mt-2.5 flex flex-wrap items-baseline gap-x-1 gap-y-1 text-[34px] font-extrabold leading-none ${t.val}`}>
         <AnimatedNumber value={value} format={format} />
-        {unit && <span className="text-[15px] font-semibold text-muted ml-1">{unit}</span>}
+        {unit && <span className="text-[15px] font-semibold text-muted">{unit}</span>}
       </div>
       {children}
       {note && <div className="text-[14px] text-body mt-1">{note}</div>}

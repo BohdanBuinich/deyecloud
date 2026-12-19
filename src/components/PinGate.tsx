@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { postLogin } from "../lib/api";
+import { postLogin, type Session } from "../lib/api";
 import { IconSun } from "../lib/icons";
 import { APP_NAME } from "../lib/brand";
 import { haptic } from "../lib/haptics";
+import { shellCopy } from "../lib/locale";
 
-const MAX = 8; // PINs are 4–8 digits; length isn't known up-front, so entry ends with "เข้าใช้งาน"
+const MAX = 8; // PINs are 4–8 digits; the submit button ends entry.
+const copy = shellCopy.auth;
 
 /* iPhone-style passcode screen: big round keys (universal design — easy to hit, easy to
    read), dots for entered digits, and the hardware keyboard still works on desktop. */
-export function PinGate({ onOk }: { onOk: () => void }) {
+export function PinGate({ onOk, onCancel }: { onOk: (session: Session) => void; onCancel?: () => void }) {
   const [pin, setPin] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,18 +20,19 @@ export function PinGate({ onOk }: { onOk: () => void }) {
   const busyRef = useRef(false);
   const pinRef = useRef("");
   const firstKey = useRef<HTMLButtonElement>(null);
+  const requiredDigits = onCancel ? 6 : 1;
   const setPinBoth = (v: string) => { pinRef.current = v; setPin(v); };
 
   const submit = useCallback(async () => {
     const value = pinRef.current;
-    if (busyRef.current || !value) return;
+    if (busyRef.current || value.length < requiredDigits) return;
     busyRef.current = true; setBusy(true); setErr("");
-    const r = await postLogin(value).catch(() => ({ ok: false, error: "ไม่สามารถเชื่อมต่อได้" }));
+    const r = await postLogin(value).catch(() => ({ ok: false as const, error: copy.networkError }));
     busyRef.current = false; setBusy(false);
-    if (r.ok) { onOk(); return; }
-    setErr(r.error || "รหัสไม่ถูกต้อง"); setPinBoth(""); setShake(true); setTimeout(() => setShake(false), 450);
+    if (r.ok) { onOk(r.session); return; }
+    setErr(r.error || copy.invalidPin()); setPinBoth(""); setShake(true); setTimeout(() => setShake(false), 450);
     firstKey.current?.focus(); // the submit key is now disabled — keep keyboard/AT focus on the pad
-  }, [onOk]);
+  }, [onOk, requiredDigits]);
 
   const press = useCallback((d: string) => {
     if (busyRef.current || pinRef.current.length >= MAX) return;
@@ -54,21 +57,22 @@ export function PinGate({ onOk }: { onOk: () => void }) {
         <IconSun className="w-10 h-10 text-ink" />
       </div>
       <h1 className="text-[24px] font-extrabold mt-4">{APP_NAME}</h1>
-      <p className="text-[16px] text-body mt-1">กรอกรหัสเพื่อเข้าดูข้อมูล</p>
+      <p className="text-[16px] text-body mt-1">{onCancel ? copy.operatorPrompt : copy.prompt}</p>
 
-      <div className={`pin-dots ${shake ? "shake" : ""}`} aria-label={`ใส่แล้ว ${pin.length} หลัก`} role="status">
-        {Array.from({ length: Math.max(4, pin.length) }, (_, i) => <i key={i} className={i < pin.length ? "on" : ""} />)}
+      <div className={`pin-dots ${shake ? "shake" : ""}`} aria-label={copy.entered(pin.length)} role="status">
+        {Array.from({ length: Math.max(onCancel ? requiredDigits : 4, pin.length) }, (_, i) => <i key={i} className={i < pin.length ? "on" : ""} />)}
       </div>
       <div className="text-warn text-[15px] font-semibold min-h-6 mt-1" role="alert">{err}</div>
 
       <div className="pin-pad">
         {keys.map((k, i) => <button key={k} ref={i === 0 ? firstKey : undefined} onClick={() => press(k)} aria-label={k}>{k}</button>)}
-        <button className="ghost" onClick={del} aria-label="ลบ" disabled={busy || !pin}>ลบ</button>
+        <button className="ghost" onClick={del} disabled={busy || !pin}>{copy.erase}</button>
         <button onClick={() => press("0")} aria-label="0">0</button>
-        <button className="ok" onClick={submit} disabled={busy || !pin} aria-label="เข้าใช้งาน">
+        <button className="ok" onClick={submit} disabled={busy || pin.length < requiredDigits} aria-label={copy.submit}>
           {busy ? "…" : <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>}
         </button>
       </div>
+      {onCancel && <button type="button" onClick={onCancel} disabled={busy} className="min-h-11 mt-4 px-4 font-semibold text-use">{copy.cancel}</button>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { APP_NAME } from "../lib/brand";
+import { shellCopy } from "../lib/locale";
 
 const KEY = "deye_a2hs_snooze";
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000; // re-nudge after 14 days, never nag
@@ -39,9 +40,9 @@ const MenuIcon = () => (
 /** Adaptive "Add to Home Screen / Install" nudge. One small glass bar above the
  *  nav that speaks each platform's language:
  *   • Chrome/Edge/Android → one-tap install (beforeinstallprompt)
- *   • iPhone + iPad Safari → Share ▸ เพิ่มไปยังหน้าจอโฮม
- *   • macOS Safari        → Share ▸ เพิ่มลง Dock
- *   • Firefox / others     → เปิดเมนู ▸ ติดตั้ง
+ *   • iPhone and iPad Safari: Share → Add to Home Screen
+ *   • macOS Safari: Share → Add to Dock
+ *   • Other browsers: open the menu and look for Install
  *  Never shows when already installed; dismiss snoozes 14 days (not forever). */
 export function InstallPrompt({ forceShow = false }: { forceShow?: boolean }) {
   const [mode, setMode] = useState<Mode | null>(null);
@@ -95,16 +96,17 @@ export function InstallPrompt({ forceShow = false }: { forceShow?: boolean }) {
   if (!mode) return null;
 
   const desktop = !isMobile();
+  const copy = shellCopy.install;
   const title =
     mode.kind === "macos" || (mode.kind === "button" && desktop) || (mode.kind === "generic" && desktop)
-      ? `ติดตั้ง ${APP_NAME} เป็นแอป`
-      : `เพิ่ม ${APP_NAME} ลงหน้าจอโฮม`;
+      ? copy.app(APP_NAME)
+      : copy.home(APP_NAME);
 
   let sub: React.ReactNode;
-  if (mode.kind === "button") sub = "เปิดใช้เหมือนแอป · เข้าได้เร็ว · ใช้แบบออฟไลน์ได้";
-  else if (mode.kind === "ios") sub = (<>กดปุ่ม <ShareIcon /> ด้านล่าง แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</>);
-  else if (mode.kind === "macos") sub = (<>กดปุ่ม <ShareIcon /> บนแถบเครื่องมือ แล้วเลือก “Add to Dock”</>);
-  else sub = (<>เปิดเมนู <MenuIcon /> ของเบราว์เซอร์ แล้วเลือก “ติดตั้ง” / “เพิ่มลงหน้าจอหลัก”</>);
+  if (mode.kind === "button") sub = copy.quick;
+  else if (mode.kind === "ios") sub = <>{copy.ios[0]}<ShareIcon />{copy.ios[1]}</>;
+  else if (mode.kind === "macos") sub = <>{copy.macos[0]}<ShareIcon />{copy.macos[1]}</>;
+  else sub = <>{copy.generic[0]}<MenuIcon />{copy.generic[1]}</>;
 
   return (
     <div className="fixed left-1/2 -translate-x-1/2 bottom-[calc(94px+env(safe-area-inset-bottom))] z-40 w-[calc(100%-28px)] max-w-[452px]">
@@ -115,9 +117,9 @@ export function InstallPrompt({ forceShow = false }: { forceShow?: boolean }) {
           <div className="text-[12px] text-body mt-0.5 leading-snug">{sub}</div>
         </div>
         {mode.kind === "button" && (
-          <button onClick={install} className="shrink-0 h-9 px-3.5 rounded-xl bg-primary text-ink text-[14px] font-bold active:scale-95 transition-transform">ติดตั้ง</button>
+          <button onClick={install} className="shrink-0 h-9 px-3.5 rounded-xl bg-primary text-ink text-[14px] font-bold active:scale-95 transition-transform">{copy.action}</button>
         )}
-        <button onClick={close} aria-label="ปิด" className="shrink-0 w-8 h-8 grid place-items-center text-muted rounded-full active:bg-line">
+        <button onClick={close} aria-label={shellCopy.close} className="shrink-0 w-8 h-8 grid place-items-center text-muted rounded-full active:bg-line">
           <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
       </div>

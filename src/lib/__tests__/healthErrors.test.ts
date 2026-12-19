@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-// @ts-expect-error — node:sqlite (Node ≥22) has no type declarations in this project
+import { workerCopy } from "../../locales/worker";
 import { DatabaseSync } from "node:sqlite";
 
 // /api/_health is public (uptime monitors). Upstream error text may carry account or endpoint
@@ -49,7 +49,7 @@ describe("/api/_health error text", () => {
     const f = await fixture(undefined);
     const t = await f.health();
     expect(t).not.toContain(SECRET);
-    expect(JSON.parse(t).summary).toContain("error ล่าสุด");
+    expect(JSON.parse(t).summary).toContain(workerCopy.lastError);
     expect(JSON.parse(t).lastPollError).toBeTruthy(); // that an error happened is still shown
   });
   it("PIN configured, guest: no raw error text", async () => {

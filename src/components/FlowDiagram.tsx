@@ -1,3 +1,4 @@
+import { flowDiagramCopy } from "../locales/flowDiagram";
 import type { ReactNode } from "react";
 import type { Latest } from "../lib/api";
 import { fmtPower } from "../lib/format";
@@ -65,7 +66,6 @@ export function FlowDiagram({ latest }: { latest: Latest }) {
             </marker>
           ))}
         </defs>
-        {/* base connector + a steady arrowhead at the destination → direction (รับ/จ่าย) is unmistakable */}
         {edges.map((e) => (
           <path key={e.id} id={e.id} d={e.d} fill="none"
             stroke={e.on ? e.color : "#dde2ea"} strokeWidth={e.on ? 3 : 2}
@@ -90,10 +90,10 @@ export function FlowDiagram({ latest }: { latest: Latest }) {
         </g>
       </svg>
 
-      <Node x={15.3} y={21.3} color="#f5a623" icon={<IconSun />} value={fmtPower(latest.genPower)} label="แผงโซลาร์" />
-      <Node x={84.7} y={21.3} color="#8b5cf6" icon={<IconGrid />} value={fmtPower(latest.gridPower)} label={gridOff ? "ไฟดับ" : buying ? "ซื้อไฟ" : "ไฟย้อน"} badge={gridOff ? "ไม่เชื่อมต่อ" : "เชื่อมต่อ"} badgeWarn={gridOff} />
-      {hasBatt && <Node x={15.3} y={75.3} color="#18a673" icon={<BatteryGlyph soc={soc} />} value={`${soc}%`} valueColor={battCol} label={discharging ? "กำลังจ่าย" : charging ? "กำลังชาร์จ" : "แบตเตอรี่"} />}
-      <Node x={84.7} y={75.3} color="#0d4add" icon={<IconHouse />} value={fmtPower(latest.usePower)} label="ใช้ไฟ" />
+      <Node x={15.3} y={21.3} color="#f5a623" icon={<IconSun />} value={fmtPower(latest.genPower)} label={flowDiagramCopy.solar} />
+      <Node x={84.7} y={21.3} color="#8b5cf6" icon={<IconGrid />} value={fmtPower(latest.gridPower)} label={gridOff ? flowDiagramCopy.gridOff : buying ? flowDiagramCopy.gridImport : flowDiagramCopy.gridExport} badge={gridOff ? flowDiagramCopy.disconnected : flowDiagramCopy.connected} badgeWarn={gridOff} />
+      {hasBatt && <Node x={15.3} y={75.3} color="#18a673" icon={<BatteryGlyph soc={soc} />} value={`${soc}%`} valueColor={battCol} label={discharging ? flowDiagramCopy.discharging : charging ? flowDiagramCopy.charging : flowDiagramCopy.battery} />}
+      <Node x={84.7} y={75.3} color="#0d4add" icon={<IconHouse />} value={fmtPower(latest.usePower)} label={flowDiagramCopy.load} />
 
       {/* centre inverter */}
       <div className="absolute left-1/2 top-[50%] -translate-x-1/2 -translate-y-1/2">

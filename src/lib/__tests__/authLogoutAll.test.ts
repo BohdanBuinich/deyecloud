@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-// @ts-expect-error — node:sqlite (Node ≥22) has no type declarations in this project
 import { DatabaseSync } from "node:sqlite";
 
 // Real Worker app over an in-memory SQLite stand-in for D1 (auth paths only).
@@ -134,6 +133,17 @@ describe("log everyone out (POST /api/_logout_all)", () => {
 });
 
 describe("client: an open app returns to the PIN screen", () => {
+  it("shows the operator login configuration error instead of a generic network error", async () => {
+    const error = "Вхід оператора ще не налаштовано";
+    vi.stubGlobal("fetch", async () => Response.json({ ok: false, error }, { status: 503 }));
+    try {
+      const { postLogin } = await import("../api");
+      await expect(postLogin("123456")).resolves.toEqual({ ok: false, error });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a 401 from a data call signals sign-out; a wrong-PIN 401 does not", async () => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);

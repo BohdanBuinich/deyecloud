@@ -1,8 +1,8 @@
+import { devPanelCopy } from "../locales/devPanel";
 import { useState } from "react";
 import { SCENARIOS, scenarioByKey } from "../lib/scenarios";
 
 // Dev-only scenario simulator. Lets you preview the whole UI in states the live
-// system rarely produces. Toggle with the floating "ทดสอบ" button.
 export function DevPanel({ current, onPick, onPreviewInstall }: { current: string | null; onPick: (key: string | null) => void; onPreviewInstall: () => void }) {
   const [open, setOpen] = useState(false);
   const cur = scenarioByKey(current);
@@ -20,7 +20,7 @@ export function DevPanel({ current, onPick, onPreviewInstall }: { current: strin
         onClick={() => setOpen((o) => !o)}
         className="fixed right-3 bottom-[calc(104px+env(safe-area-inset-bottom))] z-50 px-3.5 py-2 rounded-full bg-title text-white text-[12px] font-bold shadow-[0_6px_18px_rgba(0,0,0,0.3)] active:scale-95"
       >
-        {cur ? `ทดสอบ: ${cur.name.split(" ")[0]}` : "ทดสอบ"}
+        {cur ? devPanelCopy.activeScenario(cur.name.split(" ")[0]) : devPanelCopy.test}
       </button>
 
       {open && (
@@ -30,14 +30,12 @@ export function DevPanel({ current, onPick, onPreviewInstall }: { current: strin
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1.5 rounded-full bg-line mx-auto mb-3" />
-            <div className="font-bold text-[18px] mb-1">จำลองสถานการณ์ (โหมดทดสอบ)</div>
-            <div className="text-body text-[13px] mb-3">ข้อมูลจริงนำมาจาก API 100% — ส่วนนี้จำลองสถานการณ์เพื่อตรวจการแสดงผลของหน้าจอในทุกรูปแบบ</div>
+            <div className="font-bold text-[18px] mb-1">{devPanelCopy.title}</div>
+            <div className="text-body text-[13px] mb-3">{devPanelCopy.explanation}</div>
             <button
               onClick={() => { onPick(null); setOpen(false); }}
               className={`w-full text-left px-4 py-3 rounded-2xl mb-2 font-semibold ${!current ? "bg-primary text-ink" : "bg-canvas text-title"}`}
-            >
-              ข้อมูลจริง (API)
-            </button>
+            >{devPanelCopy.realData}</button>
             {SCENARIOS.map((s) => (
               <button
                 key={s.key}
@@ -50,16 +48,12 @@ export function DevPanel({ current, onPick, onPreviewInstall }: { current: strin
             <button
               onClick={() => { onPreviewInstall(); setOpen(false); }}
               className="w-full mt-2 px-4 py-3 rounded-2xl font-bold text-[#0d4add] bg-[#0d4add]/10 active:scale-[.99] transition-transform"
-            >
-              ดู banner ติดตั้ง (PWA)
-            </button>
+            >{devPanelCopy.installBanner}</button>
             <button
               onClick={exitDevMode}
               className="w-full mt-2 px-4 py-3 rounded-2xl font-bold text-rose-600 bg-rose-50 active:scale-[.99] transition-transform"
-            >
-              ออกจากโหมดทดสอบ
-            </button>
-            <div className="text-center text-[11px] text-muted mt-1.5">กลับสู่แอปปกติ · banner ติดตั้งจะกลับมา</div>
+            >{devPanelCopy.exit}</button>
+            <div className="text-center text-[11px] text-muted mt-1.5">{devPanelCopy.exitHint}</div>
           </div>
         </div>
       )}

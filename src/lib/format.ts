@@ -1,26 +1,31 @@
-export const fmtKwh = (v: number) => (Number(v) || 0).toFixed(1);
+import { APP_LOCALE, localeSettings } from "../locales/config";
+import { formatNumber, shellCopy } from "./locale";
+import { dayAt, dayBounds, selectSiteTimeZone, siteParts } from "./siteTime";
+
+export const SITE_TIME_ZONE = selectSiteTimeZone(import.meta.env?.VITE_SITE_TIME_ZONE);
+
+export const powerUnits = localeSettings[APP_LOCALE].powerUnits;
+export const fmtKwh = (v: number) => formatNumber(Number(v) || 0, 1);
 export const fmtPower = (w: number) => {
   const a = Math.abs(Number(w) || 0);
-  return a < 1000 ? `${Math.round(a)} W` : `${(a / 1000).toFixed(2)} kW`;
+  return a < 1000 ? `${formatNumber(a)} ${powerUnits.w}` : `${formatNumber(a / 1000, 2)} ${powerUnits.kw}`;
 };
 
-// Data timestamps are the SITE's moments — render them on the Bangkok clock
-// (see bkkClock below), not the viewer's locale.
-export const timeStr = (ts: number) => bkkClock(ts || Date.now() / 1000);
+export const siteDay = (ts = Date.now() / 1000) => dayAt(ts, SITE_TIME_ZONE);
+export const siteToday = () => siteDay();
+export const siteDayBounds = (day: string) => dayBounds(day, SITE_TIME_ZONE);
+export const siteClock = (ts: number) => siteParts(ts, SITE_TIME_ZONE).time.slice(0, 5);
+export const siteHour = (ts: number) => {
+  const { hour, minute } = siteParts(ts, SITE_TIME_ZONE);
+  return hour + minute / 60;
+};
+export const siteDateTime = (ts: number) => {
+  const { day, time } = siteParts(ts, SITE_TIME_ZONE);
+  return `${day} ${time}`;
+};
+export const timeStr = (ts: number) => siteClock(ts || Date.now() / 1000);
 
 export const greeting = () => {
-  const h = new Date().getHours();
-  return h < 12 ? "สวัสดีตอนเช้า" : h < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
+  const h = siteHour(Date.now() / 1000);
+  return shellCopy.header.greeting[h < 12 ? 0 : h < 17 ? 1 : 2];
 };
-
-// ---- Asia/Bangkok clock helpers (+07:00, no DST) ----
-// Sample timestamps describe the SITE's day; every clock-of-day decision must use
-// Bangkok wall time via UTC getters, never the viewer's locale — a user opening
-// the app abroad must see the same hours the inverter lived through.
-export const bkkDate = (tsSec: number) => new Date((tsSec + 7 * 3600) * 1000);
-export const bkkHour = (tsSec: number) => bkkDate(tsSec).getUTCHours() + bkkDate(tsSec).getUTCMinutes() / 60;
-export const bkkClock = (tsSec: number) => {
-  const d = bkkDate(tsSec);
-  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-};
-export const bkkToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); // YYYY-MM-DD

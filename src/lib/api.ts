@@ -1,3 +1,5 @@
+import type { BuildingReading } from "./buildingStatus";
+
 export interface Latest {
   genPower: number; usePower: number; gridPower: number; battPower: number; soc: number;
   genToday: number; useToday: number; buyToday: number; sellToday: number;
@@ -5,6 +7,7 @@ export interface Latest {
   battStatus: string; gridStatus: string;
   // false = no SOC reported (soc is then a 0 placeholder, not a reading); absent on old payloads
   socKnown?: boolean;
+  observedAt?: number | null;
   // "NORMAL" | "ATTENTION" — ATTENTION = our own health analysis found warn-level
   // findings on the inverter's measure points (listed in warningReasons). It is
   // not a Deye alarm; availability (online/offline) is reported separately.
@@ -38,21 +41,32 @@ async function api<T>(path: string, opts?: RequestInit): Promise<T> {
   // UI can show the offline banner. 4xx (e.g. login 401) passes through as JSON.
   // 12 s cap: on a weak signal a request can otherwise hang for minutes with no offline banner
   const r = await fetch(path, { credentials: "same-origin", signal: AbortSignal.timeout(12000), ...opts });
-  if (r.status >= 500) throw new ApiError(r.status);
-  // signed out (e.g. every session revoked) while the app was open → back to the PIN screen
+  if (r.status >= 500 && !(path === "/api/login" && r.status === 503)) throw new ApiError(r.status);
+  // A revoked session returns to the public dashboard or the PIN screen.
   if (r.status === 401 && path !== "/api/login" && epoch === authEpoch) window.dispatchEvent(new Event(SIGNED_OUT));
   const body = (await r.json()) as T;
   if (path === "/api/login" && r.ok && (body as { ok?: boolean }).ok) authEpoch++;
   return body;
 }
 
-export const getSession = () => api<{ authed: boolean }>("/api/session");
+export interface Session {
+  authed: boolean;
+  role: "operator" | "public" | null;
+  building: boolean;
+}
+export const getSession = () => api<Session>("/api/session");
+export const getBuildingReading = () => api<{ reading: BuildingReading | null }>("/api/building/status");
+export const postLogout = async () => {
+  const result = await api<{ ok: boolean }>("/api/logout", { method: "POST" });
+  if (!result.ok) throw new Error("logout failed");
+  window.dispatchEvent(new Event(SIGNED_OUT));
+};
 // Public probe: is the 5-min collector still writing? (503 + ok:false when stale —
 // api() only throws on ≥500 for the *offline* semantics, so read it raw here.)
 export interface Health { ok: boolean; cronHealthy: boolean; staleAfterSeconds: number; samples: { ageMinutes: number | null }; lastPollError: { msg: string; time: string } | null; deyeLogin: { ok: boolean; lastError: string | null } | null; }
 export const getHealth = () => fetch("/api/_health", { credentials: "same-origin" }).then((r) => r.json() as Promise<Health>);
 export const postLogin = (pin: string) =>
-  api<{ ok: boolean; error?: string }>("/api/login", {
+  api<{ ok: true; session: Session } | { ok: false; error?: string }>("/api/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pin }),
@@ -82,7 +96,6 @@ export const getHistory = (range: string, date?: string, station?: number | null
   api<{ range: string; points: any[]; totals?: HistTotals | null; source?: string; date?: string }>(
     "/api/history?range=" + range + (date ? "&date=" + date : "") + (station != null ? "&station=" + station : ""));
 
-// Lifetime aggregate (primary station) — powers the "ตลอด" tab + forecast self-calibration.
 export interface YearTotal { year: string; gen: number; use: number; buy: number; sell: number; }
 export interface Totals {
   days: number; firstDay: string | null; lastDay: string | null;
@@ -90,7 +103,7 @@ export interface Totals {
   genTotal: number; peakPower: number;
   // measured clear-sky-equivalent capacity from the site's own history (see lib/calib.ts); 0 = not enough data yet
   calibKw: number; calibDays: number;
-  // site-learned sky factors (TMD cond → fraction of clear-sky yield) + how many evaluated days fed them
+  // Site-learned sky factors (condition → fraction of clear-sky yield) and coverage.
   sky?: Record<number, number>; skyDays?: number;
   pshByMonth?: number[] | null; // clear-sky PSH per month at the station (seasonality from geometry)
   years: YearTotal[];
@@ -102,7 +115,7 @@ export interface ForecastAccuracy { days: number; n: number; score: number | nul
 export const getForecastAccuracy = (days = 30) => api<ForecastAccuracy>(`/api/forecast/accuracy?days=${days}`);
 
 // User economics, stored server-side (shared across devices). Empty object = defaults.
-export interface RawSettings { rate?: number; sellRate?: number; systemCost?: number | null; co2Factor?: number; }
+export interface RawSettings { tariffCurrency?: string; rate?: number; sellRate?: number; systemCost?: number | null; co2Factor?: number; }
 export const getSettings = () => api<RawSettings>("/api/settings");
 export const saveSettings = (s: RawSettings) =>
   api<{ ok: boolean; settings: RawSettings }>("/api/settings", {

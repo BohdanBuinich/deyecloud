@@ -15,8 +15,6 @@ export interface MonthRow { month: string; gen: number; days?: number; use?: num
 export interface MonthStat { m: number; gen: number; coverage: number; calendarDays: number; perDay: number | null; complete: boolean; running: boolean }
 
 export const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-export const SEASON_OF: Record<number, "hot" | "rainy" | "cool"> = { 1: "cool", 2: "cool", 3: "hot", 4: "hot", 5: "hot", 6: "rainy", 7: "rainy", 8: "rainy", 9: "rainy", 10: "rainy", 11: "cool", 12: "cool" };
-export const SEASON_TH = { hot: "ฤดูร้อน (มี.ค.–พ.ค.)", rainy: "ฤดูฝน (มิ.ย.–ต.ค.)", cool: "ฤดูหนาว (พ.ย.–ก.พ.)" } as const;
 
 export function monthStats(rows: MonthRow[], year: number, today: string, todayGen: number | null = null): MonthStat[] {
   const ty = Number(today.slice(0, 4)), tm = Number(today.slice(5, 7));
@@ -50,13 +48,6 @@ export function bestWorst(stats: MonthStat[]) {
   const best = have.reduce((a, b) => (b.perDay! > a.perDay! ? b : a));
   const worst = have.reduce((a, b) => (b.perDay! < a.perDay! ? b : a));
   return { best, worst };
-}
-
-// Day-weighted over COVERED days of complete months (partial months excluded).
-export function seasonSummary(stats: MonthStat[]) {
-  const acc: Record<string, { gen: number; days: number }> = { hot: { gen: 0, days: 0 }, rainy: { gen: 0, days: 0 }, cool: { gen: 0, days: 0 } };
-  for (const s of stats) if (s.complete && s.perDay != null) { const k = SEASON_OF[s.m]; acc[k].gen += s.perDay * s.coverage; acc[k].days += s.coverage; }
-  return (["hot", "rainy", "cool"] as const).map((k) => ({ season: k, label: SEASON_TH[k], perDay: acc[k].days ? acc[k].gen / acc[k].days : null, days: acc[k].days }));
 }
 
 export function yearOverYear(cur: MonthStat[], prev: MonthStat[]) {

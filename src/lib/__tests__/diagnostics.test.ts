@@ -24,15 +24,15 @@ describe("analyzeDevice — silent when healthy (the core contract)", () => {
 describe("phase imbalance — relative to the inverter's per-phase rating", () => {
   it("the real-life false positive: 1.5 kW on one phase of a 12 kW inverter (37 % of phase) → silent", () => {
     const home = mk({ RatedPower: 12000, LoadPhasePowerA: 1491, LoadPhasePowerB: 665, LoadPhasePowerC: 318 });
-    expect(analyzeDevice(home).filter((i) => i.title.includes("ไม่สมดุล"))).toEqual([]);
+    expect(analyzeDevice(home).filter((i) => i.title.includes("Нерівномірне навантаження"))).toEqual([]);
   });
   it("warns when the heavy phase is near its rating (≥80 %) and badly imbalanced", () => {
     const heavy = mk({ RatedPower: 12000, LoadPhasePowerA: 3500, LoadPhasePowerB: 400, LoadPhasePowerC: 300 });
-    expect(warns(heavy).some((w) => w.title.includes("ไม่สมดุล"))).toBe(true);
+    expect(warns(heavy).some((w) => w.title.includes("Нерівномірне навантаження"))).toBe(true);
   });
   it("50–80 % of phase rating → info, not warn", () => {
     const mid = mk({ RatedPower: 12000, LoadPhasePowerA: 2500, LoadPhasePowerB: 300, LoadPhasePowerC: 250 });
-    const f = analyzeDevice(mid).filter((i) => i.title.includes("ไม่สมดุล"));
+    const f = analyzeDevice(mid).filter((i) => i.title.includes("Нерівномірне навантаження"));
     expect(f).toHaveLength(1); expect(f[0].tone).toBe("info");
   });
   it("no RatedPower → no baseline → silent (never inferred)", () => {
@@ -63,6 +63,15 @@ describe("battery channel sharing — only channels known (from history) to carr
   });
   it("a channel that DID carry current and now sits idle while the other works → warn", () => {
     const w = warns(mk({ BatteryCurrent1: 40, BatteryCurrent2: 0.3, BatteryPower: 2000, SOC: 60 }), {}, { activeBatteryChannels: [1, 2] });
-    expect(w.some((x) => x.title.includes("ช่วยกันจ่ายไฟ"))).toBe(true);
+    expect(w.some((x) => x.title.includes("майже нульовим струмом"))).toBe(true);
   });
+});
+
+
+it("renders Ukrainian diagnostics while preserving the warning severity", () => {
+  const list = mk({ RatedPower: 12000, LoadPhasePowerA: 3500, LoadPhasePowerB: 400, LoadPhasePowerC: 300 });
+  expect(analyzeDevice(list)).toContainEqual(expect.objectContaining({
+    tone: "warn",
+    title: "Нерівномірне навантаження фаз (91%)",
+  }));
 });

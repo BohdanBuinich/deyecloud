@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-// @ts-expect-error — node:sqlite (Node ≥22) has no type declarations in this project
 import { DatabaseSync } from "node:sqlite";
-// @ts-expect-error — no node type declarations in this project
 import { readFileSync } from "node:fs";
 import { dayItem } from "../../worker/deye";
 
@@ -18,6 +16,7 @@ describe("dayItem — Deye day totals for the day asked for", () => {
     expect(dayItem({ stationDataItems: [] }, "2026-10-03")).toBeNull();
     expect(dayItem(null, "2026-10-03")).toBeNull();
     expect(dayItem({ stationDataItems: [{ generationValue: 5 }] }, "2026-10-03")?.generationValue).toBe(5);
+    expect(dayItem({ stationDataItems: [{ generationValue: 5 }] }, "2026-10-03", true)).toBeNull();
   });
 });
 
@@ -59,39 +58,39 @@ describe("POST /api/_purge_day", () => {
     const f = await fixture([item(2026, 10, 4, 17)]);
     const dry = await (await f.post("?day=2026-10-03")).json() as any;
     expect(dry.dryRun).toBe(true);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
     const r = await (await f.post("?day=2026-10-03&confirm=1")).json() as any;
     expect(r.ok).toBe(true);
     expect(f.db.prepare("SELECT day FROM daily").all().map((x: any) => x.day)).toEqual(["2026-10-04"]);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM meta WHERE k IN ('totals_cache','hist_v3_month_2026-10-01')").get().c).toBe(0);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM meta WHERE k IN ('totals_cache','hist_v3_month_2026-10-01')").get()?.c).toBe(0);
   });
 
   it("refuses when Deye still has totals for the day", async () => {
     const f = await fixture([item(2026, 10, 4, 17)]);
     const r = await f.post("?day=2026-10-04&confirm=1");
     expect(r.status).toBe(409);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
   });
 
   it("an empty answer is not proof of absence (Deye can publish a day late)", async () => {
     const f = await fixture([]);
     const r = await f.post("?day=2026-10-03&confirm=1");
     expect(r.status).toBe(409);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM meta WHERE k IN ('totals_cache','hist_v3_month_2026-10-01')").get().c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM meta WHERE k IN ('totals_cache','hist_v3_month_2026-10-01')").get()?.c).toBe(2);
   });
 
   it("needs the exact neighbouring day, not just any item", async () => {
     const f = await fixture([item(2026, 9, 15, 17)]);
     expect((await f.post("?day=2026-10-03&confirm=1")).status).toBe(409);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
   });
 
   it("never judges a recent day (Deye can publish late)", async () => {
-    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-10T00:00:00+07:00"));
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-10T00:00:00+03:00"));
     const f = await fixture([item(2026, 10, 4, 17)]);
     expect((await f.post("?day=2026-10-03&confirm=1")).status).toBe(400);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
   });
 
   it("rejects bad or non-past days and anonymous callers", async () => {
@@ -99,7 +98,7 @@ describe("POST /api/_purge_day", () => {
     expect((await f.post("?day=2026-02-31")).status).toBe(400);
     expect((await f.post("?day=2999-01-01")).status).toBe(400);
     expect((await f.post("?day=2026-10-03&confirm=1", null)).status).toBe(401);
-    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
+    expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
   });
 
   it("never deletes on an answer it cannot read", async () => {
@@ -109,8 +108,8 @@ describe("POST /api/_purge_day", () => {
       const f = await fixture(null, env);
       const r = await f.post("?day=2026-10-03&confirm=1");
       expect(r.status).toBe(502);
-      expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get().c).toBe(2);
-      expect(f.db.prepare("SELECT COUNT(*) c FROM meta WHERE k IN ('totals_cache','hist_v3_month_2026-10-01')").get().c).toBe(2);
+      expect(f.db.prepare("SELECT COUNT(*) c FROM daily").get()?.c).toBe(2);
+      expect(f.db.prepare("SELECT COUNT(*) c FROM meta WHERE k IN ('totals_cache','hist_v3_month_2026-10-01')").get()?.c).toBe(2);
     }
   });
 });

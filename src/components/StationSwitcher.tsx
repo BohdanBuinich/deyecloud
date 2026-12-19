@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { Station } from "../lib/api";
 import { IconCheck } from "../lib/icons";
 import { haptic } from "../lib/haptics";
+import { shellCopy as copy } from "../lib/locale";
 
 /* Bottom-sheet picker for accounts with more than one station. Big, clear rows
    (name + system size), the current one marked — elderly-first and obvious. */
@@ -41,12 +42,12 @@ export function StationSwitcher({ stations, selectedId, onSelect, onClose }: {
     return () => { document.removeEventListener("keydown", onKey); opener?.focus?.(); };
   }, []);
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="เลือกสถานี">
-      <button aria-label="ปิด" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/30" />
+    <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={copy.header.chooseStation}>
+      <button aria-label={copy.close} tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/30" />
       <div ref={sheet} className="relative bg-canvas rounded-t-[28px] px-4 pt-3 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[0_-14px_44px_rgba(17,17,17,0.20)]"
         style={{ animation: "sheetup .32s cubic-bezier(.22,1,.36,1) both" }}>
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
-        <h2 className="text-[20px] font-bold text-title px-2 mb-3">เลือกสถานี</h2>
+        <h2 className="text-[20px] font-bold text-title px-2 mb-3">{copy.header.chooseStation}</h2>
         <div className="flex flex-col gap-2 max-h-[58vh] overflow-y-auto no-scrollbar">
           {stations.map((s) => {
             const active = s.id === selectedId;
@@ -61,8 +62,8 @@ export function StationSwitcher({ stations, selectedId, onSelect, onClose }: {
                   <HouseGlyph />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[17px] font-bold text-title truncate">{s.name || `สถานี ${s.id}`}</div>
-                  <div className="text-[14px] text-body">{s.capacity ? `ขนาดระบบ ${s.capacity} kW` : `รหัส ${s.id}`}</div>
+                  <div className="text-[17px] font-bold text-title truncate">{s.name || copy.header.stationName(s.id)}</div>
+                  <div className="text-[14px] text-body">{s.capacity ? copy.header.capacity(s.capacity) : copy.header.stationId(s.id)}</div>
                 </div>
                 {active && <IconCheck className="w-6 h-6 text-secondary shrink-0" />}
               </button>
