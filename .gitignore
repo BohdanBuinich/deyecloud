@@ -3,9 +3,13 @@ node_modules/
 .secrets.tmp.json
 # local Worker/D1 state (Miniflare)
 .wrangler/
-# secrets — never commit (use .dev.vars.example as template)
+# local secrets (keep example templates tracked)
 .dev.vars
-dist/**/.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
 
 # build output (Cloudflare Workers Builds rebuilds from source)
 dist/
@@ -20,6 +24,7 @@ design/shots/
 .mcp.json
 .summary/
 .uploads/
+/docs/superpowers/
 
 # local analysis reports (contain device serials / private data) and agent inbox
 reports/
