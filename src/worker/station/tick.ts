@@ -94,7 +94,13 @@ async function alerts(deps: TickDeps, now: number, applied: Applied | null) {
   await deliverAlerts(sql, telegram, to, now);
 }
 
-export async function runTick(deps: TickDeps): Promise<void> {
+/** What a collection found: a new sample, the one already stored, a reading too old to store, or nothing. */
+export type Outcome = "stored" | "same" | "frozen" | "failed";
+
+const outcomeOf = (a: Applied | null): Outcome =>
+  a == null ? "failed" : a.frozen ? "frozen" : a.sampleTs === a.previousTs ? "same" : "stored";
+
+export async function runTick(deps: TickDeps): Promise<{ outcome: Outcome }> {
   const now = Math.floor(deps.now());
   deps.rearm(now + POLL_S);
   const applied = await collect(deps, now);
@@ -102,6 +108,7 @@ export async function runTick(deps: TickDeps): Promise<void> {
   await alerts(deps, now, applied).catch((error) => console.warn("Alerts failed", message(error)));
   if (todayChanged) deps.live.dayChanged(now);
   else if (applied?.sampleTs != null) deps.live.collected(now, applied.previousTs);
+  return { outcome: outcomeOf(applied) };
 }
 
 const lastManual = new WeakMap<Sql, number>();

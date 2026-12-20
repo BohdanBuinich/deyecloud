@@ -58,7 +58,7 @@ One station fits the Workers Free plan: 100,000 requests, 5 million rows read an
 | A page connecting with nothing saved | about 1,200 at 20 h of samples | 0 | first visits |
 | Battery analysis | about 29,000 | 0 | once |
 
-Every collection logs its row counts, so the observability logs show production's numbers at any time. Each open dashboard holds one WebSocket; messages to it do not count as requests. A request is one alarm, one page load's API calls or one socket connect.
+Every collection logs one line, `{"tick":{"outcome","rowsRead","rowsWritten","bytes","sockets","ms"}}`: whether it stored a new sample, saw the one already stored, found Deye's reading frozen or failed; its storage use; the open pages; and its wall time. The observability logs show production's numbers at any time. Each open dashboard holds one WebSocket; messages to it do not count as requests. A request is one alarm, one page load's API calls or one socket connect.
 
 ## Station time zone
 

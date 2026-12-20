@@ -52,6 +52,16 @@ describe("runTick", () => {
     expect(order.filter((o) => o.startsWith("collected"))).toEqual(["collected:null", `collected:${first}`]);
   });
 
+  it("says what each collection found, for the log", async () => {
+    const { deps } = setup();
+    expect(await runTick(deps)).toEqual({ outcome: "stored" });
+    expect(await runTick(deps)).toEqual({ outcome: "same" });
+    const old = setup({ "/station/latest": { success: true, stationDataItems: [{ lastUpdateTime: NOW - 3600, consumptionPower: 800, batterySOC: 50 }] } });
+    expect(await runTick(old.deps)).toEqual({ outcome: "frozen" });
+    const failing = setup({ "/station/latest": { success: false, msg: "Deye is down" } });
+    expect(await runTick(failing.deps)).toEqual({ outcome: "failed" });
+  });
+
   it("runs the gap job when samples stopped for longer than the stale threshold", async () => {
     const { deps, sql, calls, advance } = setup();
     await runTick(deps);

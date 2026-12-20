@@ -20,7 +20,7 @@ flowchart TD
 
 ## Request path
 
-The Worker sends `/api/*`, including the WebSocket upgrade, to the station named by `DEYE_STATION_ID` (`ctx.exports.Station.getByName`). Everything else is the app's static files. The Worker's cron only checks that the station's alarm is set. The object's input gates serialise requests and the alarm, so the code needs no locks, claim rows or single-flight promises.
+The Worker sends `/api/*`, including the WebSocket upgrade, to the station named by `DEYE_STATION_ID` (`ctx.exports.Station.getByName`). Everything else is the app's static files. The Worker's cron only checks that the station's alarm is set. Input gates hold other events only while storage is awaited; while the station waits for Deye, a request or the operator's **poll now** can run. So every write is an idempotent upsert inside a synchronous transaction, the Deye login is shared by concurrent callers, and **poll now** runs at most once a minute.
 
 ## Collection
 
