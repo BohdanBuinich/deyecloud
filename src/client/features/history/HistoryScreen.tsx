@@ -4,7 +4,7 @@ import { useI18n } from "../../i18n/Locale";
 import { useState } from "react";
 import { getDay, getMonth, getYear, type Day } from "../../api/endpoints";
 import { dayModel } from "../../../shared/power";
-import { hourStarts, share, today } from "../../domain/format";
+import { hourSlotsOf, share, today } from "../../domain/format";
 import { longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary, type Period } from "../../domain/period";
 import { DayChart } from "../../charts/DayChart";
 import { PeriodChart } from "../../charts/PeriodChart";
@@ -51,13 +51,13 @@ function DayView({ date, now, live, liveDay }: { date: string; now: number; live
     if (totals) return <Card title={msg("day.summary")}><DailyEnergyTotals totals={totals} /></Card>;
     return <Card><Empty>{live ? msg("day.noToday") : msg("day.expired")}</Empty></Card>;
   }
-  const { starts, end } = hourStarts(date);
+  const slots = hourSlotsOf(date), { starts, end } = slots;
   const m = dayModel(data.points, data.grid, starts, end, now);
   return (
     <>
       <Card className="span-main">
         <DayTiles m={m} from={starts[0]} to={end} now={now} />
-        <DayChart model={m} samples={data.points} starts={starts} end={end} now={now} />
+        <DayChart model={m} samples={data.points} slots={slots} now={now} />
       </Card>
       <OutageList m={m} from={starts[0]} to={end} now={now} />
     </>

@@ -12,7 +12,7 @@ import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const GAP_S = 15 * 60; // samples further apart than this break the charge line
 
-export function DayChart({ model, samples, starts, end, now }: { model: DayModel; samples: Sample[]; starts: number[]; end: number; now: number }) {
+export function DayChart({ model, samples, slots: { starts, hours, end }, now }: { model: DayModel; samples: Sample[]; slots: { starts: number[]; hours: number[]; end: number }; now: number }) {
   const { t: msg, format: { z1, axisN } } = useI18n();
   const uid = useId().replace(/:/g, "");
   const [box, width] = useWidth<HTMLDivElement>(340);
@@ -95,7 +95,7 @@ export function DayChart({ model, samples, starts, end, now }: { model: DayModel
                 <text className="axis" x={x0 - 6} y={Number(y) + 3.5} textAnchor="end">{t}</text>
               </g>
             ))}
-            {ticks.map((hr) => <text key={hr} className="axis" x={x(starts[hr] ?? starts[0])} y={base + 17} textAnchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</text>)}
+            {ticks.filter((hr) => hours.includes(hr)).map((hr) => <text key={hr} className="axis" x={x(starts[hours.indexOf(hr)])} y={base + 17} textAnchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</text>)}
             <text className="axis" x={x1} y={base + 17} textAnchor="end">24:00</text>
             {area && <path className="soc-area" d={area} />}
             {line && <path className="soc-line" d={line} />}

@@ -69,3 +69,12 @@ export function siteHourStart(day: string, hour: number, zone: SiteTimeZone): nu
 export function dayBounds(day: string, zone: SiteTimeZone): [number, number] {
   return [siteHourStart(day, 0, zone), siteHourStart(addDays(day, 1), 0, zone)];
 }
+
+/** The real hours of a station-local day: 23, 24 or 25 one-hour slots, each with the
+ *  wall-clock hour it starts at (on the autumn day 03:00 comes twice). */
+export function hourSlots(day: string, zone: SiteTimeZone): { starts: number[]; hours: number[]; end: number } {
+  const [from, end] = dayBounds(day, zone);
+  const starts: number[] = [];
+  for (let t = from; t < end; t += 3600) starts.push(t);
+  return { starts, hours: starts.map((t) => siteParts(t, zone).hour), end };
+}

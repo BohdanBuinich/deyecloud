@@ -1,6 +1,6 @@
 import { SITE_TIME_ZONE } from "../../shared/format";
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
-import { addDays, dayAt, dayBounds, siteHourStart, siteParts } from "../../shared/siteTime";
+import { addDays, dayAt, hourSlots, siteParts } from "../../shared/siteTime";
 
 export const TZ = SITE_TIME_ZONE;
 const NBSP = "\u00a0";
@@ -79,14 +79,6 @@ const ymd = (day: string) => day.split("-").map(Number) as [number, number, numb
 const dayDate = (day: string) => { const [y, m, d] = ymd(day); return Date.UTC(y, m - 1, d); };
 
 
-/** Real hour boundaries of a station-local day (23 or 25 on a clock change). */
-export function hourStarts(day: string): { starts: number[]; end: number } {
-  const [from, end] = dayBounds(day, TZ);
-  const starts: number[] = [];
-  for (let h = 0; h < 24; h++) {
-    const t = siteHourStart(day, h, TZ);
-    if (t >= from && t < end && !starts.includes(t)) starts.push(t);
-  }
-  return { starts: starts.sort((a, b) => a - b), end };
-}
+/** The real hours of a station-local day (23 or 25 on a clock change). */
+export const hourSlotsOf = (day: string) => hourSlots(day, TZ);
 export const daysInMonth = (day: string) => { const [y, m] = ymd(day); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };

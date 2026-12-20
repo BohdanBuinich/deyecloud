@@ -3,7 +3,7 @@ import { useI18n } from "../../i18n/Locale";
 import type { Day } from "../../api/endpoints";
 import type { NowState } from "../../domain/now";
 import { dayModel } from "../../../shared/power";
-import { hourStarts, today } from "../../domain/format";
+import { hourSlotsOf, today } from "../../domain/format";
 import { DayChart } from "../../charts/DayChart";
 import { Card } from "../../ui/Card";
 import { Empty, Skeleton, Notice } from "../../ui/States";
@@ -14,7 +14,7 @@ import { StatusHero, type Pending } from "./StatusHero";
 function TodayCard({ day, now }: { day: Day | null; now: number }) {
   const { t: msg, format: { dayLabel } } = useI18n();
   const date = today();
-  const { starts, end } = hourStarts(date);
+  const slots = hourSlotsOf(date), { starts, end } = slots;
   if (!day || day.date !== date) return <Card title={msg("common.today")} aside={dayLabel(date)}><Skeleton height={320} /></Card>;
   if (!day.points.length) return <Card title={msg("common.today")} aside={dayLabel(date)}>
     {day.totals ? <DailyEnergyTotals totals={day.totals} /> : <Empty>{msg("day.noToday")}</Empty>}
@@ -23,7 +23,7 @@ function TodayCard({ day, now }: { day: Day | null; now: number }) {
   return (
     <Card title={msg("common.today")} aside={dayLabel(date)} labelId="today-title">
       <DayTiles m={m} from={starts[0]} to={end} now={now} />
-      <DayChart model={m} samples={day.points} starts={starts} end={end} now={now} />
+      <DayChart model={m} samples={day.points} slots={slots} now={now} />
     </Card>
   );
 }
