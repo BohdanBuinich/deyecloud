@@ -47,7 +47,11 @@ export class Station extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    const before = this.sql.usage();
     await runTick({ ...this.deps, rearm: (at) => void this.ctx.storage.setAlarm(at * 1000) });
+    const after = this.sql.usage();
+    // Storage use per collection, for checking the Free plan's daily row limits in the logs.
+    console.log(JSON.stringify({ tick: { rowsRead: after.rowsRead - before.rowsRead, rowsWritten: after.rowsWritten - before.rowsWritten, bytes: after.bytes } }));
   }
 
   /** The Worker's cron calls this; it restarts collection if the alarm was lost. */
