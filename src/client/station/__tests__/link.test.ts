@@ -3,7 +3,7 @@ import type { Day, Status } from "../../api/endpoints";
 import { PING, PONG, RESYNC } from "../../../shared/liveProtocol";
 import { StationLink, type LinkDeps, type SocketEvents, type SocketLike } from "../link";
 
-const status = (soc: number, observedAt = 1000): Status => ({
+const status = (soc: number, observedAt = 1000): Status => ({ serverTime: 0,
   reading: { observedAt, soc, socKnown: true, battPower: 0, usePower: 0 }, power: null,
   battery: { capKwh: null, floorSoc: null }, lowSoc: 20, station: { name: null, address: null },
 });

@@ -3,7 +3,7 @@ import type { LiveMessage, Status } from "../../api/endpoints";
 import { reduceLive, type LiveState } from "../liveState";
 
 const point = (ts: number, use_power = 1000) => ({ ts, use_power, grid_power: null, batt_power: null, soc: null, grid_v: null });
-const status = (soc: number): Status => ({
+const status = (soc: number): Status => ({ serverTime: 0,
   reading: { observedAt: 1, soc, socKnown: true, battPower: 0, usePower: 0 }, power: { at: 1, on: true, since: 0, sinceSoc: null, avgBattW: null, fault: false, alerts: 0 },
   battery: { capKwh: null, floorSoc: null }, lowSoc: 20, station: { name: null, address: null },
 });

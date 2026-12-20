@@ -20,6 +20,8 @@ export interface Status {
   battery: { capKwh: number | null; floorSoc: number | null };
   lowSoc: number;
   station: { name: string | null; address: string | null };
+  /** When this status was built (unix s): pages judge freshness on the server's clock. */
+  serverTime: number;
 }
 
 export type LiveMessage =
@@ -43,6 +45,7 @@ export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
     battery: { capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? null, floorSoc: config?.shutdown ?? health?.floorSoc ?? null },
     lowSoc: settings.lowSoc,
     station: { name: env.BUILDING_NAME || null, address: env.BUILDING_ADDRESS || null },
+    serverTime: now,
   };
 }
 

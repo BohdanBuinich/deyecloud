@@ -6,7 +6,7 @@ import type { Status as BuildingStatusResponse } from "../../api/endpoints";
 import { PowerFlow } from "../../features/now/PowerFlow";
 
 const now = Date.parse("2026-12-19T15:00:00Z") / 1000;
-const base = (over: Partial<BuildingStatusResponse["reading"]> = {}, power: Partial<NonNullable<BuildingStatusResponse["power"]>> = {}): BuildingStatusResponse => ({
+const base = (over: Partial<BuildingStatusResponse["reading"]> = {}, power: Partial<NonNullable<BuildingStatusResponse["power"]>> = {}): BuildingStatusResponse => ({ serverTime: 0,
   reading: { observedAt: now - 120, soc: 60, socKnown: true, battPower: 1500, usePower: 1500, gridPower: 0, gridV: 0, ...over },
   power: { at: now, on: false, since: now - 3600, sinceSoc: 80, avgBattW: 1500, fault: false, alerts: 0, ...power },
   battery: { capKwh: 10, floorSoc: 10 },

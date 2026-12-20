@@ -1,3 +1,4 @@
+import { serverClock } from "../state/clock";
 import { SITE_TIME_ZONE } from "../../shared/format";
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
 import { addDays, dayAt, hourSlots, siteParts } from "../../shared/siteTime";
@@ -72,7 +73,7 @@ export const share = (value: number | null | undefined, max: number | null | und
 export const hhmm = (ts: number) => siteParts(ts, TZ).time.slice(0, 5);
 /** Station-local day of a timestamp: "2026-12-19". */
 export const dayOf = (ts: number) => dayAt(ts, TZ);
-export const today = () => dayOf(Date.now() / 1000);
+export const today = () => dayOf(serverClock.now());
 export const shiftDay = addDays;
 
 const ymd = (day: string) => day.split("-").map(Number) as [number, number, number];

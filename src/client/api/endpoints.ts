@@ -28,6 +28,7 @@ export interface BuildingPower {
   alerts: number;
 }
 export interface Status {
+  serverTime: number;
   reading: BuildingReading | null;
   power: BuildingPower | null;
   battery: { capKwh: number | null; floorSoc: number | null };

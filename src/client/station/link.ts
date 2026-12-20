@@ -10,6 +10,7 @@
      or checks the open socket and asks for a fresh snapshot.
 
    Pure apart from the injected deps and the global timers, so it is tested in Node. */
+import { serverClock } from "../state/clock";
 import type { Day, LiveMessage, Status } from "../api/endpoints";
 import { reduceLive } from "../domain/liveState";
 import { PING, PONG, RESYNC } from "../../shared/liveProtocol";
@@ -280,6 +281,7 @@ export class StationLink {
   }
 
   private received(status: Status | null, day: Day | null, via: "ws" | "http") {
+    if (status) serverClock.observe(status.serverTime);
     this.set({ status, day, source: "server" });
     if (status) this.deps.save({ status, day });
     if (!this.reportedFirst) {

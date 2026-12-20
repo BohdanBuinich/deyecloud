@@ -1,10 +1,11 @@
+import { serverClock } from "../state/clock";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-/** Seconds since epoch, re-read every `everyMs`. */
+/** Server time in unix seconds, re-read every `everyMs`. */
 export function useNow(everyMs = 30_000): number {
-  const [now, setNow] = useState(() => Date.now() / 1000);
+  const [now, setNow] = useState(() => serverClock.now());
   useEffect(() => {
-    const sync = () => { if (!document.hidden) setNow(Date.now() / 1000); };
+    const sync = () => { if (!document.hidden) setNow(serverClock.now()); };
     const id = setInterval(sync, everyMs);
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("pageshow", sync);
