@@ -110,7 +110,7 @@ The Worker itself (not the station) takes `POST /api/_client` and only logs it a
 - `skew` (build mismatch);
 - `error`.
 
-Query them in Workers Observability with the needle `"client"`.
+In Workers Observability they are the events whose `source` has a `client` field (filter on `$workers.scriptName`, then select `source.client`).
 
 ## Access
 
