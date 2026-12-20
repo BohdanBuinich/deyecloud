@@ -29,3 +29,7 @@ reports/
 .inbox/
 site/_site
 tmp/
+
+# Playwright
+test-results/
+playwright-report/

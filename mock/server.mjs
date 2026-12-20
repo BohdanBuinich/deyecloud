@@ -13,7 +13,9 @@ export function startMockDeye(port = 8788) {
       body: chunks.length ? Buffer.concat(chunks) : undefined,
     });
     const response = await handleDeye(request);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
+    // No keep-alive: Node drops idle connections after 5 s, and workerd would reuse one
+    // it dropped ("Network connection lost").
+    res.writeHead(response.status, { ...Object.fromEntries(response.headers), Connection: "close" });
     res.end(Buffer.from(await response.arrayBuffer()));
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));

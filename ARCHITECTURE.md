@@ -165,6 +165,8 @@ The operator's **Інвертор → Огляд** shows them in the **Збір 
 - **ui** (`*.ui.test.tsx`): components in happy-dom with Testing Library, answering `fetch` with fixtures.
 - **worker** (`*.worker.test.ts`): the real Worker and station object in the Workers runtime ([`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/)), with every outbound request answered by the mock Deye. They cover the sockets, the HTTP API, sessions, the PIN guard and the Telegram webhook.
 
+`npm run e2e` runs [Playwright](https://playwright.dev) in the installed Chrome against `npm run dev` and the mock Deye ([`e2e/`](e2e/)): the live socket and its HTTP fallback, a returning page asking only for what it lacks, History, the PIN screen without the operator chunk, and the language switch.
+
 ## Page delivery
 
 Residents load the app chunk and a `vendor` chunk (Preact, signals, the message runtime, valibot). A deploy that changes only app code leaves `vendor` cached. The operator's **Інвертор** screen is a separate chunk loaded after sign-in; if it fails to load (a deploy replaced it), the page offers a reload. Messages are parsed at build time by [`tools/messages.ts`](tools/messages.ts); the page carries `intl-messageformat` without its ICU parser.
