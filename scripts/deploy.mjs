@@ -4,6 +4,7 @@
    If anything after the upload fails, it prints how to roll back (DEPLOY.md, Roll back).
 
    npm run deploy:check builds and checks without uploading. */
+import { pathToFileURL } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -136,7 +137,7 @@ async function deploy(dryRun) {
   }
 }
 
-if (import.meta.main) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const args = process.argv.slice(2);
   const dryRun = args.length === 1 && args[0] === "--dry-run";
   if (args.length && !dryRun) {

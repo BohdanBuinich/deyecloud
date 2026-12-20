@@ -6,6 +6,7 @@
    Reads WORKER_URL and APP_PIN from .env.vars; `--env .dev.vars --url http://127.0.0.1:5174`
    points it at the local station. Backups hold the building's history: keep them private,
    never in this public repository (backups/ is ignored by Git). */
+import { pathToFileURL } from "node:url";
 import { createWriteStream, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -72,7 +73,7 @@ async function restore(origin, cookie, folder) {
   }
 }
 
-if (import.meta.main) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { values: options, positionals } = parseArgs({
     allowPositionals: true,
     options: { env: { type: "string", default: ".env.vars" }, url: { type: "string" } },
