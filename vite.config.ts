@@ -4,6 +4,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
+import { contentSecurityPolicyHeaders } from "./tools/csp.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
 /** One id for the app and the Worker of a build: UTC time and the commit. */
@@ -53,6 +54,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       precompiledMessages(MESSAGE_TABLES),
+      contentSecurityPolicyHeaders(),
       cloudflare(),
       VitePWA({
         registerType: "autoUpdate",

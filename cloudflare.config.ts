@@ -45,6 +45,8 @@ export default defineConfig(({ mode }) => ({
       // Development talks to the mock Deye (mock/) unless DEYE_BASE_URL names another.
       DEYE_BASE_URL: bindings.text(mode === "development" ? process.env.DEYE_BASE_URL ?? "http://127.0.0.1:8788/v1.0" : "https://eu1-developer.deyecloud.com/v1.0"),
       ASSETS: bindings.assets(),
+      // Browser reports per client address (src/worker/clientReport.ts).
+      CLIENT_REPORTS: bindings.rateLimit({ namespace: "1001", simple: { limit: 30, period: 60 } }),
       ...configuredSecrets(mode),
     },
   },

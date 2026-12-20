@@ -21,7 +21,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    if (url.pathname === CLIENT_REPORT_PATH) return clientReport(request);
+    if (url.pathname === CLIENT_REPORT_PATH) return clientReport(request, { limiter: env.CLIENT_REPORTS });
     if (url.pathname === TELEGRAM_PATH) {
       const secret = env.TELEGRAM_BUILDING_WEBHOOK_SECRET;
       if (!secret || !sameSecret(request.headers.get(TELEGRAM_SECRET_HEADER) ?? "", secret)) return json({ error: "not found" }, 404);

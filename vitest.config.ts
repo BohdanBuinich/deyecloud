@@ -18,7 +18,7 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts", "mock/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "mock/**/*.test.ts", "tools/**/*.test.ts"],
           exclude: ["src/**/*.worker.test.ts"],
         },
       },
@@ -40,6 +40,7 @@ export default defineConfig({
             compatibilityDate: "2026-06-16",
             compatibilityFlags: ["nodejs_compat"],
             durableObjects: { STATION: { className: "Station", useSQLite: true } },
+            ratelimits: { CLIENT_REPORTS: { namespace_id: "1001", simple: { limit: 30, period: 60 } } },
             bindings: {
               SITE_TIME_ZONE: "Europe/Kyiv",
               DEYE_BASE_URL: "https://deye.mock/v1.0",

@@ -1,6 +1,8 @@
 /* What browsers tell us about loading: time to first data, socket failures, mode changes,
    build mismatches and errors. Handled by the Worker itself, so a report costs no station
-   request, and only logged, so it costs no storage. Anything not a short scalar is dropped. */
+   request, and only logged, so it costs no storage. Anything not a short scalar is dropped.
+   Each client may send a few reports a minute (Cloudflare's rate limiter, keyed by its
+   address and never logged), so a flood cannot fill the day's log allowance. */
 
 export const CLIENT_REPORT_PATH = "/api/_client";
 
@@ -22,8 +24,15 @@ function event(raw: unknown): Record<string, Scalar> | null {
   return out;
 }
 
-export async function clientReport(request: Request, log: (line: string) => void = console.log): Promise<Response> {
+/** The part of Cloudflare's rate limiter binding used here. */
+export interface Limiter { limit(options: { key: string }): Promise<{ success: boolean }> }
+
+export async function clientReport(request: Request, { limiter, log = console.log }: { limiter?: Limiter; log?: (line: string) => void } = {}): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+  if (limiter && !(await limiter.limit({ key: request.headers.get("CF-Connecting-IP") ?? "unknown" })).success) {
+    return new Response(null, { status: 429, headers: { "Retry-After": "60" } });
+  }
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BYTES) return new Response(null, { status: 413 });
   const text = await request.text();
   if (text.length > MAX_BYTES) return new Response(null, { status: 413 });
   let body: unknown;

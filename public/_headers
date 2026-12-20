@@ -1,4 +1,5 @@
 # Static pages (the app shell). /api responses come from the Worker.
+# The Content-Security-Policy below is replaced at build time by the full policy (tools/csp.ts).
 /*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
