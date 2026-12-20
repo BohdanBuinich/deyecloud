@@ -184,7 +184,6 @@
   .layout-history { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); align-items: start; }
   /* The period picker sits over the chart, the date over the side column. */
   .layout-history > .history-bar { grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
-  .layout-history > .history-bar > .segmented { justify-self: start; inline-size: min(100%, 420px); }
 
   /* Inverter: peer cards two by two; lists and charts full width. Overview: alerts and
      today's energy beside the vitals, the device below. */
@@ -194,7 +193,7 @@
   .section-body > .overview-energy { grid-area: energy; }
   .section-body > .overview-now { grid-area: now; align-self: stretch; }
   .section-body > .overview-device { grid-area: device; }
-  /* A filter above a list keeps the width it reads at, as on History. */
+  /* A filter above a list keeps the width it reads at. */
   .section-body > .segmented { justify-self: start; inline-size: min(100%, 420px); }
   .section-body.is-phases { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
   .section-body > .span-all { grid-column: 1 / -1; }
