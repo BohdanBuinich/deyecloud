@@ -92,7 +92,7 @@ The page's `StationLink` ([`src/client/station/link.ts`](src/client/station/link
 - **Socket.** It opens the socket, which must bring a snapshot within 5 s.
 - **Falling back to HTTP.** A socket that fails first fetches `/api/status` and retries after 1, 2, then 4 s. After three failures in a row the page polls `/api/status` every minute and tries the socket every 5 minutes.
 - **Heartbeat.** A live socket is pinged every 25 s while visible and dropped if nothing comes back within 8 s.
-- **Background.** After a minute in the background the socket closes. Coming back reconnects, or pings the open socket and asks for a resync.
+- **Background.** After a minute in the background the socket closes. Coming back reconnects at once (also when a retry was pending), or pings the open socket and asks for a resync.
 
 ## Deploys and outdated pages
 
@@ -114,7 +114,7 @@ Query them in Workers Observability with the needle `"client"`.
 
 ## Access
 
-- **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`. Anyone with the dashboard URL can read building data.
+- **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`, and `POST /api/_client` for browser reports. Anyone with the dashboard URL can read building data.
 - **Operator:** a signed session (PIN) for inverter reads, settings, events, health, manual polling, imports, exports and purges. Unknown API paths answer 404 to everyone.
 - **Telegram:** the webhook verifies its secret first. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
 

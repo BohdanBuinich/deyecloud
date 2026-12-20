@@ -159,6 +159,19 @@ describe("StationLink: staying connected", () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it("tries the socket at once when the page comes back while it waits to retry", async () => {
+    const { link, last, sockets } = setup();
+    link.start();
+    for (const wait of [1000, 2000]) { last().drop(); await vi.advanceTimersByTimeAsync(wait); }
+    last().drop();
+    await flush();
+    expect(sockets).toHaveLength(3);
+    link.hide();
+    await vi.advanceTimersByTimeAsync(10_000);
+    link.show();
+    expect(sockets).toHaveLength(4);
+  });
+
   it("checks an open socket when the page comes back", () => {
     const { link, last } = setup();
     link.start();

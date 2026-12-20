@@ -121,13 +121,14 @@ export class StationLink {
   show(): void {
     this.hidden = false;
     this.clear("hidden");
-    if (this.paused) {
+    const ws = this.socket;
+    if (this.paused || !ws) {
+      // Closed in the background, or waiting to retry: try now rather than after the wait.
       this.paused = false;
       this.resumeNow();
       return;
     }
-    const ws = this.socket;
-    if (ws && this.socketLive && ws.readyState === OPEN) {
+    if (this.socketLive && ws.readyState === OPEN) {
       this.ping(ws);
       ws.send(RESYNC);
     }
