@@ -35,12 +35,28 @@ function Fact({ icon, label, value, note }: { icon?: IconName; label: string; va
 }
 
 const ABOUT = "≈\u00a0";
+/** Past this many hours a clock time is ambiguous. */
+const LONG_H = 18;
 
 function ForecastFact({ s }: { s: NowState }) {
   const { t: msg, format: { dur, kwText } } = useI18n();
   const f = s.forecast;
   if (s.gridOn === false) {
-    if (f.empty) return <Fact icon="battery" label={msg("now.estimatedUntil")} value={`${ABOUT}${hhmm(f.empty.at)}`} note={msg("now.remaining", { duration: dur(f.empty.hours * 60) })} />;
+    if (f.empty) {
+      const { from, to } = f.empty;
+      if (to.hours > LONG_H) {
+        // A clock time a day or more away reads as today: give hours instead.
+        const [a, b] = [Math.round(from.hours), Math.round(to.hours)];
+        return <Fact icon="battery" label={msg("now.lastsFor")} value={`${ABOUT}${a === b ? msg("now.hours", { hours: b }) : msg("now.hoursRange", { from: a, to: b })}`}
+          note={msg("now.downToCutoff", { cutoff: s.cutoffSoc })} />;
+      }
+      // Within a quarter of an hour the range says nothing more than one time.
+      const one = to.at - from.at < 15 * 60;
+      return <Fact icon="battery" label={msg("now.estimatedUntil")}
+        value={one ? `${ABOUT}${hhmm(from.at)}` : `${ABOUT}${hhmm(from.at)}–${hhmm(to.at)}`}
+        note={one ? msg("now.untilCutoff", { duration: dur(from.hours * 60), cutoff: s.cutoffSoc })
+          : msg("now.untilCutoffRange", { from: dur(from.hours * 60), to: dur(to.hours * 60), cutoff: s.cutoffSoc })} />;
+    }
     return <Fact icon="battery" label={msg("flow.fromBattery")} value={s.battW != null && s.battW > 30 ? kwText(s.battW) : "—"} note={msg("now.noEstimate")} />;
   }
   if (f.full) return <Fact icon="up" label={msg("now.fullAt")} value={`${ABOUT}${hhmm(f.full.at)}`} note={f.reserve ? msg("now.reserveEstimate", { duration: dur(f.reserve.hours * 60) }) : undefined} />;
@@ -110,7 +126,7 @@ export function StatusHero({ s, now, pending, onRetry }: { s: NowState; now: num
         <ForecastFact s={s} />
       </div>
       {s.tone === "low" && (
-        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {s.forecast.empty ? msg("now.lowChargeEta", { approx: ABOUT, time: hhmm(s.forecast.empty.at) }) : msg("now.saveEnergy")}</span></p>
+        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {s.forecast.empty ? msg("now.lowChargeEta", { approx: ABOUT, time: hhmm(s.forecast.empty.from.at) }) : msg("now.saveEnergy")}</span></p>
       )}
     </section>
   );

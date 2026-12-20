@@ -55,7 +55,7 @@ export const getBatteryHealth = () => get<BatteryHealth | null>("/api/battery/he
 
 export const getEvents = (days = 7) => get<{ days: number; events: PowerEvent[] }>(`/api/events?days=${days}`);
 
-export interface Settings { capKwh: number | null; lowSoc: number; rate: number | null }
+export interface Settings { capKwh: number | null; lowSoc: number; cutoffSoc: number | null; rate: number | null }
 export const getSettings = () => get<Settings>("/api/settings");
 export const saveSettings = (s: Settings) => post<{ ok: true; settings: Settings }>("/api/settings", s);
 

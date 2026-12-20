@@ -11,7 +11,7 @@ import { readDevice } from "../device";
 import { dayGrid, powerSummary } from "../grid";
 import { readTotals } from "../history";
 import { readBatteryConfig, readBatteryHealth } from "../jobs";
-import { readSettings } from "../settings";
+import { cutoff, readSettings } from "../settings";
 import type { Sql } from "../sql";
 
 const SAMPLE_COLS = "ts, use_power, grid_power, batt_power, soc, grid_v";
@@ -23,7 +23,7 @@ export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
   return {
     reading: readReading(sql),
     power: powerSummary(sql, now, readDevice(sql, now)?.alarms?.active ?? []),
-    battery: { capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? null, floorSoc: config?.shutdown ?? health?.floorSoc ?? null },
+    battery: { capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? null, ...cutoff(config?.shutdown, settings.cutoffSoc) },
     lowSoc: settings.lowSoc,
     station: { name: env.BUILDING_NAME || null, address: env.BUILDING_ADDRESS || null },
   };

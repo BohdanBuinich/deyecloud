@@ -13,6 +13,7 @@
    touched. */
 import { socAt, spans, type PowerEvent, type Sample } from "../../shared/power";
 import { addDays, dayAt, dayBounds } from "../../shared/siteTime";
+import type { Power } from "../../shared/contract";
 import type { Sql } from "./sql";
 
 export interface GridSpan { from: number; to: number; on: boolean }
@@ -21,6 +22,7 @@ interface Row { start: number; end: number; on_grid: number }
 /** A stretch broken by an unknown gap longer than this starts again ("since" when). */
 const SINCE_BRIDGE_S = 30 * 60;
 const AVG_WINDOW_S = 15 * 60;
+const HIGH_WINDOW_S = 60 * 60;
 const FLOW_W = 30;
 const SAMPLE_COLS = "ts, use_power, grid_power, batt_power, soc, grid_v";
 /** SQL form of "gridOn() is not null". */
@@ -84,30 +86,47 @@ function socNear(sql: Sql, t: number): number | null {
     t - 1200, t + 1200), t);
 }
 
-export interface BuildingPower {
-  at: number;
-  on: boolean | null;       // mains present in the newest known span
-  since: number | null;     // when that state began
-  sinceSoc: number | null;  // charge at that moment
-  avgBattW: number | null;  // battery power over the last 15 min (+ discharge)
-  fault: boolean;           // Deye reports an ongoing alarm of fault level
-  alerts: number;           // ongoing Deye alarms of any level
+export type BuildingPower = Power;
+
+/** Where the newest run of one grid state began: spans of the same state with gaps
+ *  under SINCE_BRIDGE_S between them count as one. Reads 20 spans, more only if needed. */
+function runStart(sql: Sql): { on: boolean; since: number } | null {
+  for (const limit of [20, 500]) {
+    const spans = sql.all<Row>("SELECT * FROM grid_spans ORDER BY start DESC LIMIT ?", limit).map(toSpan);
+    const last = spans[0];
+    if (!last) return null;
+    let since = last.from;
+    let ended = false;
+    for (const s of spans.slice(1)) {
+      if (s.on !== last.on || since - s.to > SINCE_BRIDGE_S) { ended = true; break; }
+      since = s.from;
+    }
+    if (ended || spans.length < limit || limit === 500) return { on: last.on, since };
+  }
+  return null;
+}
+
+/** Battery draw for the forecast: the 15-minute average, and off mains also the high
+ *  draw of the last hour (the 90th percentile of its discharging samples). */
+function batteryDraw(sql: Sql, now: number, offMains: boolean): { avg: number | null; high: number | null } {
+  if (!offMains) {
+    const avg = sql.one<{ w: number | null }>("SELECT AVG(batt_power) AS w FROM samples WHERE ts > ? AND batt_power IS NOT NULL", now - AVG_WINDOW_S)?.w ?? null;
+    return { avg, high: null };
+  }
+  const rows = sql.all<{ ts: number; w: number }>("SELECT ts, batt_power AS w FROM samples WHERE ts > ? AND batt_power IS NOT NULL", now - HIGH_WINDOW_S);
+  const recent = rows.filter((r) => r.ts > now - AVG_WINDOW_S);
+  const avg = recent.length ? recent.reduce((a, r) => a + r.w, 0) / recent.length : null;
+  const draws = rows.map((r) => r.w).filter((w) => w > 0).sort((x, y) => x - y);
+  const high = draws.length ? draws[Math.min(draws.length - 1, Math.floor(draws.length * 0.9))] : null;
+  return { avg, high };
 }
 
 export function powerSummary(sql: Sql, now: number, alarms: { level: number }[]): BuildingPower {
-  const recent = sql.all<Row>("SELECT * FROM grid_spans ORDER BY start DESC LIMIT 200").map(toSpan);
-  const last = recent[0];
-  let since: number | null = null;
-  if (last) {
-    since = last.from;
-    for (const s of recent.slice(1)) {
-      if (s.on !== last.on || since - s.to > SINCE_BRIDGE_S) break;
-      since = s.from;
-    }
-  }
-  const avg = sql.one<{ w: number | null }>("SELECT AVG(batt_power) AS w FROM samples WHERE ts > ? AND batt_power IS NOT NULL", now - AVG_WINDOW_S)?.w ?? null;
+  const run = runStart(sql);
+  const draw = batteryDraw(sql, now, run?.on === false);
   return {
-    at: now, on: last ? last.on : null, since, sinceSoc: since != null ? socNear(sql, since) : null, avgBattW: avg,
+    at: now, on: run?.on ?? null, since: run?.since ?? null, sinceSoc: run ? socNear(sql, run.since) : null,
+    avgBattW: draw.avg, highBattW: draw.high,
     fault: alarms.some((a) => Number(a.level) >= 2), alerts: alarms.length,
   };
 }

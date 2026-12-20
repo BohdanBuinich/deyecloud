@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/Locale";
 /* Operator settings: the battery capacity used by the forecast, the low-charge
-   threshold, the import tariff. A field shows its error once it is left (or on
+   threshold, the charge the inverter shuts down at, the import tariff. A field shows its error once it is left (or on
    Save), right under itself. */
 import { useEffect, useState } from "react";
 import { getSettings, saveSettings, type Settings } from "../../api/endpoints";
@@ -22,6 +22,8 @@ const FIELDS: { k: Key; label: MessageId; unit: MessageId | "%"; mode: "numeric"
     error: "settings.capacityError", valid: (v) => !v || inRange(v, 1, 200) },
   { k: "lowSoc", label: "settings.lowCharge", unit: "%", mode: "numeric", help: "settings.lowChargeHelp",
     error: "settings.lowChargeError", valid: (v) => inRange(v, 5, 60) && Number.isInteger(parse(v)) },
+  { k: "cutoffSoc", label: "settings.cutoff", unit: "%", mode: "numeric", help: "settings.cutoffHelp",
+    error: "settings.cutoffError", valid: (v) => !v || (inRange(v, 0, 50) && Number.isInteger(parse(v))) },
   { k: "rate", label: "settings.rate", unit: "settings.rateUnit", mode: "decimal", help: "settings.rateHelp",
     error: "settings.rateError", valid: (v) => !v || inRange(v, 0, 100) },
 ];
@@ -30,7 +32,7 @@ export function SettingsSheet({ measuredCap, onClose, onSaved }: { measuredCap: 
   const { t: msg, format: { k1, inputNumber } } = useI18n();
   const toast = useToast();
   const [saved, setSaved] = useState<Form | null>(null);
-  const [form, setForm] = useState<Form>({ capKwh: "", lowSoc: "", rate: "" });
+  const [form, setForm] = useState<Form>({ capKwh: "", lowSoc: "", cutoffSoc: "", rate: "" });
   const [touched, setTouched] = useState<Partial<Record<Key, boolean>>>({});
   const [saving, setSaving] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -38,7 +40,7 @@ export function SettingsSheet({ measuredCap, onClose, onSaved }: { measuredCap: 
   useEffect(() => {
     const show = (v: number | null) => v == null ? "" : inputNumber.format(v);
     getSettings().then((s) => {
-      const f = { capKwh: show(s.capKwh), lowSoc: String(s.lowSoc), rate: show(s.rate) };
+      const f = { capKwh: show(s.capKwh), lowSoc: String(s.lowSoc), cutoffSoc: s.cutoffSoc == null ? "" : String(s.cutoffSoc), rate: show(s.rate) };
       setSaved(f); setForm(f);
     }).catch(() => setLoadFailed(true));
   }, [inputNumber]);
@@ -48,13 +50,14 @@ export function SettingsSheet({ measuredCap, onClose, onSaved }: { measuredCap: 
   const invalid = Object.values(errors).some(Boolean);
 
   const submit = async () => {
-    setTouched({ capKwh: true, lowSoc: true, rate: true });
+    setTouched({ capKwh: true, lowSoc: true, cutoffSoc: true, rate: true });
     if (invalid || !dirty || saving) return;
     setSaving(true);
     try {
       const body: Settings = {
         capKwh: form.capKwh.trim() ? parse(form.capKwh) : null,
         lowSoc: Math.round(parse(form.lowSoc)),
+        cutoffSoc: form.cutoffSoc.trim() ? Math.round(parse(form.cutoffSoc)) : null,
         rate: form.rate.trim() ? parse(form.rate) : null,
       };
       const r = await saveSettings(body);

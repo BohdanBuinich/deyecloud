@@ -1,15 +1,15 @@
-import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { nowState } from "../now";
-import type { Status as BuildingStatusResponse } from "../../api/endpoints";
-import { PowerFlow } from "../../features/now/PowerFlow";
+import { describe, expect, it } from "vitest";
+import type { Status } from "../../shared/contract";
+import { PowerFlow } from "../features/now/PowerFlow";
+import { nowState } from "./now";
 
 const now = Date.parse("2026-12-19T15:00:00Z") / 1000;
-const base = (over: Partial<BuildingStatusResponse["reading"]> = {}, power: Partial<NonNullable<BuildingStatusResponse["power"]>> = {}): BuildingStatusResponse => ({
-  reading: { observedAt: now - 120, soc: 60, socKnown: true, battPower: 1500, usePower: 1500, gridPower: 0, gridV: 0, ...over },
-  power: { at: now, on: false, since: now - 3600, sinceSoc: 80, avgBattW: 1500, fault: false, alerts: 0, ...power },
-  battery: { capKwh: 10, floorSoc: 10 },
+const base = (reading: Partial<NonNullable<Status["reading"]>> = {}, power: Partial<Status["power"]> = {}, battery: Partial<Status["battery"]> = {}): Status => ({
+  reading: { observedAt: now - 120, soc: 60, socKnown: true, battPower: 1500, usePower: 1500, gridPower: 0, gridV: 0, ...reading },
+  power: { at: now, on: false, since: now - 3600, sinceSoc: 80, avgBattW: 1500, highBattW: 1500, fault: false, alerts: 0, ...power },
+  battery: { capKwh: 10, cutoffSoc: 10, cutoffFrom: "default", ...battery },
   lowSoc: 20,
   station: { name: null, address: null },
 });
@@ -20,11 +20,18 @@ describe("what the Now screen says", () => {
     expect(nowState({ ...base(), reading: null }, now).kind).toBe("empty");
   });
 
-  it("on battery: tone, since, and when the battery runs out at the recent draw", () => {
+  it("on battery: tone, since, and when the charge reaches the cutoff", () => {
     const s = nowState(base(), now);
-    expect(s).toMatchObject({ kind: "live", tone: "batt", gridOn: false, since: now - 3600, sinceSoc: 80 });
+    expect(s).toMatchObject({ kind: "live", tone: "batt", gridOn: false, since: now - 3600, sinceSoc: 80, cutoffSoc: 10 });
     // (60 − 10) % of 10 kWh = 5 kWh at 1.5 kW ≈ 3.33 h
-    expect(s.forecast.empty!.hours).toBeCloseTo(3.33, 1);
+    expect(s.forecast.empty!.to.hours).toBeCloseTo(3.33, 1);
+  });
+
+  it("counts down to the station's cutoff and gives a range at a higher recent draw", () => {
+    const s = nowState(base({}, { highBattW: 2500 }, { cutoffSoc: 20, cutoffFrom: "deye" }), now);
+    expect(s.cutoffSoc).toBe(20);
+    expect(s.forecast.empty!.from.hours).toBeCloseTo(1.6, 1);  // 4 kWh at 2.5 kW
+    expect(s.forecast.empty!.to.hours).toBeCloseTo(2.67, 1);   // 4 kWh at 1.5 kW
   });
 
   it("turns red below the operator's threshold", () => {

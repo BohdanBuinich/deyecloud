@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayModel, energy, forecast, gridOn, outageMinutes, socAt, spans, type Sample } from "../power";
+import { dayModel, energy, gridOn, outageMinutes, socAt, spans, type Sample } from "../power";
 
 const T0 = 1_766_095_200; // a midnight-aligned base
 const S = (min: number, o: Partial<Sample> = {}): Sample => ({ ts: T0 + min * 60, use_power: 1000, grid_power: 1000, batt_power: 0, soc: 100, grid_v: 230, ...o });
@@ -76,22 +76,5 @@ describe("dayModel", () => {
     const g = [{ from: T0, to: T0 + 600, on: true }, { from: T0 + 1800, to: T0 + 2400, on: true }];
     expect(dayModel([S(0), S(30)], g, hourStarts, T0 + 86400, T0 + 70 * 60).spans).toEqual([
       { from: T0, to: T0 + 600, on: true }, { from: T0 + 600, to: T0 + 1800, on: null }, { from: T0 + 1800, to: T0 + 2400, on: true }]);
-  });
-});
-
-describe("forecast", () => {
-  const base = { soc: 60, capKwh: 10, floorSoc: 10, now: T0 };
-  it("says how long the battery lasts off mains", () => {
-    const f = forecast({ ...base, battW: 2500, loadW: 2500, gridOn: false });
-    expect(f.empty?.hours).toBeCloseTo(2, 5);
-    expect(f.full).toBeUndefined();
-  });
-  it("says when the battery is full and the reserve on mains", () => {
-    const f = forecast({ ...base, battW: -2000, loadW: 1000, gridOn: true });
-    expect(f.full?.hours).toBeCloseTo(2, 5);
-    expect(f.reserve?.hours).toBeCloseTo(5, 5);
-  });
-  it("gives no answer without a capacity", () => {
-    expect(forecast({ ...base, capKwh: null, battW: 2500, loadW: 2500, gridOn: false })).toEqual({});
   });
 });

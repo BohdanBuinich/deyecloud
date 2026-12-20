@@ -65,6 +65,10 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE alert_state ADD COLUMN ops TEXT;
   ALTER TABLE alert_state DROP COLUMN battery_at;
   `,
+  `
+  -- The charge the inverter shuts down at, set by the operator when Deye does not say.
+  ALTER TABLE settings ADD COLUMN cutoff_soc INTEGER;
+  `,
 ];
 
 export interface StationIdentity { id: string; zone: string }

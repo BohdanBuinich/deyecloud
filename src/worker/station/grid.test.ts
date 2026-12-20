@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { outageMinutes, spans, type Sample } from "../../../shared/power";
-import { dayBounds } from "../../../shared/siteTime";
-import { dayGrid, gridEvents, powerSummary, replayGrid } from "../grid";
-import type { Sql } from "../sql";
-import { freshStation } from "./helpers";
+import { outageMinutes, spans, type Sample } from "../../shared/power";
+import { dayBounds } from "../../shared/siteTime";
+import { dayGrid, gridEvents, powerSummary, replayGrid } from "./grid";
+import type { Sql } from "./sql";
+import { station as freshStation } from "../../../test/support/sql";
 
 const ZONE = "Europe/Kyiv";
 const T0 = 1_797_000_000 - (1_797_000_000 % 60);
@@ -139,6 +139,30 @@ describe("powerSummary", () => {
     const sql = freshStation();
     live(sql, [off(T0, { batt_power: 400 }), off(T0 + 60, { batt_power: 600 })]);
     expect(powerSummary(sql, T0 + 90, [{ level: 2 }, { level: 1 }])).toMatchObject({ avgBattW: 500, fault: true, alerts: 2 });
+  });
+
+  it("off mains, also gives the high draw of the last hour", () => {
+    const sql = freshStation();
+    const draws = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 3000];
+    live(sql, draws.map((w, i) => off(T0 - 2700 + i * 300, { batt_power: w })));
+    const p = powerSummary(sql, T0 + 60, []);
+    expect(p.highBattW).toBe(3000);
+    expect(p.avgBattW).toBe((1500 + 1600 + 3000) / 3);
+  });
+
+  it("on mains, leaves the high draw out", () => {
+    const sql = freshStation();
+    live(sql, [on(T0), on(T0 + 60)]);
+    expect(powerSummary(sql, T0 + 90, []).highBattW).toBeNull();
+  });
+
+  it("reads a few spans, not the whole history, to find when the state began", () => {
+    const sql = freshStation();
+    for (let i = 0; i < 300; i++) sql.run("INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)", T0 + i * 7200, T0 + i * 7200 + 3600, i % 2);
+    const before = sql.usage().rowsRead;
+    const p = powerSummary(sql, T0 + 300 * 7200, []);
+    expect(p.since).toBe(T0 + 299 * 7200);
+    expect(sql.usage().rowsRead - before).toBeLessThan(40);
   });
 
   it("knows nothing before any sample", () => {

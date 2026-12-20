@@ -352,7 +352,7 @@ Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. S
 | Finding | Status | Where |
 |---|---|---|
 | F1 Nobody is told when anything breaks | **fixed** in code: collection, login-hold and frozen problems alert after 15 min and on recovery; public `/api/ping` for an outside monitor; a health card for the operator. No recipients yet, by the user's choice, so alerts stay off until IDs are added | `station/monitor/`, `HealthCard.tsx` |
-| F2 Forecast assumes 0 % | planned (B) | |
+| F2 Forecast assumes 0 % | **fixed**: counts down to the cutoff (Deye → operator setting → 10 %), shows a range from the hour's high draw to the 15-min average, hours instead of an ambiguous clock time past 18 h; the operator's card says where the cutoff came from and that Deye refuses the battery settings | `shared/forecast.ts`, `settings.ts` |
 | F3 Quota exhaustion through public endpoints | **fixed** in code: a page gets only what it lacks; resync throttled to one full answer per 10 s; 30 messages a minute per socket; 300 sockets; `Origin` checked | `live/hub.ts`, `live/view.ts` |
 | F4 All of today on every connect | **fixed** in code: connect and `/api/status` carry the page's day and newest sample; the day travels as columns | `shared/contract/` |
 | F5 CI never ran on the deployed branch | out of scope (user) | |
@@ -369,7 +369,7 @@ Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. S
 | F25 Hono routes | in progress: rewritten on Hono 5 with per-route guards, cookie helpers, 404 before auth; `sn` and import body limits planned (G) | `http/app.ts` |
 | Other findings | planned (A, B, E, G) | |
 
-### Measured after package C
+### Measured after packages C and B
 
 Workers runtime, a station holding 20 hours of minute samples (`live/budget.worker.test.ts`, which also guards the numbers):
 
@@ -379,6 +379,7 @@ Workers runtime, a station holding 20 hours of minute samples (`live/budget.work
 | `/api/status` holding today | 9 | 0 | ~750 |
 | A page connects with nothing saved | ~1,200 at 20 h of samples | 0 | same |
 | A second resync within 10 s | 9 (status only) | 0 | ~750 each, unlimited |
-| One collection | 79 | 11 | 103 / 8.9 |
+| One collection on mains | 79 | 11 | 103 / 8.9 |
+| One collection off mains (after B: the hour's draw for the range) | 123 | 11 | 103 / 8.9 |
 
 Pages that come back to the app hold today, so most connects cost 9 rows instead of a whole day. Production numbers follow after a deploy.

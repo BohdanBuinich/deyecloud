@@ -30,6 +30,8 @@ export function HealthCard() {
               <span className="alert-text"><b className="alert-title">{text(l)}</b></span>
             </li>
           ))}</ul>}
+      <p className="vital-note">{msg(`health.cutoff.${v.cutoff.cutoffFrom}`, { cutoff: v.cutoff.cutoffSoc })}
+        {v.cutoff.cutoffFrom !== "deye" && v.cutoff.deyeRefused ? ` ${msg("health.deyeRefused")}` : ""}</p>
       <p className="vital-note">{v.alerting ? msg("health.alertsOn", { count: v.recipients }) : msg("health.alertsOff")}</p>
     </Card>
   );

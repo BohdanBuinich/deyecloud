@@ -5,8 +5,8 @@ import { loadSaved, save, type StorageLike } from "./cache";
 const T = 1_797_789_000;
 const status: Status = {
   reading: { observedAt: T, soc: 60, socKnown: true, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
-  power: { at: T, on: false, since: null, sinceSoc: null, avgBattW: null, fault: false, alerts: 0 },
-  battery: { capKwh: 60, floorSoc: null }, lowSoc: 20, station: { name: "Будинок", address: null },
+  power: { at: T, on: false, since: null, sinceSoc: null, avgBattW: null, highBattW: null, fault: false, alerts: 0 },
+  battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: "Будинок", address: null },
 };
 const day: Day = { date: "2026-12-20", points: [{ ts: T, use_power: 900, grid_power: 0, batt_power: 500, soc: 60, grid_v: 0 }], grid: [{ from: T, to: T + 60, on: false }], totals: null };
 

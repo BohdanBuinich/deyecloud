@@ -145,6 +145,10 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/shared/`](src/shared/) | Power calculations, freshness, calendar, locale catalogs. |
 | [`mock/`](mock/) | A mock Deye API for development and tests. |
 
+## Forecast
+
+The status carries the battery capacity, the charge the inverter shuts down at (`cutoffSoc`) and where that came from: Deye's battery settings when the account may read them (this one may not: Deye answers `2101042`), else the operator's setting, else 10 %. The page ([`src/shared/forecast.ts`](src/shared/forecast.ts)) counts down to the cutoff, never to 0 %. Off mains it shows a range: sooner at the high draw of the last hour (the 90th percentile of discharging samples, `highBattW`), later at the 15-minute average. Past 18 hours it gives hours instead of a clock time.
+
 ## Collection health
 
 [`monitor/problems.ts`](src/worker/station/monitor/problems.ts) derives the current problems from what the station already stores:

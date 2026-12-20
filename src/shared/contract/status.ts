@@ -3,6 +3,9 @@ import * as v from "valibot";
 
 const num = v.nullable(v.number());
 
+/** The charge the inverter shuts down at, when neither Deye nor the operator says. */
+export const DEFAULT_CUTOFF_SOC = 10;
+
 export const Reading = v.object({
   observedAt: v.number(),    // the inverter's own measurement time (unix s)
   soc: v.number(),           // 0 when unknown, see socKnown
@@ -20,6 +23,7 @@ export const Power = v.object({
   since: num,                   // when that state began
   sinceSoc: num,                // charge at that moment
   avgBattW: num,                // battery power over the last 15 min (+ discharge)
+  highBattW: num,               // off mains: the high draw of the last hour (90th percentile)
   fault: v.boolean(),
   alerts: v.number(),
 });
@@ -28,7 +32,11 @@ export type Power = v.InferOutput<typeof Power>;
 export const Status = v.object({
   reading: v.nullable(Reading),
   power: Power,
-  battery: v.object({ capKwh: num, floorSoc: num }),
+  battery: v.object({
+    capKwh: num,
+    cutoffSoc: v.number(),                                    // the charge the inverter shuts down at
+    cutoffFrom: v.picklist(["deye", "operator", "default"]),  // who said so
+  }),
   lowSoc: v.number(),
   station: v.object({ name: v.nullable(v.string()), address: v.nullable(v.string()) }),
 });

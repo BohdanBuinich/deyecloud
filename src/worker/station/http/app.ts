@@ -20,7 +20,7 @@ import { addDaysCount } from "../dates";
 import { readDevice, readTrends } from "../device";
 import { gridEvents } from "../grid";
 import { exportRows, IMPORT_MAX_DAYS, importDays, importRows, purge, readMonth, readYear, refreshMonth, TABLES, type Table } from "../history";
-import { readBatteryHealth } from "../jobs";
+import { readBatteryConfig, readBatteryHealth, readJob } from "../jobs";
 import { recipients } from "../monitor/alerts";
 import { problems, readFacts } from "../monitor/problems";
 import type { LiveHub } from "../live/hub";
@@ -177,6 +177,8 @@ export function buildApp(deps: AppDeps) {
       ok: !found.length, serverTime: t, build: BUILD, protocol: PROTOCOL, problems: found,
       lastPollOk: h.last_poll_ok, lastError: h.last_error ? { at: h.last_error_at, msg: h.last_error } : null,
       deyeLogin: login, operatorReady: operatorReady(env),
+      battery: { cutoffSoc: view.current(t).battery.cutoffSoc, cutoffFrom: view.current(t).battery.cutoffFrom, deyeShutdown: readBatteryConfig(sql)?.shutdown ?? null,
+        deyeRefused: (readJob(sql, "batteryConfig")?.state as { error?: string } | null)?.error ?? null },
       alerts: { recipients: recipients(env.TELEGRAM_ALERT_USER_IDS).length, bot: !!deps.telegram },
       samples: { lastTs: last }, deviceSamples: { lastTs: h.last_trend_at },
       jobs: sql.all("SELECT name, next_run, last_run, last_error FROM jobs ORDER BY name"),

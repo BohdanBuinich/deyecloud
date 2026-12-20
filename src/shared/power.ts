@@ -165,31 +165,3 @@ export function dayModel(samples: Sample[], grid: Span[], hourStarts: number[], 
 
 export interface PowerEvent { at: number; kind: "lost" | "restored"; soc: number | null; offMin?: number }
 
-/** Battery power averaged over the last `windowS` seconds of samples (W, Deye sign). */
-export function avgBattW(samples: Sample[], now: number, windowS = 15 * 60): number | null {
-  const recent = samples.filter((s) => s.ts > now - windowS && s.batt_power != null);
-  if (!recent.length) return null;
-  return recent.reduce((a, s) => a + s.batt_power!, 0) / recent.length;
-}
-
-export interface Eta { hours: number; at: number }
-export interface Forecast { empty?: Eta; full?: Eta; reserve?: Eta }
-
-/** Off mains: how long the battery lasts at the current draw. On mains: when it is
- *  full at the current charge rate, and how long it would carry the present load.
- *  A field is left out when there is no honest answer. */
-export function forecast(o: { soc: number | null; capKwh: number | null; floorSoc: number; battW: number | null; loadW: number | null; gridOn: boolean; now: number }): Forecast {
-  const { soc, capKwh, floorSoc, battW, loadW, gridOn: on, now } = o;
-  const f: Forecast = {};
-  if (soc == null || !capKwh || capKwh <= 0) return f;
-  const usable = Math.max(0, (soc - floorSoc) / 100) * capKwh;
-  const eta = (hours: number, max: number): Eta | undefined =>
-    hours > 0 && hours < max ? { hours, at: Math.round((now + hours * 3600) / 300) * 300 } : undefined;
-  if (!on) {
-    if (battW != null && battW >= 50) f.empty = eta(usable / (battW / 1000), 96);
-    return f;
-  }
-  if (battW != null && battW < -50 && soc < 99) f.full = eta(((100 - soc) / 100) * capKwh / (-battW / 1000), 48);
-  if (loadW != null && loadW > 50) f.reserve = eta(usable / (loadW / 1000), 96);
-  return f;
-}

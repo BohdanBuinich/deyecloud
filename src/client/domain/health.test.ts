@@ -3,11 +3,12 @@ import type { Health } from "../../shared/contract";
 import { healthView } from "./health";
 
 const T = 1_800_000_000;
-const base: Health = { ok: true, serverTime: T, build: "b", protocol: 2, problems: [], lastPollOk: T - 30, lastError: null, alerts: { recipients: 0, bot: true } };
+const base: Health = { ok: true, serverTime: T, build: "b", protocol: 2, problems: [], lastPollOk: T - 30, lastError: null, alerts: { recipients: 0, bot: true },
+  battery: { cutoffSoc: 10, cutoffFrom: "default", deyeShutdown: null, deyeRefused: "auth no operation permission" } };
 
 describe("healthView", () => {
   it("says all is well and that alerts reach nobody", () => {
-    expect(healthView(base)).toEqual({ ok: true, lines: [], lastPollOk: T - 30, alerting: false, recipients: 0 });
+    expect(healthView(base)).toEqual({ ok: true, lines: [], lastPollOk: T - 30, alerting: false, recipients: 0, cutoff: base.battery });
   });
 
   it("names each problem with when it started and why", () => {

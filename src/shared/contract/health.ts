@@ -21,6 +21,8 @@ export interface Health {
   problems: Problem[];
   lastPollOk: number | null;
   lastError: { at: number | null; msg: string } | null;
+  /** The forecast's cutoff, who set it, and Deye's own value or why it gave none. */
+  battery: { cutoffSoc: number; cutoffFrom: "deye" | "operator" | "default"; deyeShutdown: number | null; deyeRefused: string | null };
   /** Telegram alerts: how many recipients are configured, and whether the bot is. */
   alerts: { recipients: number; bot: boolean };
 }

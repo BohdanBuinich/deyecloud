@@ -19,8 +19,9 @@ export interface HealthView {
   /** Telegram alerts reach somebody. */
   alerting: boolean;
   recipients: number;
+  cutoff: Health["battery"];
 }
 
 export function healthView(h: Health): HealthView {
-  return { ok: h.ok, lines: h.problems.map(line), lastPollOk: h.lastPollOk, alerting: h.alerts.bot && h.alerts.recipients > 0, recipients: h.alerts.recipients };
+  return { ok: h.ok, lines: h.problems.map(line), lastPollOk: h.lastPollOk, alerting: h.alerts.bot && h.alerts.recipients > 0, recipients: h.alerts.recipients, cutoff: h.battery };
 }

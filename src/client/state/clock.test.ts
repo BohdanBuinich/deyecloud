@@ -1,3 +1,4 @@
+import type { Status } from "../../shared/contract";
 import { describe, expect, it } from "vitest";
 import { nowState } from "../domain/now";
 import { ServerClock } from "./clock";
@@ -24,10 +25,10 @@ describe("ServerClock", () => {
   });
 
   it("keeps a reading 90 s old current on a phone whose clock is off", () => {
-    const status = {
+    const status: Status = {
       reading: { observedAt: SERVER - 90, soc: 60, socKnown: true, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
-      power: { at: SERVER - 90, on: false, since: SERVER - 3600, sinceSoc: 80, avgBattW: 500, fault: false, alerts: 0 },
-      battery: { capKwh: 60, floorSoc: 10 }, lowSoc: 20, station: { name: null, address: null },
+      power: { at: SERVER - 90, on: false, since: SERVER - 3600, sinceSoc: 80, avgBattW: 500, highBattW: null, fault: false, alerts: 0 },
+      battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: null, address: null },
     };
     for (const skew of [-180, 600, 16 * 60]) {
       const clock = new ServerClock();
