@@ -39,7 +39,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
   return (
     <div ref={box} className="chart-box">
       <ScrubChart
-        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: [top, base] }}
+        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: [[top, base]] }}
         label={msg("period.chartA11y", { label: kind === "month" ? msg("period.dayOfMonth") : msg("period.monthOfYear") })}
         readout={(i) => {
           const o = items[i];

@@ -12,12 +12,12 @@ import { KeyValues } from "../../ui/Measure";
 import { Failed, Skeleton } from "../../ui/States";
 import { GRID_ON_V } from "../../../shared/power";
 
-interface Metric { id: string; key: string; chip: MessageId; name: MessageId; unit: "volts" | "%" | "°C"; range?: [number, number]; offBelow?: number; decimals?: 1 }
+interface Metric { id: string; key: string; chip: MessageId; wide?: MessageId; name: MessageId; unit: "volts" | "%" | "°C"; range?: [number, number]; offBelow?: number; decimals?: 1 }
 const METRICS: Metric[] = [
   { id: "soc", key: "SOC", chip: "common.charge", name: "trend.batteryCharge", unit: "%", range: [0, 100] },
   { id: "grid", key: "GridVoltageL1", chip: "common.grid", name: "trend.gridVoltage", unit: "volts", range: [0, 260], offBelow: GRID_ON_V },
   { id: "bv", key: "BatteryVoltage", chip: "common.battery", name: "trend.batteryVoltage", unit: "volts", decimals: 1 },
-  { id: "temp", key: "AC Temperature", chip: "trend.tempShort", name: "trend.inverterTemp", unit: "°C" },
+  { id: "temp", key: "AC Temperature", chip: "trend.tempShort", wide: "common.temperature", name: "trend.inverterTemp", unit: "°C" },
 ];
 const KEYS = [...METRICS.map((m) => m.key), "Temperature- Battery"];
 const RANGES = [[1, "trend.lastDay"], [7, "trend.lastWeek"], [30, "trend.lastMonth"]] as const;
@@ -42,9 +42,11 @@ export function TrendsTab({ sn }: { sn: string }) {
 
   return (
     <>
-      <Segmented label={msg("common.period")} options={RANGES.map(([days, label]) => [days, msg(label)] as const)} value={days} onChange={setDays} className="span-all" />
       <Card className="span-all">
-        <Segmented label={msg("trend.metric")} options={METRICS.map((x) => [x.id, msg(x.chip)] as const)} value={id} onChange={setId} className="is-quiet" />
+        <div className="chart-controls">
+          <Segmented label={msg("trend.metric")} options={METRICS.map((x) => [x.id, x.wide ? <><span className="label-wide">{msg(x.wide)}</span><span className="label-narrow">{msg(x.chip)}</span></> : msg(x.chip)] as const)} value={id} onChange={setId} className="is-quiet" />
+          <Segmented label={msg("common.period")} options={RANGES.map(([days, label]) => [days, msg(label)] as const)} value={days} onChange={setDays} className="is-quiet" />
+        </div>
         {!data ? (error ? <Failed retry={reload} /> : <Skeleton height={260} />) : (
           <>
             <TrendChart name={name} unit={unit} points={(s(m.key)?.points ?? []).map((p) => ({ t: p.t, v: p.avg }))} fmt={(v) => (m.decimals ? k1 : k0).format(v)} days={days} range={m.range} offBelow={m.offBelow} />

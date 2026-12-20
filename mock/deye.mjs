@@ -1,8 +1,8 @@
 /* A stand-in for the Deye Open API, for local development, the Workers-runtime tests and
    the browser tests. It answers the calls the station makes with one made-up building:
    a three-phase hybrid inverter, a 60 kWh battery, mains off 06:00–08:00 and 18:00–22:00
-   Kyiv time, readings published every 3 minutes. Everything is a function of time, so
-   any two answers agree. Plain JavaScript: it runs as a Worker and under Node. */
+   Kyiv time (MOCK_OUTAGES changes that), readings published every 3 minutes. Everything
+   is a function of time, so any two answers agree. Plain JavaScript: it runs as a Worker and under Node. */
 
 const STEP_S = 180;
 const CAP_KWH = 60;
@@ -14,7 +14,10 @@ const MOCK_TOKEN = "mock-token";
 const HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" });
 const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
 const hourAt = (ts) => Number(HOUR.format(ts * 1000));
-const offMains = (ts) => { const h = hourAt(ts); return (h >= 6 && h < 8) || (h >= 18 && h < 22); };
+/* Hours without mains, Kyiv time. Under Node, MOCK_OUTAGES replaces them (e.g. "0-3,18-22")
+   to see an outage on screen at any hour. */
+const OUTAGES = (globalThis.process?.env?.MOCK_OUTAGES ?? "6-8,18-22").split(",").map((r) => r.split("-").map(Number));
+const offMains = (ts) => { const h = hourAt(ts); return OUTAGES.some(([from, to]) => h >= from && h < to); };
 const loadW = (ts) => Math.round(900 + 500 * Math.sin(ts / 5400) + 200 * Math.sin(ts / 700));
 
 /** Battery charge (%) at `ts`, simulated from 24 h before in 3-minute steps. */

@@ -23,6 +23,18 @@ describe("forecast off mains", () => {
     expect(f.empty?.from.hours).toBeCloseTo(2.5, 5);
   });
 
+  it("says only \"longer than four days\" past the horizon", () => {
+    const f = forecast({ ...base, capKwh: 60, avgBattW: 400, highBattW: 700, loadW: 400, gridOn: false });  // 30 kWh: 43 h – 75 h
+    expect(f.empty?.from).toMatchObject({ hours: expect.closeTo(42.9, 1) });
+    expect(f.empty?.from.beyond).toBeUndefined();
+    const slow = forecast({ ...base, capKwh: 60, avgBattW: 200, highBattW: 300, loadW: 200, gridOn: false });  // 100 h – 150 h
+    expect(slow.empty?.from).toEqual({ hours: 96, at: expect.any(Number), beyond: true });
+    expect(slow.empty?.to.beyond).toBe(true);
+    const open = forecast({ ...base, capKwh: 60, avgBattW: 250, highBattW: 500, loadW: 250, gridOn: false });  // 60 h – 120 h
+    expect(open.empty?.from.beyond).toBeUndefined();
+    expect(open.empty?.to).toMatchObject({ hours: 96, beyond: true });
+  });
+
   it("says nothing when the charge is at the cutoff already, or the battery is idle", () => {
     expect(forecast({ ...base, soc: 10, avgBattW: 2000, highBattW: 2000, loadW: 2000, gridOn: false }).empty).toBeUndefined();
     expect(forecast({ ...base, avgBattW: 20, highBattW: 20, loadW: 20, gridOn: false }).empty).toBeUndefined();
@@ -34,6 +46,12 @@ describe("forecast on mains", () => {
     const f = forecast({ ...base, avgBattW: -2000, highBattW: null, loadW: 1000, gridOn: true });
     expect(f.full?.hours).toBeCloseTo(2, 5);
     expect(f.reserve?.hours).toBeCloseTo(5, 5);
+  });
+
+  it("gives a reserve past the horizon as \"beyond\", and no full time beyond two days", () => {
+    const f = forecast({ ...base, capKwh: 60, avgBattW: -60, highBattW: null, loadW: 200, gridOn: true });
+    expect(f.reserve).toMatchObject({ hours: 96, beyond: true });
+    expect(f.full).toBeUndefined();  // 24 kWh at 60 W: 400 h
   });
 
   it("gives no answer without a capacity or a charge", () => {

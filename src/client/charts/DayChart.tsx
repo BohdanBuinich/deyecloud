@@ -13,16 +13,17 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 const GAP_S = 15 * 60; // samples further apart than this break the charge line
 
 export function DayChart({ model, samples, slots: { starts, hours, end }, now }: { model: DayModel; samples: Sample[]; slots: { starts: number[]; hours: number[]; end: number }; now: number }) {
-  const { t: msg, format: { z1, axisN } } = useI18n();
+  const { t: msg, format: { kwh, axisN } } = useI18n();
   const uid = useId().replace(/:/g, "");
   const [box, width] = useWidth<HTMLDivElement>(340);
 
   /* Geometry: the plot is drawn at the container's real width. */
   const w = Math.max(280, width), roomy = w >= 560;
   const n = starts.length, x0 = 30, x1 = w - 4, slot = (x1 - x0) / n;
-  const socTop = 18, socH = roomy ? 76 : 48;
-  const useTop = socTop + socH + 30, base = useTop + (roomy ? 132 : 76);
+  const socTop = 26, socH = roomy ? 76 : 48;
+  const useTop = socTop + socH + 36, base = useTop + (roomy ? 132 : 76);
   const h = base + 24;
+  const plots = [[socTop, socTop + socH], [useTop, base]] as [number, number][];
 
   const x = (t: number) => {
     if (t <= starts[0]) return x0;
@@ -54,7 +55,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
     return `${hhmm(o.from)}–${o.to > now ? hhmm(now) : o.to >= end ? "24:00" : hhmm(o.to)}`;
   };
   const slots: (Slot | null)[] = model.hours.map((o) => o.future ? null : {
-    text: `${range(o.h)}: ${o.state === "none" ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: z1(o.grid + o.batt), grid: z1(o.grid), battery: z1(o.batt) })}${o.socB != null ? msg("day.chargeA11y", { charge: Math.round(o.socB) }) : ""}.`,
+    text: `${range(o.h)}: ${o.state === "none" ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(o.grid + o.batt), grid: kwh(o.grid), battery: kwh(o.batt) })}${o.socB != null ? msg("day.chargeA11y", { charge: Math.round(o.socB) }) : ""}.`,
     dotY: o.socB != null ? ySoc(o.socB) : null,
   });
   const lastIdx = slots.reduce((a, s, i) => (s ? i : a), -1);
@@ -68,11 +69,11 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
   return (
     <div ref={box} className="chart-box">
       <ScrubChart
-        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: [socTop, base] }}
+        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: plots }}
         label={msg("day.chartA11y")}
         readout={(i) => {
           const o = model.hours[i];
-          return <EnergyReadout title={range(i) + (o.to > now ? msg("day.currentHour") : "")} aside={<SocPill from={o.socA} to={o.socB} />} grid={o.grid} batt={o.batt} none={o.state === "none"} fmt={z1} />;
+          return <EnergyReadout title={range(i) + (o.to > now ? msg("day.currentHour") : "")} aside={<SocPill from={o.socA} to={o.socB} />} grid={o.grid} batt={o.batt} none={o.state === "none"} fmt={kwh} />;
         }}
       >
         {(sel) => (
@@ -87,8 +88,8 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
               <rect key={`${k}-${j}`} className={s.on === false ? "band-off" : "band-none"} x={x(s.from)} y={y} width={Math.max(x(s.to) - x(s.from), 1.5)} height={hh}
                 fill={s.on === false ? undefined : `url(#hatch-${uid})`} />
             )))}
-            <text className="plot-title" x={x0} y={10}>{msg("chart.chargeAxis")}</text>
-            <text className="plot-title" x={x0} y={useTop - 9}>{msg("chart.usageAxis")}</text>
+            <text className="plot-title" x={0} y={12}>{msg("chart.chargeAxis")}</text>
+            <text className="plot-title" x={0} y={useTop - 12}>{msg("chart.usageAxis")}</text>
             {[[ySoc(100), "100"], [ySoc(0), "0"], [yUse(maxE), axisN.format(maxE)], [base, "0"]].map(([y, t], k) => (
               <g key={k}>
                 <line className={`grid-line${t === "0" ? " is-base" : ""}`} x1={x0} x2={x1} y1={y} y2={y} />
@@ -104,13 +105,13 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
                 <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} grid={o.grid} batt={o.batt} />
               </g>
             ))}
-            {nowX != null && <line className="now-line" x1={nowX} x2={nowX} y1={socTop - 2} y2={base} />}
+            {nowX != null && plots.map(([y1, y2]) => <line key={y1} className="now-line" x1={nowX} x2={nowX} y1={y1} y2={y2} />)}
           </>
         )}
       </ScrubChart>
       <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ["off", msg("chart.outage")], ["line", msg("chart.charge")]]} />
       <DataTable summary={msg("day.table")} head={[msg("day.hour"), msg("day.gridEnergy"), msg("day.batteryEnergy"), msg("common.charge")]}
-        rows={model.hours.filter((o) => !o.future).map((o) => [hhmm(o.from), o.state === "none" ? "—" : z1(o.grid), o.state === "none" ? "—" : z1(o.batt), o.socB != null ? `${Math.round(o.socB)}%` : "—"])} />
+        rows={model.hours.filter((o) => !o.future).map((o) => [hhmm(o.from), o.state === "none" ? "—" : kwh(o.grid), o.state === "none" ? "—" : kwh(o.batt), o.socB != null ? `${Math.round(o.socB)}%` : "—"])} />
     </div>
   );
 }

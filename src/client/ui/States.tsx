@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./Icon";
 /** A placeholder block while data loads. */
 export function Skeleton({ height = 180 }: { height?: number }) {
   const { t: msg } = useI18n();
-  return <div className="skeleton" style={{ blockSize: height }} aria-label={msg("common.loading")} role="progressbar" />;
+  return <div className="skeleton" style={{ blockSize: `${height}px` }} aria-label={msg("common.loading")} role="progressbar" />;
 }
 
 export function LoadingCard({ height }: { height?: number }) {

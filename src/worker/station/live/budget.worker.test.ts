@@ -21,6 +21,11 @@ describe("Free-plan cost of pages", () => {
       const sql = (s as unknown as { sql: Sql }).sql;
       const now = Math.floor(Date.now() / 1000);
       for (let t = now - 20 * 3600; t < now - 600; t += 60) sql.run("INSERT OR IGNORE INTO samples (ts, use_power, grid_power, batt_power, soc, grid_v) VALUES (?, 900, 900, 0, 80, 230)", t);
+      // Months of outages behind it: a page must not pay for the whole history.
+      for (let i = 0; i < 1000; i++) {
+        const start = now - 21 * 3600 - (1000 - i) * 3600;
+        sql.run("INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)", start, start + 1800, i % 2);
+      }
     });
     await runDurableObjectAlarm(stationStub());
     const date = dayAt(Date.now() / 1000, "Europe/Kyiv"), after = Math.floor(Date.now() / 1000) - 120;

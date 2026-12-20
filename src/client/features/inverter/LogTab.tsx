@@ -34,13 +34,13 @@ export function LogTab({ active, ended }: { active: AlertItem[]; ended: AlertIte
 
   return (
     <>
-      <Segmented label={msg("log.filter")} options={FILTERS.map(([id, label]) => [id, msg(label)] as const)} value={filter} onChange={setFilter} className="span-all" />
+      <Segmented label={msg("log.filter")} options={FILTERS.map(([id, label]) => [id, msg(label)] as const)} value={filter} onChange={setFilter} />
       {!data ? (error ? <FailedCard text={msg("log.loadFailed")} retry={reload} /> : <LoadingCard />) : null}
       {data && !rows.length && <Card><Empty icon="check">{msg(EMPTY[filter])}</Empty></Card>}
       {[...byDay].map(([d, list]) => {
         const rel = relDay(d);
         return (
-          <Card key={d} title={rel} aside={rel !== dayLabel(d) ? dayLabel(d) : undefined} className="span-all">
+          <Card key={d} title={rel} aside={rel !== dayLabel(d) ? dayLabel(d) : undefined}>
             <ul className="log">
               {list.map((x, i) => (
                 <li key={`${x.at}-${i}`}>
@@ -53,7 +53,7 @@ export function LogTab({ active, ended }: { active: AlertItem[]; ended: AlertIte
           </Card>
         );
       })}
-      <p className="hint span-all">{msg("log.help")}</p>
+      <p className="hint">{msg("log.help")}</p>
     </>
   );
 }

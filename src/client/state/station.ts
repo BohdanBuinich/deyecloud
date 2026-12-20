@@ -1,5 +1,5 @@
 /* The one station link of this page, started at once (it needs no session), told when
-   the page hides, shows or comes back online. */
+   the page hides, shows, goes offline or comes back online. */
 import { holdingQuery, LIVE_PATH, STATUS_PATH } from "../../shared/contract";
 import { BUILD } from "../../shared/build";
 import { get } from "../api/http";
@@ -33,14 +33,17 @@ export const station = new StationLink({
 export function startStation(): () => void {
   const visibility = () => { if (document.hidden) station.hide(); else station.show(); };
   const online = () => station.retryNow();
+  const offline = () => station.check();
   station.start();
   document.addEventListener("visibilitychange", visibility);
   window.addEventListener("pageshow", visibility);
   window.addEventListener("online", online);
+  window.addEventListener("offline", offline);
   return () => {
     document.removeEventListener("visibilitychange", visibility);
     window.removeEventListener("pageshow", visibility);
     window.removeEventListener("online", online);
+    window.removeEventListener("offline", offline);
     station.stop();
   };
 }

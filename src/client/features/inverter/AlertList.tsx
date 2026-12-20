@@ -48,7 +48,7 @@ export function AlertsCard({ live, alarmsKnown, alerts, ended, now, openLog }: {
     </button>
   );
   return (
-    <Card title={msg("common.alerts")} aside={count || undefined} className="span-all">
+    <Card title={msg("common.alerts")} aside={count || undefined} className="overview-alerts">
       {!live ? <Empty icon="offline">{msg("alarm.stale")}</Empty>
         : alerts.length ? <ul className="alerts">{alerts.map((a, i) => <AlertRow key={a.id} a={a} now={now} open={i === 0} />)}</ul>
         : alarmsKnown && (

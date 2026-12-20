@@ -32,9 +32,15 @@
 .tile-value { font: 700 var(--text-xl)/1.05 var(--font-display); letter-spacing: -.03em; }
 .tile-caption { font-size: var(--text-xs); line-height: 1.35; color: var(--ink-2); }
 
-/* Key / value grid */
-.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s-2); }
-.kv > div { min-inline-size: 0; padding: var(--s-3) 14px; border-radius: var(--r-sm); background: var(--surface-2); }
+/* Key / value grid: rows that are always full. Two columns; in a wide card three,
+   or all four in one row when there are exactly four. */
+.kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.kv:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 520px) {
+  .kv:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kv:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.kv > div { min-inline-size: 0; display: flex; flex-direction: column; justify-content: space-between; padding: var(--s-3) 14px; border-radius: var(--r-sm); background: var(--surface-2); }
 .kv dt { font-size: var(--text-xs); color: var(--ink-2); }
 .kv dd { margin-block-start: 2px; font: 700 var(--text-lg)/1.2 var(--font-display); }
 

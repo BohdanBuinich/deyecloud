@@ -6,7 +6,7 @@ import { dayModel } from "../../../shared/power";
 import { hourSlotsOf, today } from "../../domain/format";
 import { DayChart } from "../../charts/DayChart";
 import { Card } from "../../ui/Card";
-import { Empty, Skeleton, Notice } from "../../ui/States";
+import { Empty, LoadingCard, Skeleton, Notice } from "../../ui/States";
 import { DailyEnergyTotals, DayTiles } from "../day/DaySummary";
 import { PowerFlow } from "./PowerFlow";
 import { StatusHero, type Pending } from "./StatusHero";
@@ -30,6 +30,8 @@ function TodayCard({ day, now }: { day: Day | null; now: number }) {
 
 export function NowScreen({ s, now, pending, onRetry, day }: { s: NowState; now: number; pending: Pending; onRetry: () => void; day: Day | null }) {
   const { t: msg } = useI18n();
+  // The first visit, before any answer: keep the places of the cards to come.
+  const connecting = s.kind === "empty" && pending === "connecting";
   return (
     <div className="layout-now">
       <div className="col">
@@ -38,8 +40,10 @@ export function NowScreen({ s, now, pending, onRetry, day }: { s: NowState; now:
           <Notice tone="low"><b>{msg("now.inverterFault")}</b>{msg("now.chargeUncertain")}</Notice>
         )}
         {pending !== "offline" && <PowerFlow s={s} />}
+        {connecting && <LoadingCard height={260} />}
       </div>
-      {s.kind !== "empty" && <div className="col"><TodayCard day={day} now={now} /></div>}
+      {s.kind !== "empty" ? <div className="col"><TodayCard day={day} now={now} /></div>
+        : connecting && <div className="col"><LoadingCard height={420} /></div>}
     </div>
   );
 }

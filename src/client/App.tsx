@@ -71,7 +71,7 @@ export default function App() {
   // Building data never waits for the session; only the Inverter tab does.
   const needsPin = tab === "inverter" && !operator;
   const pending = status ? null : offline ? "offline" : conn === "connecting" ? "connecting" : null;
-  const screen = needsPin ? <PinScreen onDone={() => { setRole("operator"); toast("auth.signedIn"); }} onCancel={() => go("now")} />
+  const screen = needsPin ? <PinScreen onDone={() => { setRole("operator"); toast("auth.signedIn"); }} />
     : tab === "inverter" ? <InverterScreen now={now} onLogout={() => void logout()} onSettings={(x) => setSettings(x)} />
     : tab === "history" ? <HistoryScreen now={now} rate={operator ? settings?.rate ?? null : null} today={day} />
     : <NowScreen s={s} now={now} pending={pending} onRetry={() => station.retryNow()} day={day} />;

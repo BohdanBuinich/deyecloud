@@ -53,29 +53,31 @@
 .segmented button:hover:not([aria-pressed="true"]) { color: var(--ink); }
 .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 /* Quiet variant inside a card */
-.segmented.is-quiet { border: 0; background: var(--surface-2); margin-block-end: var(--s-3); }
+.segmented.is-quiet { border: 0; background: var(--surface-2); }
 .segmented.is-quiet button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
-@container (max-width: 330px) {
-  .segmented.is-fill.is-quiet { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 /* Stepper: ‹ title › */
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .stepper b { font: 650 var(--text-lg)/1.25 var(--font-display); text-align: center; }
 
-/* Section tabs (inverter): keep every destination visible on narrow screens */
+/* Section tabs (inverter): one row that never wraps; it scrolls sideways only when
+   the labels cannot fit (very narrow phones). */
 .sections {
-  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  display: flex; gap: 4px; padding: 4px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--surface);
 }
+.sections::-webkit-scrollbar { display: none; }
 .sections button {
   flex: 1 0 auto;
   min-block-size: var(--tap); padding: 0 var(--s-3);
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: var(--r-sm); background: none;
   color: var(--ink-2); font-weight: 600; font-size: var(--text-sm); white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
+.sections button:hover:not([aria-current="true"]) { color: var(--ink); }
 .sections button[aria-current="true"] { background: var(--ink); color: var(--bg); }
 .badge {
   min-inline-size: 18px; block-size: 18px; padding: 0 5px;
@@ -84,10 +86,6 @@
   background: var(--tone-fill); color: #fff;
   font: 700 var(--text-2xs)/1 var(--font-display);
 }
-
-/* Toolbar above the inverter sections */
-.toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; }
-.toolbar-actions { display: flex; align-items: center; gap: var(--s-1); }
 
 /* Theme menu */
 .menu-anchor { position: relative; }

@@ -2,14 +2,26 @@
    Colours: grid = green, battery = amber, no-mains = amber tint, missing = hatch. */
 
 .chart-box { min-inline-size: 0; margin-block-start: var(--s-4); }
+
+/* Choices above a chart (what and over which period): side by side in a wide card,
+   one under the other in a narrow one. */
+.chart-controls { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-block-end: var(--s-3); }
+.chart-controls > :first-child { flex: 2 1 300px; }
+.chart-controls > :last-child { flex: 1 1 220px; }
+/* A label shortened only where the card is narrow ("Темп." / "Температура"). */
+.chart-controls .label-wide { display: none; }
+@container (min-width: 720px) {
+  .chart-controls .label-wide { display: inline; }
+  .chart-controls .label-narrow { display: none; }
+}
 .chart { margin: 0; }
 
 /* Readout: fixed shape so the card never jumps while scrubbing */
-.readout { min-block-size: 112px; display: grid; gap: 6px; align-content: start; padding: var(--s-3) 14px; border-radius: var(--r-md); background: var(--surface-2); }
+.readout { display: grid; gap: 6px; align-content: start; padding: var(--s-3) 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .readout-top { min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .readout-title { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--text-sm) var(--font-text); color: var(--ink-2); }
 .readout-title .i { inline-size: 15px; block-size: 15px; }
-.readout-value { font: 700 1.75rem/1 var(--font-display); letter-spacing: -.03em; }
+.readout-value { min-block-size: 1.75rem; font: 700 1.75rem/1 var(--font-display); letter-spacing: -.03em; }
 .readout-value small { font-size: .5em; }
 .readout-none { font-size: var(--text-lg); color: var(--ink-3); font-weight: 600; letter-spacing: 0; }
 .readout-keys { display: flex; flex-wrap: wrap; gap: 2px var(--s-5); font-size: var(--text-sm); color: var(--ink-2); }

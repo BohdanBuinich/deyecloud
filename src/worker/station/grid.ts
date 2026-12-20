@@ -30,6 +30,11 @@ const DECISIVE = `(grid_v IS NOT NULL OR ABS(grid_power) > ${FLOW_W} OR batt_pow
 
 const toSpan = (r: Row): GridSpan => ({ from: r.start, to: r.end, on: r.on_grid === 1 });
 
+/** Spans reaching past a time (bound three times): spans never overlap, so these are the
+ *  last one to start at or before it and every later one, found through the key rather
+ *  than by reading the whole history. */
+const REACHING = "start >= COALESCE((SELECT MAX(start) FROM grid_spans WHERE start <= ?), ?) AND end > ?";
+
 /** Rebuilds the spans from `fromTs` with the newest sample holding until `now`.
  *  Returns the station days whose outage minutes it recomputed. */
 export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string): string[] {
@@ -40,7 +45,8 @@ export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string):
     const fresh: GridSpan[] = spans(rows, now).filter((s): s is GridSpan => s.on != null);
 
     let deleteFrom = cut;
-    const covering = anchor && sql.one<Row>("SELECT * FROM grid_spans WHERE start < ? AND end >= ? ORDER BY start DESC LIMIT 1", cut, cut);
+    const before = anchor && sql.one<Row>("SELECT * FROM grid_spans WHERE start < ? ORDER BY start DESC LIMIT 1", cut);
+    const covering = before && before.end >= cut ? before : null;
     if (covering) {
       if (fresh[0]?.from === cut && fresh[0].on === (covering.on_grid === 1)) { fresh[0].from = covering.start; deleteFrom = covering.start; }
       else sql.run("UPDATE grid_spans SET end = ? WHERE start = ?", cut, covering.start);
@@ -71,7 +77,7 @@ function rollUp(sql: Sql, day: string, zone: string) {
 }
 
 function clipped(sql: Sql, from: number, to: number): GridSpan[] {
-  return sql.all<Row>("SELECT * FROM grid_spans WHERE end > ? AND start < ? ORDER BY start", from, to)
+  return sql.all<Row>(`SELECT * FROM grid_spans WHERE ${REACHING} AND start < ? ORDER BY start`, from, from, from, to)
     .map((r) => ({ from: Math.max(r.start, from), to: Math.min(r.end, to), on: r.on_grid === 1 }));
 }
 
@@ -133,7 +139,7 @@ export function powerSummary(sql: Sql, now: number, alarms: { level: number }[])
 
 /** Mains lost and restored since `fromTs`, newest first. A restore carries how long mains was off. */
 export function gridEvents(sql: Sql, fromTs: number): PowerEvent[] {
-  const known = sql.all<Row>("SELECT * FROM grid_spans WHERE end > ? ORDER BY start", fromTs).map(toSpan);
+  const known = sql.all<Row>(`SELECT * FROM grid_spans WHERE ${REACHING} ORDER BY start`, fromTs, fromTs, fromTs).map(toSpan);
   const events: PowerEvent[] = [];
   for (let i = 1; i < known.length; i++) {
     const a = known[i - 1], b = known[i];

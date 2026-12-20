@@ -50,7 +50,7 @@ export function TrendChart({ name, unit, points, fmt, days, range, offBelow }: {
     <div ref={box} className="chart-box">
       <ScrubChart
         slots={points.map((p) => ({ text: `${whenText(p.t)}: ${name.toLowerCase()} ${fmt(p.v)} ${unit}.`, dotY: y(p.v) }))}
-        initial={n - 1} geo={{ w, h, x0, slot, cursor: [top, base] }}
+        initial={n - 1} geo={{ w, h, x0, slot, cursor: [[top, base]] }}
         label={msg("trend.chartA11y", { metric: name })}
         readout={(i) => {
           const p = points[i], off = offBelow != null && p.v < offBelow;

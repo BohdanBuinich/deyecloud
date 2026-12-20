@@ -21,7 +21,7 @@
    | `APP_PIN` | A random 6–8 digit PIN for operators. Residents do not use it. |
    | `SESSION_SECRET` | An independent secret of at least 32 characters. Generate one with `openssl rand -hex 32`. |
 
-3. Run `npm run dev` and open [http://127.0.0.1:5174](http://127.0.0.1:5174). The local station collects from a mock Deye ([`mock/`](mock/)) with a made-up building, so the Deye values in `.dev.vars` may be placeholders. To work against the real Deye, run `DEYE_BASE_URL=https://eu1-developer.deyecloud.com/v1.0 npm run dev` with real values. The station starts collecting within a second of its first request and then every minute; **Зараз** updates without a reload.
+3. Run `npm run dev` and open [http://127.0.0.1:5174](http://127.0.0.1:5174). The local station collects from a mock Deye ([`mock/`](mock/)) with a made-up building, so the Deye values in `.dev.vars` may be placeholders. To work against the real Deye, run `DEYE_BASE_URL=https://eu1-developer.deyecloud.com/v1.0 npm run dev` with real values. The station starts collecting within a second of its first request and then every minute; **Зараз** updates without a reload. The mock building has no mains 06:00–08:00 and 18:00–22:00 Kyiv time; to see an outage at another hour, set the hours, e.g. `MOCK_OUTAGES=0-3,18-22 npm run dev`.
 4. Select **Інвертор**, enter the PIN, and compare the observation time and charge with Deye Cloud. Open a private window and confirm **Зараз** and **Історія** are public and **Інвертор** requires the PIN.
 
 The local station keeps its own SQLite storage under `.cloudflare/state`. Delete that folder to start over.

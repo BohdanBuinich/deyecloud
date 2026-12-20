@@ -1,4 +1,25 @@
-/* Inverter: alerts, vitals, phase tables, battery health, device, log, poll. */
+/* Inverter: the header, alerts, vitals, phase tables, battery health, device, log, poll. */
+
+/* Header: section tabs and the link state with settings and sign-out. Wide: one row,
+   tabs first. Narrow: the state above, the tabs full width below (wrap-reverse). */
+.inverter-head {
+  container-type: inline-size;
+  display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+}
+.inverter-head .sections { flex: 0 1 auto; min-inline-size: 0; }
+.inverter-tools { flex: 1 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); }
+.inverter-tools .pill { margin-inline-end: auto; }
+@container (min-width: 720px) {
+  .inverter-tools .pill { margin-inline-end: var(--s-2); }
+}
+@container (max-width: 719px) {
+  .inverter-head .sections { flex-basis: 100%; }
+  .inverter-head .sections button { padding-inline: var(--s-2); }
+}
+@container (max-width: 359px) {
+  .inverter-head .sections button { padding-inline: var(--s-1); }
+}
 
 /* Alerts */
 .alerts { display: grid; gap: var(--s-2); }
@@ -29,8 +50,11 @@
 .all-clear b { font-weight: 650; }
 .all-clear span:not(.alert-icon) { font-size: var(--text-sm); color: var(--ink-2); }
 
-/* Vitals: two by two, one column in a narrow card */
-.vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--s-2); }
+/* Vitals: four, two by two; in one row when the card is wide enough, in one column
+   when it is too narrow for a label such as "Навантаження" */
+.vitals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+@container (min-width: 720px) { .vitals { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 300px) { .vitals { grid-template-columns: minmax(0, 1fr); } }
 .vital { min-inline-size: 0; display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .vital-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
 .vital-label .i { inline-size: 16px; block-size: 16px; color: var(--ink-3); }
@@ -90,7 +114,9 @@
 }
 .all-points > summary .i { transition: transform var(--t-fast) var(--ease); }
 .all-points[open] > summary .i { transform: rotate(90deg); }
-.point-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--s-4); margin-block-start: var(--s-2); }
+/* Groups flow down columns (each group whole), so a long group leaves no hole beside it. */
+.point-groups { columns: 260px; column-gap: var(--s-6); margin-block-start: var(--s-2); }
+.point-groups > section { break-inside: avoid; padding-block-end: var(--s-4); }
 .point-groups h4 { margin-block-end: 4px; font-size: var(--text-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
 .point-groups dl > div { display: flex; justify-content: space-between; gap: var(--s-3); padding-block: 6px; border-block-end: 1px solid var(--line); font-size: var(--text-sm); }
 .point-groups dt { min-inline-size: 0; color: var(--ink-2); overflow-wrap: anywhere; }

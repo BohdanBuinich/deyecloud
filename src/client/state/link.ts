@@ -129,6 +129,13 @@ export class StationLink {
     }
   }
 
+  /** The device reports it lost the network: ping now, so a dead socket is noticed
+   *  within 8 s rather than at the next heartbeat, up to 33 s later. */
+  check(): void {
+    const ws = this.socket;
+    if (ws && this.socketLive && ws.readyState === OPEN) this.ping(ws);
+  }
+
   /** The network came back, or the person asked to try now. */
   retryNow(): void {
     if (this.stopped || this.paused) return;

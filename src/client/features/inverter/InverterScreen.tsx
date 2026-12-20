@@ -46,25 +46,25 @@ export function InverterScreen({ now, onLogout, onSettings }: { now: number; onL
 
   return (
     <div className="layout-inverter">
-      <div className="toolbar">
-        {model ? <Pill icon={live ? "check" : "offline"} tone={live ? "ok" : "stale"}>{live ? msg("inverter.online") : msg("inverter.offline")} · {hhmm(model.collectedAt)}</Pill> : <span />}
-        <span className="toolbar-actions">
+      <header className="inverter-head">
+        <nav className="sections" aria-label={msg("inverter.navigation")}>
+          {SECTIONS.map((k) => (
+            <button key={k} type="button" aria-current={section === k ? "true" : undefined}
+              onClick={() => setSection(k)}>
+              {msg(`common.${k}`)}
+              {k === "overview" && alertCount > 0 && <>
+                <span className="badge" data-tone={faults ? "low" : "batt"} aria-hidden="true">{alertCount}</span>
+                <span className="sr">{msg("alarm.activeCountPrefix")}{alertCount}</span>
+              </>}
+            </button>
+          ))}
+        </nav>
+        <div className="inverter-tools">
+          {model && <Pill icon={live ? "check" : "offline"} tone={live ? "ok" : "stale"}>{live ? msg("inverter.online") : msg("inverter.offline")} · {hhmm(model.collectedAt)}</Pill>}
           <button type="button" className="icon-btn" aria-label={msg("common.settings")} aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>
           <button type="button" className="btn-link" onClick={onLogout}><Icon name="lock" />{msg("auth.signOut")}</button>
-        </span>
-      </div>
-      <nav className="sections" aria-label={msg("inverter.navigation")}>
-        {SECTIONS.map((k) => (
-          <button key={k} type="button" aria-current={section === k ? "true" : undefined}
-            onClick={() => setSection(k)}>
-            {msg(`common.${k}`)}
-            {k === "overview" && alertCount > 0 && <>
-              <span className="badge" data-tone={faults ? "low" : "batt"} aria-hidden="true">{alertCount}</span>
-              <span className="sr">{msg("alarm.activeCountPrefix")}{alertCount}</span>
-            </>}
-          </button>
-        ))}
-      </nav>
+        </div>
+      </header>
       <div key={section} className={`section-body is-${model ? section : "loading"}`}>{body}</div>
       {section === "overview" && <PollButton onPolled={polled} />}
       {settingsOpen && <SettingsSheet measuredCap={health?.capKwh ?? null} onClose={() => setSettingsOpen(false)} onSaved={onSettings} />}

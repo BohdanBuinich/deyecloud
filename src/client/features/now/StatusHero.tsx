@@ -44,6 +44,9 @@ function ForecastFact({ s }: { s: NowState }) {
   if (s.gridOn === false) {
     if (f.empty) {
       const { from, to } = f.empty;
+      // Past the horizon there is no honest number, only "longer than".
+      if (to.beyond) return <Fact icon="battery" label={msg("now.lastsFor")} value={msg("now.moreThan", { duration: dur(from.hours * 60) })}
+        note={msg("now.downToCutoff", { cutoff: s.cutoffSoc })} />;
       if (to.hours > LONG_H) {
         // A clock time a day or more away reads as today: give hours instead.
         const [a, b] = [Math.round(from.hours), Math.round(to.hours)];
@@ -59,8 +62,9 @@ function ForecastFact({ s }: { s: NowState }) {
     }
     return <Fact icon="battery" label={msg("flow.fromBattery")} value={s.battW != null && s.battW > 30 ? kwText(s.battW) : "—"} note={msg("now.noEstimate")} />;
   }
-  if (f.full) return <Fact icon="up" label={msg("now.fullAt")} value={`${ABOUT}${hhmm(f.full.at)}`} note={f.reserve ? msg("now.reserveEstimate", { duration: dur(f.reserve.hours * 60) }) : undefined} />;
-  if (f.reserve) return <Fact icon="battery" label={msg("now.reserve")} value={`${ABOUT}${dur(f.reserve.hours * 60)}`} note={msg("now.atCurrentUsage")} />;
+  const reserve = f.reserve && (f.reserve.beyond ? msg("now.moreThan", { duration: dur(f.reserve.hours * 60) }) : `${ABOUT}${dur(f.reserve.hours * 60)}`);
+  if (f.full) return <Fact icon="up" label={msg("now.fullAt")} value={`${ABOUT}${hhmm(f.full.at)}`} note={reserve ? msg("now.reserveEstimate", { duration: reserve }) : undefined} />;
+  if (reserve) return <Fact icon="battery" label={msg("now.reserve")} value={reserve} note={msg("now.atCurrentUsage")} />;
   return <Fact icon="battery" label={msg("common.battery")} value={s.soc != null && s.soc >= 99 ? msg("now.full") : msg("now.standby")} />;
 }
 
@@ -126,7 +130,7 @@ export function StatusHero({ s, now, pending, onRetry }: { s: NowState; now: num
         <ForecastFact s={s} />
       </div>
       {s.tone === "low" && (
-        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {s.forecast.empty ? msg("now.lowChargeEta", { approx: ABOUT, time: hhmm(s.forecast.empty.from.at) }) : msg("now.saveEnergy")}</span></p>
+        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {s.forecast.empty && !s.forecast.empty.from.beyond ? msg("now.lowChargeEta", { approx: ABOUT, time: hhmm(s.forecast.empty.from.at) }) : msg("now.saveEnergy")}</span></p>
       )}
     </section>
   );

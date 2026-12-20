@@ -1,4 +1,8 @@
-/* A day's outages and the history rankings. */
+/* History's controls, a day's outages and the history rankings. */
+
+/* History bar: the scale (day / month / year) and the period stepper. One row when
+   there is room, the scale first and the stepper under it when there is not. */
+.history-bar { display: grid; row-gap: var(--s-2); }
 
 .outages { display: grid; }
 .outages li { display: grid; gap: var(--s-2); padding-block: 14px; border-block-start: 1px solid var(--line); }

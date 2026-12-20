@@ -18,7 +18,7 @@ const ERRORS: Record<LoginError, MessageId> = {
   [loginError.notConfigured]: "auth.notConfigured",
 };
 
-export function PinScreen({ onDone, onCancel }: { onDone: (s: Session) => void; onCancel: () => void }) {
+export function PinScreen({ onDone }: { onDone: (s: Session) => void }) {
   const { t: msg } = useI18n();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,7 +80,6 @@ export function PinScreen({ onDone, onCancel }: { onDone: (s: Session) => void; 
         <button type="button" disabled={disabled} onClick={() => type("0")}>0</button>
         <button type="button" className="is-go" aria-label={msg("auth.signIn")} disabled={disabled || pin.length < MIN} onClick={() => void submit()}><Icon name="arrowR" /></button>
       </div>
-      <button type="button" className="btn-link" onClick={onCancel}>{msg("common.cancel")}</button>
     </section>
   );
 }

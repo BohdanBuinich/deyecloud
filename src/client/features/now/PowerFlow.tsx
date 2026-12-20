@@ -1,7 +1,8 @@
 import { useI18n } from "../../i18n/Locale";
 /* Where the power comes from right now: mains and battery into the inverter, the
    inverter into the building. A moving dash shows each live flow; its speed follows
-   the power. Every number is also said in text for screen readers. */
+   the power. Each number appears once: a source's power on its wire, the building's
+   load under the building. Every number is also said in text for screen readers. */
 import type { NowState } from "../../domain/now";
 import { Card } from "../../ui/Card";
 import { SvgIcon, type IconName } from "../../ui/Icon";
@@ -71,12 +72,9 @@ export function PowerFlow({ s }: { s: NowState }) {
         <Node x={270} y={92} r={34} icon="building" on={(loadW ?? 0) > FLOW_W} tone={homeTone} label={msg("flow.building")} />
         {importing && <Amount x={114} y={30} w={gridW} tone="ok" />}
         {battOn && <Amount x={114} y={164} w={battW} tone={battTone} />}
-        {loadW != null && <Amount x={203} y={82} w={loadW} tone={homeTone} />}
+        {loadW != null && <Amount x={270} y={161} w={loadW} tone={homeTone} />}
       </svg>
-      <p className="flow-caption">
-        <span>{caption}</span>
-        <span>{msg("flow.loadPrefix")}<b className="num">{loadW != null ? kwText(loadW) : "—"}</b></span>
-      </p>
+      <p className="flow-caption">{caption}</p>
       <p className="sr">{spoken}</p>
     </Card>
   );

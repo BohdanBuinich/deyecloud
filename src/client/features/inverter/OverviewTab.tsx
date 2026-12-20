@@ -59,8 +59,8 @@ export function OverviewTab({ m, alerts, ended, now, openLog }: { m: InverterMod
   return (
     <>
       <AlertsCard live={m.live} alarmsKnown={m.alarmsKnown} alerts={alerts} ended={ended} now={now} openLog={openLog} />
-      <Card title={msg("common.now")} aside={msg("common.atTime", { time: hhmm(m.collectedAt) })}><Vitals m={m} /></Card>
-      <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")}>
+      <Card title={msg("common.now")} aside={msg("common.atTime", { time: hhmm(m.collectedAt) })} className="overview-now"><Vitals m={m} /></Card>
+      <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")} className="overview-energy">
         <KeyValues rows={[
           { k: msg("common.used"), v: num(m.load.today) },
           { k: msg("common.gridImport"), v: num(m.grid.importToday) },
@@ -68,7 +68,7 @@ export function OverviewTab({ m, alerts, ended, now, openLog }: { m: InverterMod
           { k: msg("inverter.batteryDischarge"), v: num(m.battery.dischargeToday) },
         ]} />
       </Card>
-      <Card className="span-all">
+      <Card className="overview-device">
         <div className="device">
           <span className="device-icon"><Icon name="inverter" /></span>
           <div><b>{m.model}</b><span>{[m.ratedW ? msg("inverter.ratedPower", { power: k0.format(m.ratedW / 1000) }) : null, `SN ${m.sn}`].filter(Boolean).join(" · ")}</span></div>
@@ -79,7 +79,7 @@ export function OverviewTab({ m, alerts, ended, now, openLog }: { m: InverterMod
             {m.groups.map((g) => (
               <section key={g.id}>
                 <h4>{g.title}</h4>
-                <dl>{g.items.map((d, i) => <div key={d.key + i}><dt>{d.key}</dt><dd className="num">{measurement(d.value)}{d.unit && d.unit !== "None" ? <small> {d.unit}</small> : null}</dd></div>)}</dl>
+                <dl>{g.items.map((d, i) => <div key={d.key + i}><dt>{d.key}</dt><dd className="num">{measurement(d.value)}{d.unit ? <small> {d.unit}</small> : null}</dd></div>)}</dl>
               </section>
             ))}
           </div>

@@ -37,11 +37,15 @@
 
 .appbar-tools { flex: none; display: flex; align-items: center; gap: var(--s-2); }
 
+/* Phones and tablets: "2 хв" without "тому", so the building name keeps one line
+   (the button's label still says it in full). */
+@media (max-width: 430px), (768px <= width < 1080px) {
+  .fresh-suffix { display: none; }
+}
 @media (max-width: 360px) {
   .appbar, .brand { gap: var(--s-2); }
   .brand-mark { inline-size: 36px; block-size: 36px; }
   .appbar-tools .fresh { padding-inline: var(--s-2); }
-  .fresh-suffix { display: none; }
 }
 
 /* Navigation: a tab bar fixed to the bottom on phones. */
@@ -123,7 +127,8 @@
   .appbar {
     position: sticky; inset-block-start: 0; z-index: var(--z-bar);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    /* Navigation centred; either side grows past its share rather than wrap. */
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     gap: var(--s-4);
     padding-block: calc(var(--s-3) + env(safe-area-inset-top)) var(--s-3);
     background: color-mix(in srgb, var(--bg) 88%, transparent);
@@ -161,6 +166,8 @@
   .nav-badge[data-kind="lock"] { inset-inline-end: -3px; }
   .nav button[aria-current="page"] .nav-badge[data-kind="lock"] { background: var(--bg); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 
+  @media (width < 1080px) { .nav button { padding-inline: var(--s-1) var(--s-3); } }
+
   .screen { inline-size: 100%; max-inline-size: 760px; margin-inline: auto; gap: var(--s-4); padding-block: var(--s-2) var(--s-10); }
   .layout-now, .layout-now > .col, .layout-history, .layout-inverter, .section-body { gap: var(--s-4); }
 }
@@ -173,11 +180,22 @@
   /* Now: status and power flow on the left, today on the right. */
   .layout-now { grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); align-items: start; }
 
-  /* History: the period beside its outages; the controls share the first row. */
+  /* History: the controls across the top, the period beside its outages. */
   .layout-history { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); align-items: start; }
+  /* The period picker sits over the chart, the date over the side column. */
+  .layout-history > .history-bar { grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+  .layout-history > .history-bar > .segmented { justify-self: start; inline-size: min(100%, 420px); }
 
-  /* Inverter: peer cards two by two; lists and charts full width. */
+  /* Inverter: peer cards two by two; lists and charts full width. Overview: alerts and
+     today's energy beside the vitals, the device below. */
   .section-body.is-overview, .section-body.is-battery { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .section-body.is-phases { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
+  .section-body.is-overview { grid-template-areas: "alerts now" "energy now" "device device"; }
+  .section-body > .overview-alerts { grid-area: alerts; }
+  .section-body > .overview-energy { grid-area: energy; }
+  .section-body > .overview-now { grid-area: now; align-self: stretch; }
+  .section-body > .overview-device { grid-area: device; }
+  /* A filter above a list keeps the width it reads at, as on History. */
+  .section-body > .segmented { justify-self: start; inline-size: min(100%, 420px); }
+  .section-body.is-phases { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
   .section-body > .span-all { grid-column: 1 / -1; }
 }

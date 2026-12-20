@@ -51,7 +51,8 @@ function createFormat(locale: AppLocale) {
     tariff: nf({ style: "currency", currency: "UAH", maximumFractionDigits: 2 }),
     inputNumber: nf({ useGrouping: false, maximumFractionDigits: 12 }),
     measurement: (value: string) => value.trim() && Number.isFinite(Number(value)) ? measurementNumber.format(Number(value)) : value,
-    z1: (v: number) => v < 0.05 ? "0" : k1.format(v),
+    /** Energy in kWh: one decimal, two below 0.1 so a small share never reads as "0". */
+    kwh: (v: number) => v < 0.005 ? "0" : v < 0.095 ? k2.format(v) : k1.format(v),
     kwText: (w: number) => `${kw.format(w / 1000)}${NBSP}${powerUnits.kw}`,
     dayShort: (day: string) => shortDay(dayDate(day)).replace(/\.$/, ""),
     dayLabelWeek: (day: string) => `${dayLabel(day)}, ${weekday(dayDate(day)).toLocaleLowerCase(intl)}`,

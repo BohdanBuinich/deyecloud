@@ -10,7 +10,7 @@ import { Delta, Duration, KeyValues, SplitBar, Tile, Timeline, Value } from "../
 import { Empty } from "../../ui/States";
 
 export function DayTiles({ m, from, to, now }: { m: DayModel; from: number; to: number; now: number }) {
-  const { t: msg, format: { k1 } } = useI18n();
+  const { t: msg, format: { kwh } } = useI18n();
   const n = m.outages.length, ongoing = m.outages.some((o) => o.ongoing);
   const known = outageMinutes(m.spans, from, Math.min(to, now)).known;
   const hasSamples = m.spans.length > 0;
@@ -22,9 +22,9 @@ export function DayTiles({ m, from, to, now }: { m: DayModel; from: number; to: 
         bar={(known > 0 || n > 0) && <Timeline from={from} to={to} marks={m.outages} now={now} />}
         caption={n ? `${msg("day.outageCount", { count: n })}${ongoing ? msg("day.ongoing") : ""}` : known ? msg("day.noOutages") : msg("day.noGrid")} />
       <Tile icon="building" tone="ok" title={msg("common.used")}
-        value={hasSamples ? <Value v={k1.format(total)} unit={msg("unit.kwh")} /> : "—"}
+        value={hasSamples ? <Value v={kwh(total)} unit={msg("unit.kwh")} /> : "—"}
         bar={known > 0 && <SplitBar grid={m.grid} batt={m.batt} />}
-        caption={!hasSamples ? msg("day.noReadings") : !known ? msg("day.unknownSource") : battShare >= 0.005 ? msg("common.batteryShare", { energy: k1.format(m.batt), share: Math.round(battShare * 100) }) : msg("day.noBatteryUse")} />
+        caption={!hasSamples ? msg("day.noReadings") : !known ? msg("day.unknownSource") : battShare >= 0.005 ? msg("common.batteryShare", { energy: kwh(m.batt), share: Math.round(battShare * 100) }) : msg("day.noBatteryUse")} />
     </div>
   );
 }
@@ -41,7 +41,7 @@ export function DailyEnergyTotals({ totals }: { totals: DayTotals }) {
 }
 
 export function OutageList({ m, from, to, now }: { m: DayModel; from: number; to: number; now: number }) {
-  const { t: msg, format: { k1, dur } } = useI18n();
+  const { t: msg, format: { kwh, dur } } = useI18n();
   if (!m.outages.length) {
     const known = outageMinutes(m.spans, from, Math.min(to, now)).known;
     return <Card title={msg("common.outages")}><Empty icon={known ? "check" : undefined}>{known ? msg("common.noObservedOutages") : msg("day.noOutageData")}</Empty></Card>;
@@ -59,7 +59,7 @@ export function OutageList({ m, from, to, now }: { m: DayModel; from: number; to
             <p className="outage-meta">
               {o.ongoing && <span className="live-chip"><span className="pulse" />{msg("common.ongoing")}</span>}
               {o.socB != null && <span><Icon name="battery" />{msg("day.chargePrefix")}<b className="num">{Math.round(o.socB)}%</b><Delta n={Math.round(o.socB) - Math.round(o.socA ?? o.socB)} /></span>}
-              <span><Icon name="building" />{msg("day.batteryPrefix")}<b className="num">{k1.format(o.batt)}{"\u00a0"}{msg("unit.kwh")}</b></span>
+              <span><Icon name="building" />{msg("day.batteryPrefix")}<b className="num">{kwh(o.batt)}{"\u00a0"}{msg("unit.kwh")}</b></span>
             </p>
             <p className="sr">{msg("day.withoutPowerPrefix")}{dur(o.min)}.</p>
           </li>

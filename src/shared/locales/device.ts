@@ -59,20 +59,22 @@ const uk = {
   phaseAPower: "Навантаження фази A",
   phaseBPower: "Навантаження фази B",
   phaseCPower: "Навантаження фази C",
-  batteryVoltage: "Напруга акумулятора",
-  batteryPower: "Потужність акумулятора",
-  charge: "Заряд акумулятора (SOC)",
+  batteryVoltage: "Напруга батареї",
+  batteryPower: "Потужність батареї",
+  charge: "Заряд батареї (SOC)",
   totalCharge: "Сумарна енергія заряду",
   totalDischarge: "Сумарна енергія розряду",
   dailyCharge: "Енергія заряду за день",
   dailyDischarge: "Енергія розряду за день",
-  batteryCapacity: "Ємність акумулятора",
-  totalBatteryCurrent: "Сумарний струм акумулятора",
+  batteryCapacity: "Ємність батареї",
+  batteryCurrent: "Струм батареї",
+  totalBatteryCurrent: "Сумарний струм батареї",
+  bmsCharge: "Заряд за BMS (SOC)",
   bmsVoltage: "Напруга BMS",
   bmsCurrent: "Струм BMS",
   bmsChargeVoltage: "Напруга заряду BMS",
   bmsDischargeVoltage: "Напруга розряду BMS",
-  batteryTemperature: "Температура акумулятора",
+  batteryTemperature: "Температура батареї",
   inverterTemperature: "Температура інвертора",
   generatorL1Power: "Потужність L1",
   generatorL2Power: "Потужність L2",
@@ -88,14 +90,14 @@ const uk = {
   ac: "Вихід змінного струму (AC)",
   grid: "Електромережа (Grid)",
   load: "Навантаження (Load)",
-  battery: "Акумулятор і BMS",
+  battery: "Батарея і BMS",
   generator: "Генератор",
   other: "Інше",
-  channelCurrent: "Струм каналу акумулятора ",
-  channelVoltage: "Напруга каналу акумулятора ",
-  channelPower: "Потужність каналу акумулятора ",
-  channelSoc: "Заряд на каналі акумулятора ",
-  channelTemperature: "Температура на каналі акумулятора ",
+  channelCurrent: "Струм каналу батареї ",
+  channelVoltage: "Напруга каналу батареї ",
+  channelPower: "Потужність каналу батареї ",
+  channelSoc: "Заряд на каналі батареї ",
+  channelTemperature: "Температура на каналі батареї ",
   threePhase: "Трифазний гібридний інвертор",
   hybrid: "Гібридний інвертор",
   inverter: "Інвертор Deye",
@@ -125,7 +127,7 @@ const en: typeof uk = {
   batteryVoltage: "Battery voltage", batteryPower: "Battery power", charge: "Battery charge (SOC)",
   totalCharge: "Total energy charged", totalDischarge: "Total energy discharged",
   dailyCharge: "Daily energy charged", dailyDischarge: "Daily energy discharged",
-  batteryCapacity: "Battery capacity", totalBatteryCurrent: "Total battery current",
+  batteryCapacity: "Battery capacity", batteryCurrent: "Battery current", totalBatteryCurrent: "Total battery current", bmsCharge: "BMS charge (SOC)",
   bmsVoltage: "BMS voltage", bmsCurrent: "BMS current", bmsChargeVoltage: "BMS charging voltage", bmsDischargeVoltage: "BMS discharge voltage",
   batteryTemperature: "Battery temperature", inverterTemperature: "Inverter temperature",
   generatorL1Power: "L1 power", generatorL2Power: "L2 power", generatorL3Power: "L3 power",
@@ -141,6 +143,12 @@ const en: typeof uk = {
 
 export const deviceCatalog = { uk, en };
 export type DeviceLabel = keyof typeof uk;
+
+/** Deye's units as each language writes them; one not listed is shown as Deye sent it. */
+export const deviceUnits: Record<keyof typeof deviceCatalog, Record<string, string>> = {
+  uk: { W: "Вт", kW: "кВт", V: "В", A: "А", Hz: "Гц", kWh: "кВт·год", AH: "А·год", Ah: "А·год", VA: "ВА", "℃": "°C", None: "" },
+  en: { AH: "Ah", "℃": "°C", None: "" },
+};
 
 // Deye SUN-5–12K-SG04LP3-EU manual, chart 7-1.
 const ukAlarmNames = {

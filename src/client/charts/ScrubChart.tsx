@@ -9,7 +9,7 @@ export interface Slot { text: string; dotY?: number | null }
 export interface Geometry {
   w: number; h: number;        // plot size in CSS px (= viewBox)
   x0: number; slot: number;    // left edge of slot 0 and the slot width
-  cursor: [number, number];    // vertical extent of the cursor line
+  cursor: [number, number][];  // vertical extents of the cursor line, one per plot
 }
 
 export function ScrubChart({ slots, initial, geo, label, readout, children }: {
@@ -75,7 +75,7 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
         {children(sel)}
         {cur && (
           <g className="cursor" transform={`translate(${cx.toFixed(1)} 0)`}>
-            <line y1={geo.cursor[0]} y2={geo.cursor[1]} />
+            {geo.cursor.map(([y1, y2]) => <line key={y1} y1={y1} y2={y2} />)}
             {cur.dotY != null && <circle cy={cur.dotY} r={4.5} />}
           </g>
         )}

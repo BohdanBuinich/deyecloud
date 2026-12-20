@@ -5,6 +5,7 @@ import { useI18n } from "../../i18n/Locale";
 import { useEffect, useState } from "preact/hooks";
 import { getSettings, saveSettings, type Settings } from "../../api/endpoints";
 import { ApiError } from "../../api/http";
+import { DEFAULT_CUTOFF_SOC } from "../../../shared/contract";
 import type { MessageId } from "../../i18n/catalog";
 import { Icon } from "../../ui/Icon";
 import { Sheet } from "../../ui/Sheet";
@@ -83,7 +84,7 @@ export function SettingsSheet({ measuredCap, onClose, onSaved }: { measuredCap: 
                 <label htmlFor={id}>{msg(label)}</label>
                 <div className="input">
                   <input id={id} name={k} inputMode={mode} autoComplete="off" value={form[k]}
-                    placeholder={k === "capKwh" && measuredCap ? k1.format(measuredCap) : undefined}
+                    placeholder={k === "capKwh" ? (measuredCap ? k1.format(measuredCap) : undefined) : k === "cutoffSoc" ? String(DEFAULT_CUTOFF_SOC) : undefined}
                     aria-invalid={!!err} aria-describedby={`${id}-note`}
                     onInput={(e) => setForm({ ...form, [k]: e.currentTarget.value })}
                     onBlur={() => setTouched((t) => ({ ...t, [k]: true }))} />

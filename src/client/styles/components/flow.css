@@ -29,9 +29,7 @@
 .hub + .i { color: var(--bg); }
 
 .flow-caption {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--s-4);
   margin-block-start: var(--s-3); padding-block-start: var(--s-3);
   border-block-start: 1px solid var(--line);
   font-size: var(--text-md); color: var(--ink-2);
 }
-.flow-caption b { color: var(--ink); font-weight: 650; }

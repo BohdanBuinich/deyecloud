@@ -29,9 +29,11 @@ export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate
 
   return (
     <div className={`layout-history is-${period}`}>
-      <Stepper title={title} prevLabel={msg("period.previous")} nextLabel={msg("period.next")} canNext={!current}
-        onPrev={() => setDate(shiftPeriod(period, date, -1))} onNext={() => setDate(shiftPeriod(period, date, 1))} />
-      <Segmented label={msg("common.period")} options={PERIODS.map((p) => [p, msg(`period.${p}`)] as const)} value={period} onChange={choose} />
+      <div className="history-bar">
+        <Segmented label={msg("common.period")} options={PERIODS.map((p) => [p, msg(`period.${p}`)] as const)} value={period} onChange={choose} />
+        <Stepper title={title} prevLabel={msg("period.previous")} nextLabel={msg("period.next")} canNext={!current}
+          onPrev={() => setDate(shiftPeriod(period, date, -1))} onNext={() => setDate(shiftPeriod(period, date, 1))} />
+      </div>
       {period === "day"
         ? <DayView date={date} now={now} live={current} liveDay={liveDay} />
         : <PeriodView kind={period} date={date} live={current} rate={rate} />}
@@ -55,7 +57,7 @@ function DayView({ date, now, live, liveDay }: { date: string; now: number; live
   const m = dayModel(data.points, data.grid, starts, end, now);
   return (
     <>
-      <Card className="span-main">
+      <Card>
         <DayTiles m={m} from={starts[0]} to={end} now={now} />
         <DayChart model={m} samples={data.points} slots={slots} now={now} />
       </Card>
@@ -79,7 +81,7 @@ function PeriodView({ kind, date, live, rate }: { kind: "month" | "year"; date: 
 
   return (
     <>
-      <Card className="span-main">
+      <Card>
         <div className="tiles">
           <Tile icon="pylonOff" tone="batt" title={msg("common.withoutPower")}
             value={a.knownMin ? <Duration min={a.outMin} /> : "—"}

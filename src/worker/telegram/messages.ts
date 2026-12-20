@@ -83,7 +83,7 @@ export function collectionAlert(cause: "deye" | "login", since: number, detail: 
 
 /** To the operator: Deye answers, but the readings stopped changing. */
 export function frozenAlert(since: number): string {
-  return `*⚠️ Дані Deye не оновлюються*\n\n${escapeMarkdown("Deye відповідає, але нових вимірів немає: інвертор або логер, можливо, без зв'язку.")}\n\n${lastData(since)}`;
+  return `*⚠️ Дані Deye не оновлюються*\n\n${escapeMarkdown("Deye відповідає, але нових вимірювань немає: інвертор або логер, можливо, без зв’язку.")}\n\n${lastData(since)}`;
 }
 
 /** To the operator: a reported problem is over. */

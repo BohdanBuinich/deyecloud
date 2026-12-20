@@ -1,4 +1,4 @@
-import { deviceCatalog, type DeviceLabel } from "./locales/device";
+import { deviceCatalog, deviceUnits, type DeviceLabel } from "./locales/device";
 import { APP_LOCALE, type AppLocale } from "./locales/config";
 import type { DeviceData } from "./deviceTypes";
 
@@ -30,7 +30,7 @@ const LABEL: Partial<Record<string, DeviceLabel>> = {
   BatteryVoltage: "batteryVoltage", BatteryPower: "batteryPower",
   SOC: "charge", TotalChargeEnergy: "totalCharge", TotalDischargeEnergy: "totalDischarge",
   DailyChargingEnergy: "dailyCharge", DailyDischargingEnergy: "dailyDischarge", BatteryRatedCapacity: "batteryCapacity",
-  BatteryTotalCurrent: "totalBatteryCurrent",
+  BatteryCurrent: "batteryCurrent", BatteryTotalCurrent: "totalBatteryCurrent", BMSSOC: "bmsCharge",
   BMSVoltage: "bmsVoltage", BMSCurrent: "bmsCurrent", BMSChargeVoltage: "bmsChargeVoltage",
   BMSDisChargeVoltage: "bmsDischargeVoltage",
   "Temperature- Battery": "batteryTemperature", "AC Temperature": "inverterTemperature",
@@ -90,7 +90,8 @@ export function groupDevice(dataList: DeviceData[], locale = APP_LOCALE): DGroup
   const groups: DGroup[] = GROUPS.map((g) => ({ id: g.id, title: copy[g.title], items: [] }));
   for (const d of dataList || []) {
     const label = Object.hasOwn(LABEL, d.key) ? LABEL[d.key] : undefined;
-    const item: DeviceData = { ...d, key: label ? copy[label] : dynLabel(d.key, locale) ?? d.key };
+    const unit = d.unit && Object.hasOwn(deviceUnits[locale], d.unit) ? deviceUnits[locale][d.unit] : d.unit;
+    const item: DeviceData = { ...d, key: label ? copy[label] : dynLabel(d.key, locale) ?? d.key, unit };
     const g = GROUPS.find((x) => x.test.test(d.key)) || GROUPS[GROUPS.length - 1];
     groups.find((x) => x.id === g.id)!.items.push(item);
   }
