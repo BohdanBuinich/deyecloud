@@ -194,6 +194,6 @@ describe("battery jobs", () => {
     const sql = freshStation();
     await runDueJobs(context(sql, 1_797_000_000), [batteryJob]);
     expect(readBatteryHealth(sql)).toBeNull();
-    expect(readJob(sql, "battery")?.next_run).toBe(1_797_000_000 + 6 * 3600);
+    expect(readJob(sql, "battery")?.next_run).toBe(1_797_000_000 + 86_400);
   });
 });

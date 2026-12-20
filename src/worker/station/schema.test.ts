@@ -39,6 +39,21 @@ describe("migrate", () => {
     expect(sql.one("SELECT low_soc FROM settings")).toEqual({ low_soc: 30 });
   });
 
+  it("learns the mid-charge battery voltage from stored inverter history once", () => {
+    const sql = memorySql();
+    sql.exec("CREATE TABLE schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL)");
+    for (const m of MIGRATIONS.slice(0, 4)) sql.exec(m);
+    sql.run("INSERT INTO schema_version (id, version) VALUES (1, 4)");
+    sql.run("INSERT INTO station (id, station_id, zone, created_at) VALUES (1, '1', 'Europe/Kyiv', 1)");
+    const now = Math.floor(Date.now() / 1000);
+    const data = (v: string, soc: string) => JSON.stringify([{ key: "BatteryVoltage", value: v }, { key: "BMSSOC", value: soc }]);
+    sql.run("INSERT INTO device (sn, channels) VALUES ('SN1', '{}')");
+    sql.run("INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?), ('SN1', ?, ?), ('SN1', ?, ?)",
+      now - 3600, data("51.0", "50"), now - 1800, data("51.4", "41"), now - 900, data("54.0", "99"));
+    migrate(sql, STATION, 2);
+    expect(sql.one("SELECT mid_v FROM device")).toEqual({ mid_v: 51.2 });
+  });
+
   it("refuses storage of another station or zone", () => {
     const sql = station();
     expect(() => migrate(sql, { id: "2", zone: STATION.zone }, 2)).toThrow(/station 1 in zone Europe\/Kyiv/);

@@ -69,6 +69,18 @@ export const MIGRATIONS: string[] = [
   -- The charge the inverter shuts down at, set by the operator when Deye does not say.
   ALTER TABLE settings ADD COLUMN cutoff_soc INTEGER;
   `,
+  `
+  -- The battery voltage at mid charge, kept as inverter reports arrive (it rates the pack in kWh).
+  -- Learned once here from the last 30 days of stored history.
+  ALTER TABLE device ADD COLUMN mid_v REAL;
+  UPDATE device SET mid_v = (
+    SELECT ROUND(AVG(CAST(json_extract(b.value, '$.value') AS REAL)), 2)
+    FROM device_samples AS d, json_each(d.data) AS b
+    WHERE d.sn = device.sn AND d.ts >= unixepoch() - 30 * 86400
+      AND json_extract(b.value, '$.key') IN ('BatteryVoltage', 'BMSVoltage') AND CAST(json_extract(b.value, '$.value') AS REAL) > 10
+      AND EXISTS (SELECT 1 FROM json_each(d.data) AS s WHERE json_extract(s.value, '$.key') IN ('BMSSOC', 'SOC')
+        AND CAST(json_extract(s.value, '$.value') AS REAL) BETWEEN 40 AND 60));
+  `,
 ];
 
 export interface StationIdentity { id: string; zone: string }

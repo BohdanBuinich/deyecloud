@@ -12,6 +12,21 @@ import type { Sql } from "./sql";
 const DAY = 86_400;
 const OFFLINE = 3;
 const CHANNEL_LIVE_A = 1;
+/** Weight of one mid-charge report in the running voltage: about two days of them at 15 minutes. */
+const MID_V_WEIGHT = 1 / 48;
+
+/** The pack voltage of a report taken between 40 and 60 % charge, or null. */
+function midChargeV(points: DeviceReport["points"]): number | null {
+  const value = (keys: string[]) => points.filter((p) => keys.includes(p.key)).map((p) => Number(p.value)).filter(Number.isFinite);
+  const soc = value(["BMSSOC", "SOC"])[0];
+  if (soc == null || soc < 40 || soc > 60) return null;
+  const volts = value(["BatteryVoltage", "BMSVoltage"]).filter((v) => v > 10 && v < 100);
+  return volts.length ? volts.reduce((a, b) => a + b, 0) / volts.length : null;
+}
+
+/** The battery voltage at mid charge, as reports showed it lately. */
+export const midChargeVoltage = (sql: Sql, sn: string): number | null =>
+  sql.one<{ mid_v: number | null }>("SELECT mid_v FROM device WHERE sn = ?", sn)?.mid_v ?? null;
 
 /** The inverters to monitor, primary first. A station without inverter types monitors every non-collector. */
 export function monitoredDevices(inventory: DeviceIdentity[]): DeviceIdentity[] {
@@ -61,8 +76,12 @@ export function storeTrends(sql: Sql, reports: DeviceReport[], now: number): num
   let stored = 0;
   for (const { sn, at, state, points } of reports) {
     if (at == null || now - at > STALE_AFTER_S || at > now + 300 || state === OFFLINE) continue;
-    stored += sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+    const added = sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
       sn, Math.floor(at / 60) * 60, JSON.stringify(points));
+    stored += added;
+    const v = added ? midChargeV(points) : null;
+    if (v != null) sql.run(`INSERT INTO device (sn, mid_v) VALUES (?, ?)
+      ON CONFLICT(sn) DO UPDATE SET mid_v = COALESCE(device.mid_v + (excluded.mid_v - device.mid_v) * ?, excluded.mid_v)`, sn, v, MID_V_WEIGHT);
     const seen = seenChannels(sql, sn);
     let learned = false;
     for (const p of points) {

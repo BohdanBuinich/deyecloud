@@ -58,7 +58,7 @@ Periodic work is a row in the `jobs` table with its next run time and state.
 | `gap` | Refills a hole in the samples from Deye's history; gives up after 24 h. | Hourly while pending |
 | `settle` | Re-reads yesterday's totals after midnight and once more after 08:00. | Hourly until done |
 | `month` | Compares last month with Deye's month list on days 2–8 after 09:00. | Hourly until done |
-| `battery` | Battery health over 60 days. | Every 6 h |
+| `battery` | Battery health over 60 days of samples (about 29k rows read at Deye's three-minute cadence). The battery voltage at mid charge, which rates the pack in kWh, is kept as inverter reports arrive. | Daily |
 | `batteryConfig` | Reads the battery reserve settings. | Daily |
 
 ## Storage
