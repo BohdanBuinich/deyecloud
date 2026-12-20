@@ -11,11 +11,16 @@ describe("migrate", () => {
       "grid_spans", "health", "jobs", "live_status", "pin_guard", "reading", "samples", "schema_version", "settings", "station"]);
   });
 
-  it("drops columns nothing reads", () => {
+  it("keeps every column the previous release reads, so a rollback runs on upgraded storage", () => {
     const sql = station();
     const columns = (t: string) => sql.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name);
-    expect(columns("auth")).toEqual(["id", "epoch"]);
-    expect(columns("health")).not.toContain("energy");
+    expect(columns("auth")).toEqual(expect.arrayContaining(["epoch", "pin_fails", "pin_next"]));
+    expect(columns("health")).toContain("energy");
+    expect(columns("alert_state")).toEqual(expect.arrayContaining(["battery_at", "battery_low", "faults"]));
+  });
+
+  it("only adds: no migration drops or renames", () => {
+    for (const m of MIGRATIONS) expect(m).not.toMatch(/\b(DROP|RENAME)\b/i);
   });
 
   it("upgrades storage of the first version and keeps its data", () => {
@@ -29,7 +34,7 @@ describe("migrate", () => {
     migrate(sql, STATION, 2);
     expect(sql.one("SELECT version FROM schema_version")).toEqual({ version: MIGRATIONS.length });
     expect(sql.one("SELECT low_soc FROM settings")).toEqual({ low_soc: 30 });
-    expect(sql.one("SELECT * FROM auth")).toEqual({ id: 1, epoch: 4 });
+    expect(sql.one("SELECT epoch FROM auth")).toEqual({ epoch: 4 });
   });
 
   it("is idempotent", () => {

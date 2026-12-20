@@ -1,6 +1,10 @@
 /* The station's tables, created by ordered migrations. `schema_version` counts the
    migrations applied (Durable Object storage refuses PRAGMA user_version); a new
-   migration is appended, never edited. */
+   migration is appended, never edited.
+
+   Migrations only add, so the previous release still runs on upgraded storage and a
+   rollback needs no restore. Columns that release reads stay until a later release
+   drops them: auth.pin_fails, auth.pin_next, health.energy, alert_state.battery_at. */
 import type { Sql } from "./sql";
 
 const one = "id INTEGER PRIMARY KEY CHECK (id = 1)";
@@ -56,14 +60,10 @@ export const MIGRATIONS: string[] = [
 
   -- Wrong PINs per client; \`client\` is a keyed hash of the address, never the address.
   CREATE TABLE pin_guard (client TEXT PRIMARY KEY, fails INTEGER NOT NULL, next_at INTEGER NOT NULL, last_at INTEGER NOT NULL);
-  ALTER TABLE auth DROP COLUMN pin_fails;
-  ALTER TABLE auth DROP COLUMN pin_next;
-  ALTER TABLE health DROP COLUMN energy;
   `,
   `
   -- Collection problems the operator was told about: { kind: { since, alerted } }.
   ALTER TABLE alert_state ADD COLUMN ops TEXT;
-  ALTER TABLE alert_state DROP COLUMN battery_at;
   `,
   `
   -- The charge the inverter shuts down at, set by the operator when Deye does not say.
