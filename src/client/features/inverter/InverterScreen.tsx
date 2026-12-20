@@ -1,10 +1,11 @@
-import { useI18n } from "../../i18n/Locale";
 /* "Інвертор" (operator only): connection state, five sections, settings. */
+import type { ComponentChildren } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { getBatteryHealth, getDevice, type Settings } from "../../api/endpoints";
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
 import { readInverter } from "../../domain/inverter";
 import { hhmm } from "../../domain/format";
+import { useI18n } from "../../i18n/Locale";
 import { useLoad } from "../../ui/hooks";
 import { Icon } from "../../ui/Icon";
 import { Pill } from "../../ui/Measure";
@@ -21,6 +22,33 @@ import { TrendsTab } from "./TrendsTab";
 const SECTIONS = ["overview", "phases", "battery", "trends", "log"] as const;
 type Section = typeof SECTIONS[number];
 
+function InverterHeader({ section, select, observation, alertCount, faults, onSettings, onLogout }: {
+  section: Section; select: (section: Section) => void; observation: ComponentChildren;
+  alertCount: number; faults: boolean; onSettings: () => void; onLogout: () => void;
+}) {
+  const { t: msg } = useI18n();
+  return (
+    <header className="inverter-head">
+      <nav className="sections" aria-label={msg("inverter.navigation")}>
+        {SECTIONS.map((key) => (
+          <button key={key} type="button" aria-current={section === key ? "true" : undefined} onClick={() => select(key)}>
+            {msg(`common.${key}`)}
+            {key === "overview" && alertCount > 0 && <>
+              <span className="badge" data-tone={faults ? "low" : "batt"} aria-hidden="true">{alertCount}</span>
+              <span className="sr">{msg("alarm.activeCountPrefix")}{alertCount}</span>
+            </>}
+          </button>
+        ))}
+      </nav>
+      <div className="inverter-tools">
+        {observation}
+        <button type="button" className="icon-btn" aria-label={msg("common.settings")} aria-haspopup="dialog" onClick={onSettings}><Icon name="gear" /></button>
+        <button type="button" className="btn-link" onClick={onLogout}><Icon name="lock" />{msg("auth.signOut")}</button>
+      </div>
+    </header>
+  );
+}
+
 export function InverterScreen({ now, onLogout, onSettings }: { now: number; onLogout: () => void; onSettings: (s: Settings) => void }) {
   const { t: msg, locale } = useI18n();
   const [section, setSection] = useState<Section>("overview");
@@ -31,41 +59,36 @@ export function InverterScreen({ now, onLogout, onSettings }: { now: number; onL
   const model = useMemo(() => (dev ? readInverter(dev, now, locale) : null), [dev, now, locale]);
   const alerts = useMemo(() => (dev ? activeAlerts(dev, locale) : []), [dev, locale]);
   const ended = useMemo(() => (dev ? endedAlerts(dev, locale) : []), [dev, locale]);
-  const live = !!model?.live;
-  const shownAlerts = live ? alerts : [];
+  const shownAlerts = model?.live ? alerts : [];
   const alertCount = shownAlerts.filter(isActiveAlert).length;
   const faults = shownAlerts.some((a) => a.sev === "fault");
 
-  const body = !model ? (error ? <FailedCard text={msg("inverter.loadFailed")} retry={reload} />
-    : loading ? <LoadingCard height={180} /> : <Card><Empty>{msg("inverter.noReadings")}</Empty></Card>)
-    : section === "overview" ? <OverviewTab m={model} alerts={shownAlerts} ended={ended.length} now={now} openLog={() => setSection("log")} />
-    : section === "phases" ? <PhasesTab m={model} />
-    : section === "battery" ? <BatteryTab m={model} health={health} />
-    : section === "trends" ? <TrendsTab sn={model.sn} />
-    : <LogTab active={alerts} ended={ended} />;
+  function sectionContent() {
+    if (!model) {
+      if (error) return <FailedCard text={msg("inverter.loadFailed")} retry={reload} />;
+      if (loading) return <LoadingCard height={180} />;
+      return <Card><Empty>{msg("inverter.noReadings")}</Empty></Card>;
+    }
+    switch (section) {
+      case "overview": return <OverviewTab m={model} alerts={shownAlerts} ended={ended.length} now={now} openLog={() => setSection("log")} />;
+      case "phases": return <PhasesTab m={model} />;
+      case "battery": return <BatteryTab m={model} health={health} />;
+      case "trends": return <TrendsTab sn={model.sn} />;
+      case "log": return <LogTab active={alerts} ended={ended} alarmsKnown={model.alarmsKnown} />;
+    }
+  }
+
+  const observation = model && (
+    <Pill icon={model.live ? "check" : "offline"} tone={model.live ? "ok" : "stale"}>
+      {msg(model.live ? "inverter.online" : "inverter.offline")} · {hhmm(model.collectedAt)}
+    </Pill>
+  );
 
   return (
     <div className="layout-inverter">
-      <header className="inverter-head">
-        <nav className="sections" aria-label={msg("inverter.navigation")}>
-          {SECTIONS.map((k) => (
-            <button key={k} type="button" aria-current={section === k ? "true" : undefined}
-              onClick={() => setSection(k)}>
-              {msg(`common.${k}`)}
-              {k === "overview" && alertCount > 0 && <>
-                <span className="badge" data-tone={faults ? "low" : "batt"} aria-hidden="true">{alertCount}</span>
-                <span className="sr">{msg("alarm.activeCountPrefix")}{alertCount}</span>
-              </>}
-            </button>
-          ))}
-        </nav>
-        <div className="inverter-tools">
-          {model && <Pill icon={live ? "check" : "offline"} tone={live ? "ok" : "stale"}>{live ? msg("inverter.online") : msg("inverter.offline")} · {hhmm(model.collectedAt)}</Pill>}
-          <button type="button" className="icon-btn" aria-label={msg("common.settings")} aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}><Icon name="gear" /></button>
-          <button type="button" className="btn-link" onClick={onLogout}><Icon name="lock" />{msg("auth.signOut")}</button>
-        </div>
-      </header>
-      <div key={section} className={`section-body is-${model ? section : "loading"}`}>{body}</div>
+      <InverterHeader section={section} select={setSection} observation={observation} alertCount={alertCount} faults={faults}
+        onSettings={() => setSettingsOpen(true)} onLogout={onLogout} />
+      <div key={section} className={`section-body is-${model ? section : "loading"}`}>{sectionContent()}</div>
       {section === "overview" && <PollButton onPolled={polled} />}
       {settingsOpen && <SettingsSheet measuredCap={health?.capKwh ?? null} onClose={() => setSettingsOpen(false)} onSaved={onSettings} />}
     </div>

@@ -39,6 +39,12 @@ describe("forecast off mains", () => {
     expect(forecast({ ...base, soc: 10, avgBattW: 2000, highBattW: 2000, loadW: 2000, gridOn: false }).empty).toBeUndefined();
     expect(forecast({ ...base, avgBattW: 20, highBattW: 20, loadW: 20, gridOn: false }).empty).toBeUndefined();
   });
+
+  it("keeps a four-day estimate and omits a runtime based on missing power", () => {
+    const input = { ...base, capKwh: 48, avgBattW: 250, highBattW: null, loadW: 250, gridOn: false };
+    expect(forecast(input).empty?.to).toEqual({ hours: 96, at: T + 96 * 3600 });
+    expect(forecast({ ...input, avgBattW: Number.NaN })).toEqual({});
+  });
 });
 
 describe("forecast on mains", () => {

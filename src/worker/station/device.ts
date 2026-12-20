@@ -46,7 +46,11 @@ export function buildSnapshot(device: DeviceIdentity, report: DeviceReport, alar
     online: !offline && !stale && confirmed,
     availability: { status: offline || stale ? "offline" : confirmed ? "online" : "unknown" },
     gridNominal: nominal,
-    alarms: own ? { active: own.filter((a) => a.end == null), recent: own.filter((a) => a.start >= now - 7 * DAY).slice(0, 20) } : undefined,
+    alarms: own ? {
+      active: own.filter((a) => a.end == null),
+      recent: own.filter((a): a is DeyeAlert & { end: number } => a.end != null && a.end >= now - 7 * DAY)
+        .sort((a, b) => b.end - a.end).slice(0, 20),
+    } : undefined,
     battChannelsActive: channels.length ? channels : undefined,
   };
 }

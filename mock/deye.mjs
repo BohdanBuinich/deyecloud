@@ -40,6 +40,17 @@ function reading(ts) {
 
 const ok = (body) => Response.json({ success: true, code: "1000000", msg: "success", ...body });
 
+function alertHistory(body, now) {
+  const day = DAY.format(now * 1000);
+  const start = Date.parse(`${day}T17:00:00Z`) / 1000 - 86_400;
+  const resolved = {
+    alertId: `mock-${start}`, deviceSn: MOCK_SN, alertName: "F13 Change of working mode",
+    alertStartTime: start, alertEndTime: start + 180, status: 2, level: 1, impact: 0,
+  };
+  const inRange = start >= (body.startTimestamp ?? 0) && start <= (body.endTimestamp ?? now);
+  return ok({ total: Number(inRange), stationAlertItems: inRange && (body.page ?? 1) === 1 ? [resolved] : [] });
+}
+
 function devicePoints(r) {
   const p = (key, value, unit = "") => ({ key, value: String(value), unit });
   const phase = (w) => Math.round(w / 3);
@@ -93,7 +104,7 @@ export async function handleDeye(request, now = Math.floor(Date.now() / 1000)) {
     case "/device/latest":
       return ok({ deviceDataList: [{ deviceSn: MOCK_SN, collectionTime: r.at, deviceState: 1, dataList: devicePoints(r) }] });
     case "/station/alertList":
-      return ok({ total: 0, stationAlertItems: [] });
+      return alertHistory(body, now);
     case "/config/battery":
       return Response.json({ success: false, code: "2101042", msg: "auth no operation permission" });
     case "/station/history":

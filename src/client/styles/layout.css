@@ -115,9 +115,9 @@
 
 /* Screen grids: one column on phones. */
 .screen > *,
-.layout-now, .layout-now > .col, .layout-history, .layout-inverter, .section-body,
-.layout-now > .col > *, .layout-history > *, .layout-inverter > *, .section-body > * { min-inline-size: 0; }
-.layout-now, .layout-now > .col, .layout-history, .layout-inverter, .section-body { display: grid; align-content: start; gap: var(--s-3); }
+.layout-now, .layout-now > .col, .layout-history, .history-bar, .history-content, .layout-inverter, .section-body,
+.layout-now > .col > *, .history-content > *, .layout-inverter > *, .section-body > * { min-inline-size: 0; }
+.layout-now, .layout-now > .col, .layout-history, .history-content, .layout-inverter, .section-body { display: grid; align-content: start; gap: var(--s-3); }
 .section-body { animation: screen-in var(--t-base) var(--ease); }
 
 /* ── Tablet: navigation moves into the bar ── */
@@ -169,7 +169,7 @@
   @media (width < 1080px) { .nav button { padding-inline: var(--s-1) var(--s-3); } }
 
   .screen { inline-size: 100%; max-inline-size: 760px; margin-inline: auto; gap: var(--s-4); padding-block: var(--s-2) var(--s-10); }
-  .layout-now, .layout-now > .col, .layout-history, .layout-inverter, .section-body { gap: var(--s-4); }
+  .layout-now, .layout-now > .col, .layout-history, .history-content, .layout-inverter, .section-body { gap: var(--s-4); }
 }
 
 /* ── Desktop: two columns ── */
@@ -180,19 +180,14 @@
   /* Now: status and power flow on the left, today on the right. */
   .layout-now { grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); align-items: start; }
 
-  /* History: the controls across the top, the period beside its outages. */
-  .layout-history { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); align-items: start; }
-  /* The period picker sits over the chart, the date over the side column. */
-  .layout-history > .history-bar { grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+  .layout-history { grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); }
+  .history-bar, .history-content { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .history-content { align-items: start; }
+  .history-content > :only-child { grid-column: 1 / -1; }
 
-  /* Inverter: peer cards two by two; lists and charts full width. Overview: alerts and
-     today's energy beside the vitals, the device below. */
+  /* Inverter: peer cards side by side, vitals, lists and charts full width. */
   .section-body.is-overview, .section-body.is-battery { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .section-body.is-overview { grid-template-areas: "alerts now" "energy now" "device device"; }
-  .section-body > .overview-alerts { grid-area: alerts; }
-  .section-body > .overview-energy { grid-area: energy; }
-  .section-body > .overview-now { grid-area: now; align-self: stretch; }
-  .section-body > .overview-device { grid-area: device; }
+  .section-body.is-overview { align-items: stretch; }
   /* A filter above a list keeps the width it reads at. */
   .section-body > .segmented { justify-self: start; inline-size: min(100%, 420px); }
   .section-body.is-phases { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }

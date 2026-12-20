@@ -54,21 +54,21 @@ function Vitals({ m }: { m: InverterModel }) {
 }
 
 export function OverviewTab({ m, alerts, ended, now, openLog }: { m: InverterModel; alerts: AlertItem[]; ended: number; now: number; openLog: () => void }) {
-  const { t: msg, format: { k1, k0, measurement } } = useI18n();
-  const num = (v: number | null) => v == null ? "—" : k1.format(v);
+  const { t: msg, format: { kwh, k0, measurement } } = useI18n();
+  const energy = (value: number | null) => value == null ? "—" : kwh(value);
   return (
     <>
       <AlertsCard live={m.live} alarmsKnown={m.alarmsKnown} alerts={alerts} ended={ended} now={now} openLog={openLog} />
-      <Card title={msg("common.now")} aside={msg("common.atTime", { time: hhmm(m.collectedAt) })} className="overview-now"><Vitals m={m} /></Card>
-      <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")} className="overview-energy">
+      <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")}>
         <KeyValues rows={[
-          { k: msg("common.used"), v: num(m.load.today) },
-          { k: msg("common.gridImport"), v: num(m.grid.importToday) },
-          { k: msg("inverter.batteryCharge"), v: num(m.battery.chargeToday) },
-          { k: msg("inverter.batteryDischarge"), v: num(m.battery.dischargeToday) },
+          { k: msg("common.used"), v: energy(m.load.today) },
+          { k: msg("common.gridImport"), v: energy(m.grid.importToday) },
+          { k: msg("inverter.batteryCharge"), v: energy(m.battery.chargeToday) },
+          { k: msg("inverter.batteryDischarge"), v: energy(m.battery.dischargeToday) },
         ]} />
       </Card>
-      <Card className="overview-device">
+      <Card title={msg("common.now")} aside={msg("common.atTime", { time: hhmm(m.collectedAt) })} className="span-all"><Vitals m={m} /></Card>
+      <Card className="span-all">
         <div className="device">
           <span className="device-icon"><Icon name="inverter" /></span>
           <div><b>{m.model}</b><span>{[m.ratedW ? msg("inverter.ratedPower", { power: k0.format(m.ratedW / 1000) }) : null, `SN ${m.sn}`].filter(Boolean).join(" · ")}</span></div>

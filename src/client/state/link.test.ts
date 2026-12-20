@@ -153,9 +153,13 @@ describe("StationLink: failures", () => {
   it("pings at once when the device goes offline, and drops a silent socket 8 s later", async () => {
     const { link, sockets, last } = setup();
     last().receive(sync(status(60)));
+    await vi.advanceTimersByTimeAsync(24_000);
     link.check();
     expect(last().sent).toEqual([PING]);
-    await vi.advanceTimersByTimeAsync(8000);
+    await vi.advanceTimersByTimeAsync(4000);
+    link.check();
+    expect(last().sent).toEqual([PING]);
+    await vi.advanceTimersByTimeAsync(4000);
     expect(sockets[0].readyState).toBe(3);
   });
 

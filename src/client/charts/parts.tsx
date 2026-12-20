@@ -39,7 +39,7 @@ export function OutagePill({ min }: { min: number | null }) {
   return <Pill icon="pylonOff" tone="batt"><b className="num">{h >= 10 ? k0.format(h) : k1.format(h)}{"\u00a0"}{msg("unit.hour")}</b>{msg("chart.outageSuffix")}</Pill>;
 }
 
-export type LegendKey = "ok" | "batt" | "off" | "line" | "avg";
+export type LegendKey = "ok" | "batt" | "off" | "line" | "avg" | "missing";
 export function Legend({ items, unit }: { items: [LegendKey, string][]; unit?: string }) {
   return (
     <div className="legend">

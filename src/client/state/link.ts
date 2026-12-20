@@ -133,7 +133,7 @@ export class StationLink {
    *  within 8 s rather than at the next heartbeat, up to 33 s later. */
   check(): void {
     const ws = this.socket;
-    if (ws && this.socketLive && ws.readyState === OPEN) this.ping(ws);
+    if (!this.hidden && ws && this.socketLive && ws.readyState === OPEN) this.ping(ws);
   }
 
   /** The network came back, or the person asked to try now. */
@@ -239,7 +239,8 @@ export class StationLink {
   }
 
   private ping(ws: SocketLike) {
-    this.clear("pong");
+    // Offline, visibility and the heartbeat can all request a ping for the same socket.
+    if (this.timers.has("pong")) return;
     this.timers.set("pong", setTimeout(() => this.failed(ws, 4000), PONG_WITHIN_MS));
     ws.send(PING);
   }

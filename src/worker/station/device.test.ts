@@ -22,6 +22,20 @@ describe("buildSnapshot", () => {
   it("marks a report older than twelve minutes offline", () => {
     expect(buildSnapshot(inverter, report(NOW - 800, { SOC: "50" }), null, [], NOW, {}).availability?.status).toBe("offline");
   });
+
+  it("keeps the newest resolutions ordered by their end time, even if the alarm started earlier", () => {
+    const day = 86_400;
+    const base = { deviceSn: "SN1", name: "F13", level: 2, impact: 0, status: 0 };
+    const alarms = [
+      { ...base, alertId: "earlier", start: NOW - 2 * day, end: NOW - day },
+      { ...base, alertId: "ongoing", start: NOW - 60, end: null },
+      { ...base, alertId: "resolved", start: NOW - 8 * day, end: NOW - 3600 },
+      { ...base, alertId: "outside-window", start: NOW - 9 * day, end: NOW - 8 * day },
+    ];
+    const snapshot = buildSnapshot(inverter, report(NOW - 30, { SOC: "50" }), alarms, [], NOW, {});
+    expect(snapshot.alarms?.active.map((a) => a.alertId)).toEqual(["ongoing"]);
+    expect(snapshot.alarms?.recent.map((a) => a.alertId)).toEqual(["resolved", "earlier"]);
+  });
 });
 
 describe("readDevice", () => {

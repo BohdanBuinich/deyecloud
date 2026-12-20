@@ -35,6 +35,7 @@
 .key[data-key="off"] { background: color-mix(in srgb, var(--batt-fill) 22%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--batt-fill) 45%, transparent); }
 .key[data-key="line"], .key[data-key="avg"] { block-size: 2px; border-radius: 1px; background: var(--ink); }
 .key[data-key="avg"] { background: var(--ink-3); }
+.key[data-key="missing"] { background: repeating-linear-gradient(135deg, var(--track) 0 1px, transparent 1px 4px); border: 1px solid var(--line); }
 .readout-keys .key { inline-size: 14px; block-size: 3px; border-radius: 2px; }
 
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-4); margin-block-start: var(--s-2); font-size: var(--text-xs); color: var(--ink-2); }
@@ -65,6 +66,14 @@
 .soc-area { fill: color-mix(in srgb, var(--ink) 5%, transparent); }
 .soc-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend-point { fill: var(--accent); }
+.trend-hatch { stroke: var(--stale-fill); stroke-width: 1px; }
+.trend-gap { opacity: .35; }
+.trend-readout { display: grid; gap: var(--s-1); }
+@container (min-width: 560px) {
+  .trend-readout { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); }
+  .trend-readout .readout-top { justify-content: start; }
+}
 .limit-line { stroke: var(--batt-fill); stroke-width: 1; stroke-dasharray: 4 4; }
 .avg-line { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .now-line { stroke: var(--ink-3); stroke-width: 1; }

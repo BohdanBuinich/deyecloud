@@ -35,26 +35,26 @@ const IDLE_W = 50;
 
 export function forecast(o: ForecastInput): Forecast {
   const { soc, capKwh, cutoffSoc, avgBattW, loadW, now } = o;
-  if (soc == null || !capKwh || capKwh <= 0) return {};
+  if (soc == null || !Number.isFinite(soc) || !capKwh || !Number.isFinite(capKwh) || capKwh <= 0) return {};
   const usableKwh = Math.max(0, (soc - cutoffSoc) / 100) * capKwh;
-  const at = (hours: number) => Math.round((now + hours * 3600) / 300) * 300;
-  /** Hours to the cutoff at `w` watts, capped at the horizon. */
-  const lasts = (w: number): Eta | undefined => {
-    if (usableKwh <= 0 || w <= 0) return undefined;
-    const hours = usableKwh / (w / 1000);
-    return hours >= HORIZON_H ? { hours: HORIZON_H, at: at(HORIZON_H), beyond: true } : { hours, at: at(hours) };
+  const eta = (hours: number): Eta => ({ hours, at: Math.round((now + hours * 3600) / 300) * 300 });
+  const runtime = (watts: number): Eta | undefined => {
+    if (!Number.isFinite(watts) || watts <= 0 || !(usableKwh > 0)) return undefined;
+    const hours = usableKwh / (watts / 1000);
+    return hours > HORIZON_H ? { ...eta(HORIZON_H), beyond: true } : eta(hours);
   };
-  const f: Forecast = {};
   if (!o.gridOn) {
-    if (avgBattW == null || avgBattW < IDLE_W) return f;
-    const sooner = lasts(Math.max(avgBattW, o.highBattW ?? avgBattW)), later = lasts(avgBattW);
-    if (sooner && later) f.empty = { from: sooner, to: later };
-    return f;
+    if (avgBattW == null || avgBattW < IDLE_W) return {};
+    const from = runtime(Math.max(avgBattW, o.highBattW ?? avgBattW));
+    const to = runtime(avgBattW);
+    return from && to ? { empty: { from, to } } : {};
   }
-  if (avgBattW != null && avgBattW < -IDLE_W && soc < 99) {
+  const result: Forecast = {};
+  if (avgBattW != null && Number.isFinite(avgBattW) && avgBattW < -IDLE_W && soc < 99) {
     const hours = ((100 - soc) / 100) * capKwh / (-avgBattW / 1000);
-    if (hours < FULL_WITHIN_H) f.full = { hours, at: at(hours) };
+    if (hours > 0 && hours < FULL_WITHIN_H) result.full = eta(hours);
   }
-  if (loadW != null && loadW > IDLE_W) f.reserve = lasts(loadW);
-  return f;
+  const reserve = loadW != null && loadW > IDLE_W ? runtime(loadW) : undefined;
+  if (reserve) result.reserve = reserve;
+  return result;
 }

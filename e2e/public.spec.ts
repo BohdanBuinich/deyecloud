@@ -38,6 +38,36 @@ test("History shows the day and the month", async ({ page }) => {
   await expect(page.getByText(/кВт·год за добу/)).toBeVisible();
 });
 
+test("History keeps the period controls aligned with their cards on desktop and mobile", async ({ page }) => {
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/history");
+  const toolbar = page.locator(".history-bar");
+  const periods = toolbar.getByRole("group");
+  const date = toolbar.locator(".stepper");
+  const cards = page.locator(".history-content > .card");
+  await toolbar.getByRole("button", { name: "Місяць" }).click();
+  await expect(cards).toHaveCount(2);
+
+  const chartBox = (await cards.first().boundingBox())!;
+  const sideBox = (await cards.last().boundingBox())!;
+  const periodsBox = (await periods.boundingBox())!;
+  const dateBox = (await date.boundingBox())!;
+  expect(periodsBox.x).toBeCloseTo(chartBox.x, 0);
+  expect(periodsBox.width).toBeCloseTo(chartBox.width, 0);
+  expect(dateBox.x).toBeCloseTo(sideBox.x, 0);
+  expect(dateBox.width).toBeCloseTo(sideBox.width, 0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobilePeriods = (await periods.boundingBox())!;
+  const mobileDate = (await date.boundingBox())!;
+  expect(mobileDate.y).toBeGreaterThanOrEqual(mobilePeriods.y + mobilePeriods.height);
+  expect(mobileDate.width).toBeCloseTo(mobilePeriods.width, 0);
+  await expect(toolbar.getByRole("button", { name: "Рік" })).toBeInViewport();
+  expect(pageErrors).toEqual([]);
+});
+
 test("the Inverter tab asks for the PIN and does not load the operator's screen", async ({ page }) => {
   const chunks: string[] = [];
   page.on("request", (r) => { if (/InverterScreen/.test(r.url())) chunks.push(r.url()); });

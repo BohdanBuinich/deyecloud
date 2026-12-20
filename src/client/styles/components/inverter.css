@@ -1,14 +1,13 @@
 /* Inverter: the header, alerts, vitals, phase tables, battery health, device, log, poll. */
 
-/* Header: section tabs and the link state with settings and sign-out. Wide: one row,
-   tabs first. Narrow: the state above, the tabs full width below (wrap-reverse). */
+/* Keep the controls in reading order when the toolbar wraps. */
 .inverter-head {
   container-type: inline-size;
-  display: flex; flex-wrap: wrap-reverse; align-items: center; justify-content: space-between;
+  display: flex; flex-wrap: wrap; align-items: center;
   gap: var(--s-2) var(--s-4);
 }
-.inverter-head .sections { flex: 0 1 auto; min-inline-size: 0; }
-.inverter-tools { flex: 1 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); }
+.inverter-head .sections { flex: 1 1 auto; min-inline-size: 0; }
+.inverter-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-1); }
 .inverter-tools .pill { margin-inline-end: auto; }
 @container (min-width: 720px) {
   .inverter-tools .pill { margin-inline-end: var(--s-2); }
@@ -16,6 +15,7 @@
 @container (max-width: 719px) {
   .inverter-head .sections { flex-basis: 100%; }
   .inverter-head .sections button { padding-inline: var(--s-2); }
+  .inverter-tools { flex: 1 1 100%; }
 }
 @container (max-width: 359px) {
   .inverter-head .sections button { padding-inline: var(--s-1); }
@@ -23,8 +23,8 @@
 
 /* Alerts */
 .alerts { display: grid; gap: var(--s-2); }
-.alert details { border-radius: var(--r-md); background: var(--tone-bg); }
-.alert summary { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) 14px; list-style: none; }
+.alert { border-radius: var(--r-md); background: var(--tone-bg); }
+.alert-row { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) 14px; list-style: none; }
 .alert-icon {
   inline-size: 32px; block-size: 32px; flex: none;
   display: grid; place-items: center;

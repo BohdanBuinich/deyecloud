@@ -103,11 +103,21 @@ export function useWidth<T extends HTMLElement>(fallback: number): [RefObject<T 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => { const x = Math.round(el.clientWidth); if (x > 0) setW(x); };
+    const read = () => { if (el.clientWidth > 0) setW(el.clientWidth); };
     read();
-    const ro = new ResizeObserver(read);
+    let frame: number | null = null;
+    const ro = new ResizeObserver(() => {
+      // Drawing the SVG can change the box height, so redraw outside the observer's delivery.
+      frame ??= requestAnimationFrame(() => {
+        frame = null;
+        read();
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (frame != null) cancelAnimationFrame(frame);
+    };
   }, []);
   return [ref, w];
 }

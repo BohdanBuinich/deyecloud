@@ -61,7 +61,10 @@ function createFormat(locale: AppLocale) {
     monthShort: (m: number) => monthAbbr(Date.UTC(2000, m - 1, 1)).replace(/\.$/, ""),
     relDay: (day: string) => day === today() ? capital(relative.format(0, "day"))
       : day === addDays(today(), -1) ? capital(relative.format(-1, "day")) : dayLabel(day),
-    whenText: (ts: number) => dayOf(ts) === today() ? hhmm(ts) : `${dayLabel(dayOf(ts))}, ${hhmm(ts)}`,
+    whenText: (ts: number, referenceDay = today()) => {
+      const day = dayOf(ts);
+      return day === referenceDay ? hhmm(ts) : `${dayLabel(day)}, ${hhmm(ts)}`;
+    },
   };
 }
 

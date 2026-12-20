@@ -12,26 +12,26 @@ const TONE = { fault: "low", warn: "batt", info: "accent", done: "stale" } as co
 function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean }) {
   const { t: msg, format: { dur } } = useI18n();
   const when = a.start == null ? null : msg("alarm.started", { time: hhmm(a.start), duration: dur((now - a.start) / 60) });
-  return (
-    <li className="alert" data-tone={TONE[a.sev]}>
+  const row = <>
+    <span className="alert-icon"><Icon name={a.sev === "info" ? "info" : a.sev === "done" ? "check" : "alert"} /></span>
+    <span className="alert-text">
+      <span className="alert-meta">
+        {a.code && <b className="code">{a.code}</b>}
+        {a.source === "diagnostics" && <span className="tag">{msg("alarm.diagnostics")}</span>}
+        {a.sev !== "info" && <span>{msg(SEVERITY[a.sev])}</span>}
+      </span>
+      <b className="alert-title">{a.title}</b>
+      {when && <span className="alert-when">{when}</span>}
+    </span>
+  </>;
+  return <li className="alert" data-tone={TONE[a.sev]}>
+    {a.detail ? (
       <details open={open}>
-        <summary>
-          <span className="alert-icon"><Icon name={a.sev === "info" ? "info" : a.sev === "done" ? "check" : "alert"} /></span>
-          <span className="alert-text">
-            <span className="alert-meta">
-              {a.code && <b className="code">{a.code}</b>}
-              {a.source === "diagnostics" && <span className="tag">{msg("alarm.diagnostics")}</span>}
-              {a.sev !== "info" && <span>{msg(SEVERITY[a.sev])}</span>}
-            </span>
-            <b className="alert-title">{a.title}</b>
-            {when && <span className="alert-when">{when}</span>}
-          </span>
-          {a.detail && <Icon name="chevR" className="alert-chevron" />}
-        </summary>
-        {a.detail && <p className="alert-detail">{a.detail}</p>}
+        <summary className="alert-row">{row}<Icon name="chevR" className="alert-chevron" /></summary>
+        <p className="alert-detail">{a.detail}</p>
       </details>
-    </li>
-  );
+    ) : <div className="alert-row">{row}</div>}
+  </li>;
 }
 
 export function AlertsCard({ live, alarmsKnown, alerts, ended, now, openLog }: { live: boolean; alarmsKnown: boolean; alerts: AlertItem[]; ended: number; now: number; openLog: () => void }) {
@@ -48,7 +48,7 @@ export function AlertsCard({ live, alarmsKnown, alerts, ended, now, openLog }: {
     </button>
   );
   return (
-    <Card title={msg("common.alerts")} aside={count || undefined} className="overview-alerts">
+    <Card title={msg("common.alerts")} aside={count || undefined}>
       {!live ? <Empty icon="offline">{msg("alarm.stale")}</Empty>
         : alerts.length ? <ul className="alerts">{alerts.map((a, i) => <AlertRow key={a.id} a={a} now={now} open={i === 0} />)}</ul>
         : alarmsKnown && (

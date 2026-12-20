@@ -3,6 +3,7 @@ import { useI18n } from "../../i18n/Locale";
 import { useState } from "preact/hooks";
 import { getDeviceHistory, type TrendSeries } from "../../api/endpoints";
 import { hhmm } from "../../domain/format";
+import { trendTimeline } from "../../domain/trends";
 import type { MessageId } from "../../i18n/catalog";
 import { TrendChart } from "../../charts/TrendChart";
 import { Card } from "../../ui/Card";
@@ -42,15 +43,16 @@ export function TrendsTab({ sn }: { sn: string }) {
 
   return (
     <>
-      <Card className="span-all">
+      <Card className="span-all" title={name}>
         <div className="chart-controls">
           <Segmented label={msg("trend.metric")} options={METRICS.map((x) => [x.id, x.wide ? <><span className="label-wide">{msg(x.wide)}</span><span className="label-narrow">{msg(x.chip)}</span></> : msg(x.chip)] as const)} value={id} onChange={setId} className="is-quiet" />
           <Segmented label={msg("common.period")} options={RANGES.map(([days, label]) => [days, msg(label)] as const)} value={days} onChange={setDays} className="is-quiet" />
         </div>
         {!data ? (error ? <Failed retry={reload} /> : <Skeleton height={260} />) : (
           <>
-            <TrendChart name={name} unit={unit} points={(s(m.key)?.points ?? []).map((p) => ({ t: p.t, v: p.avg }))} fmt={(v) => (m.decimals ? k1 : k0).format(v)} days={days} range={m.range} offBelow={m.offBelow} />
-            <p className="foot">{name}, {unit}{msg("trend.averaged")}{stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })}</p>
+            <TrendChart name={name} unit={unit} timeline={trendTimeline(data, s(m.key)?.points ?? [])}
+              fmt={(v) => (m.decimals ? k1 : k0).format(v)} days={days} range={m.range} offBelow={m.offBelow}
+              interval={stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })} />
           </>
         )}
       </Card>

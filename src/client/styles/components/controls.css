@@ -57,7 +57,7 @@
 .segmented.is-quiet button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
 
 /* Stepper: ‹ title › */
-.stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
 .stepper b { font: 650 var(--text-lg)/1.25 var(--font-display); text-align: center; }
 
 /* Section tabs (inverter): one row that never wraps; it scrolls sideways only when
