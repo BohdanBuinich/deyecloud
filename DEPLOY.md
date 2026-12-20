@@ -37,17 +37,7 @@ Use `npm run tail` for logs. The deploy command updates the supplied secrets and
 
 ### Free plan
 
-One station fits the Workers Free plan: one alarm a minute (about 1,440 requests a day), roughly ten rows written per collection, and a single object that stays in memory, about 11,000 of the 13,000 GB-s a day the plan includes. Each open dashboard holds one WebSocket; messages to it do not count as requests.
-
-### Moving data from the old D1 database
-
-A deployment that used D1 copies its history once, after the first deploy of the station:
-
-```sh
-node --env-file=.env.vars scripts/migrate-from-d1.mjs <d1-database-id> "$WORKER_URL"
-```
-
-The script signs in with `APP_PIN`, copies day totals, samples, inverter history, settings and battery channels, and prints row counts from both sides. It does not change D1. Delete the D1 database by hand once the dashboard shows the expected history.
+One station fits the Workers Free plan. Measured in production: one alarm a minute (about 1,440 requests a day of 100,000), each taking about 6 ms of CPU and 0.1 s of wall time; about 105 rows read and 10 written per collection (about 150,000 of 5 million and 13,000 of 100,000 a day). Every collection logs its row counts, so the observability logs show these numbers at any time. Each open dashboard holds one WebSocket; messages to it do not count as requests.
 
 ## Station time zone
 
@@ -67,7 +57,7 @@ All of these need the operator session cookie from `POST /api/login`.
 | `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
 | `POST /api/_purge?from=&to=` | Counts samples and inverter history in a window of Unix seconds (up to 31 days); add `confirm=1` to delete them. Day totals are kept. |
 | `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
-| `POST /api/_import?table=` | Stores NDJSON rows from an export. Existing samples are kept. |
+| `POST /api/_import?table=` | Stores NDJSON rows from an export. Existing samples are kept; only their empty fields are filled. |
 | `POST /api/_logout_all` | Signs every device out. |
 
 If Deye answers with a non-JSON CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control ([`scripts/deye-relay.mjs`](scripts/deye-relay.mjs)). Do not use a third-party relay.
