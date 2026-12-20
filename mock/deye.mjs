@@ -10,7 +10,10 @@ const ZONE = "Europe/Kyiv";
 const MOCK_SN = "MOCK000001";
 const MOCK_TOKEN = "mock-token";
 
-const hourAt = (ts) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" }).format(ts * 1000));
+// Built once: a formatter costs milliseconds to build, and a day of history asks hundreds of times.
+const HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" });
+const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
+const hourAt = (ts) => Number(HOUR.format(ts * 1000));
 const offMains = (ts) => { const h = hourAt(ts); return (h >= 6 && h < 8) || (h >= 18 && h < 22); };
 const loadW = (ts) => Math.round(900 + 500 * Math.sin(ts / 5400) + 200 * Math.sin(ts / 700));
 
@@ -49,7 +52,7 @@ function devicePoints(r) {
   ];
 }
 
-const dayOf = (ts) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(ts * 1000);
+const dayOf = (ts) => DAY.format(ts * 1000);
 
 function history(body, now) {
   if (body.granularity === 1) {
