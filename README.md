@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/botnick/deyecloud/actions/workflows/ci.yml/badge.svg)](https://github.com/botnick/deyecloud/actions/workflows/ci.yml)
 ![Cloudflare Workers + Durable Objects](https://img.shields.io/badge/Cloudflare-Durable%20Objects-F38020?logo=cloudflare&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Preact 11](https://img.shields.io/badge/Preact-11-673AB8?logo=preact&logoColor=white)
 ![Dashboard languages: Ukrainian and English](https://img.shields.io/badge/Language-Ukrainian%20%2F%20English-0057B7)
 
 [Deployment](DEPLOY.md) · [Architecture](ARCHITECTURE.md) · [Screenshots](#screenshots)

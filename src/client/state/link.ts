@@ -12,7 +12,7 @@
      reconnects, or checks the open socket and asks for what it missed.
 
    Everything outside it is injected, so it is tested in Node with fake timers. */
-import { batch, signal } from "@preact/signals-core";
+import { batch, signal } from "@preact/signals";
 import * as v from "valibot";
 import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type Status } from "../../shared/contract";
 import type { ServerClock } from "./clock";

@@ -25,6 +25,7 @@ export const uk = {
   "app.refreshA11y": "Останнє вимірювання: {age}{suffix}. Оновити",
   "app.refreshed": "Дані оновлено",
   "app.refreshing": "Оновлюємо…",
+  "app.screenLoadFailed": "Не вдалося завантажити екран. Оновіть сторінку.",
   "app.settings": "Налаштування вигляду",
   "app.theme": "Тема",
   "auth.checking": "Перевіряємо…",

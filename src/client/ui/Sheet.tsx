@@ -2,25 +2,26 @@ import { useI18n } from "../i18n/Locale";
 /* Modal dialog: a bottom sheet on phones, a centred dialog on wide screens (CSS).
    Focus moves to the title on open and back to the opener on close; Escape and the
    scrim close it; Tab stays inside. */
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { type ComponentChildren } from "preact";
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "./Icon";
 
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex='0']";
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const { t: msg } = useI18n();
   const id = useId();
-  const box = useRef<HTMLElement>(null);
-  const close = useRef(onClose);
-  useLayoutEffect(() => { close.current = onClose; });
+  const boxRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  useLayoutEffect(() => { closeRef.current = onClose; });
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    box.current?.querySelector<HTMLElement>("h2")?.focus();
+    boxRef.current?.querySelector<HTMLElement>("h2")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); close.current(); return; }
-      if (e.key !== "Tab" || !box.current) return;
-      const items = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (e.key === "Escape") { e.preventDefault(); closeRef.current(); return; }
+      if (e.key !== "Tab" || !boxRef.current) return;
+      const items = [...boxRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
       if (!items.length) return;
       const first = items[0], last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -39,7 +40,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="sheet-layer">
       <button type="button" className="sheet-scrim" aria-label={msg("common.closeDialog", { title: title })} tabIndex={-1} onClick={onClose} />
-      <section ref={box} className="sheet" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <section ref={boxRef} className="sheet" role="dialog" aria-modal="true" aria-labelledby={id}>
         <header className="sheet-head">
           <h2 id={id} tabIndex={-1}>{title}</h2>
           <button type="button" className="icon-btn" aria-label={msg("common.close")} onClick={onClose}><Icon name="close" /></button>

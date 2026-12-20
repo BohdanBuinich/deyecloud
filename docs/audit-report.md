@@ -358,7 +358,8 @@ Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. S
 | F5 CI never ran on the deployed branch | out of scope (user) | |
 | F6 Wrong phone clock | **fixed**: every answer carries the server's time; the page judges age on it | `client/state/clock.ts` |
 | F7 One stranger can lock out the operator | **fixed**: wrong PINs counted per hashed client, decaying; a global brake only for floods | `http/pinGuard.ts` |
-| F8 130 KB gzip per deploy | planned (E) | |
+| F8 130 KB gzip per deploy | **fixed**: Preact 11 with signals instead of React, messages precompiled without the ICU parser instead of react-intl, the Inverter screen on demand, a `vendor` chunk. First load 135.8 → 50.3 KB gzip (app 35.7 + vendor 14.7); a deploy of app code re-downloads 35.7 KB; operators load 16.7 KB more after sign-in | `vite.config.ts`, `tools/messages.ts`, `ui/lazy.tsx` |
+| F19 Cache swap under an open page | **handled**: pages reload when a new worker activates (`autoUpdate`), and a lazy chunk that fails to load offers a reload; checked that no raw messages or React reach the bundle | `ui/lazy.tsx` |
 | F9 `workers.dev` | declined for now | |
 | F10 Docs out of date | in progress (G); `ARCHITECTURE.md` and `DEPLOY.md` match the code so far | |
 | F12 Two staleness thresholds | **fixed**: one 12-minute rule | `shared/freshness.ts` |
@@ -368,6 +369,16 @@ Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. S
 | F24 Duplicated wire contract | **fixed**: one contract with valibot schemas | `shared/contract/` |
 | F25 Hono routes | in progress: rewritten on Hono 5 with per-route guards, cookie helpers, 404 before auth; `sn` and import body limits planned (G) | `http/app.ts` |
 | Other findings | planned (A, B, E, G) | |
+
+### Bundle after package E
+
+| Asset | Before (gzip) | After (gzip) |
+|---|---|---|
+| App JS on first load | 135.8 KB (one chunk) | 50.3 KB (app 35.7 + vendor 14.7) |
+| JS re-downloaded after a deploy of app code | 135.8 KB | 35.7 KB |
+| Inverter screen | in the main chunk | 16.7 KB, after sign-in |
+| CSS | 9.3 KB | 9.3 KB |
+| Precache | 22 entries, 569 KiB | 23 entries, 348 KiB |
 
 ### Measured after packages C and B
 

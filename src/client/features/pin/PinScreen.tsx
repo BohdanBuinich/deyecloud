@@ -2,7 +2,7 @@ import { useI18n } from "../../i18n/Locale";
 /* Operator sign-in. The dots sit over a real password field (paste, password
    managers and a hardware keyboard all work); the keypad is for touch. The wait after
    wrong PINs comes from the server's retryAfter. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { loginError, type LoginError } from "../../../shared/auth";
 import { postLogin, type Session } from "../../api/endpoints";
 import type { MessageId } from "../../i18n/catalog";
@@ -64,7 +64,7 @@ export function PinScreen({ onDone, onCancel }: { onDone: (s: Session) => void; 
           <input
             ref={input} type="password" inputMode="numeric" autoComplete="current-password" pattern="[0-9]*"
             maxLength={MAX} value={pin} disabled={disabled} aria-invalid={!!error} aria-describedby="pin-message"
-            onChange={(e) => { setPin(e.target.value.replace(/\D/g, "").slice(0, MAX)); setError(null); }}
+            onInput={(e) => { setPin(e.currentTarget.value.replace(/\D/g, "").slice(0, MAX)); setError(null); }}
           />
           <span key={shakes} className={`pin-dots${shakes && error ? " is-shaking" : ""}`} aria-hidden="true">
             {Array.from({ length: Math.max(MIN, pin.length) }, (_, i) => <i key={i} data-on={i < pin.length} />)}

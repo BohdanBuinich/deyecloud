@@ -1,10 +1,10 @@
 /* Choice controls: a segmented switch (one of a few options) and section tabs. */
-import type { ReactNode } from "react";
+import type { ComponentChildren } from "preact";
 import { Icon } from "./Icon";
 
 /** One of a few options, all visible. `fill` stretches options to equal width. */
 export function Segmented<T extends string | number>({ label, options, value, onChange, fill = true, className = "" }: {
-  label: string; options: readonly (readonly [T, ReactNode])[]; value: T; onChange: (v: T) => void; fill?: boolean; className?: string;
+  label: string; options: readonly (readonly [T, ComponentChildren])[]; value: T; onChange: (v: T) => void; fill?: boolean; className?: string;
 }) {
   return (
     <div className={`segmented ${fill ? "is-fill" : ""} ${className}`} role="group" aria-label={label}>
@@ -17,7 +17,7 @@ export function Segmented<T extends string | number>({ label, options, value, on
 
 /** Previous / next stepping around a title (a date, a month, a year). */
 export function Stepper({ title, onPrev, onNext, canNext, prevLabel, nextLabel }: {
-  title: ReactNode; onPrev: () => void; onNext: () => void; canNext: boolean; prevLabel: string; nextLabel: string;
+  title: ComponentChildren; onPrev: () => void; onNext: () => void; canNext: boolean; prevLabel: string; nextLabel: string;
 }) {
   return (
     <div className="stepper">

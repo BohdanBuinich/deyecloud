@@ -1,5 +1,4 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { render } from "preact";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
 import { installReporter, report } from "./app/report";
@@ -7,7 +6,6 @@ import { installUpdater } from "./app/update";
 import { SIGNED_OUT } from "./api/http";
 import { setRole } from "./state/session";
 import { BUILD } from "../shared/build";
-import { LocaleProvider } from "./i18n/Locale";
 import "./styles/index.css";
 
 installReporter();
@@ -40,8 +38,4 @@ registerSW({
   },
 });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <LocaleProvider><App /></LocaleProvider>
-  </StrictMode>
-);
+render(<App />, document.getElementById("root")!);

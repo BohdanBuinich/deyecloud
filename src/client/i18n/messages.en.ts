@@ -27,6 +27,7 @@ export const en: Record<keyof typeof uk, string> = {
   "app.refreshA11y": "Last reading: {age}{suffix}. Refresh",
   "app.refreshed": "Readings refreshed",
   "app.refreshing": "Refreshing…",
+  "app.screenLoadFailed": "The screen did not load. Reload the page.",
   "app.settings": "Display settings",
   "app.theme": "Theme",
   "auth.checking": "Checking…",

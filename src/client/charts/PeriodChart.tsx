@@ -52,7 +52,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
             {Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((v) => (
               <g key={v}>
                 <line className={`grid-line${v ? "" : " is-base"}`} x1={x0} x2={x1} y1={y(v)} y2={y(v)} />
-                <text className="axis" x={x0 - 6} y={y(v) + 3.5} textAnchor="end">{axisN.format(v)}</text>
+                <text className="axis" x={x0 - 6} y={y(v) + 3.5} text-anchor="end">{axisN.format(v)}</text>
               </g>
             ))}
             {items.map((o, i) => hasEnergy(o) && (
@@ -61,8 +61,8 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
               </g>
             ))}
             <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />
-            <text className="avg-label" x={x1} y={y(avg) - 6} textAnchor="end">{msg("chart.averageShort")}{k0.format(avg)}</text>
-            {ticks.map(([i, t]) => <text key={i} className="axis" x={cx(i)} y={base + 17} textAnchor="middle">{t}</text>)}
+            <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">{msg("chart.averageShort")}{k0.format(avg)}</text>
+            {ticks.map(([i, t]) => <text key={i} className="axis" x={cx(i)} y={base + 17} text-anchor="middle">{t}</text>)}
           </>
         )}
       </ScrubChart>

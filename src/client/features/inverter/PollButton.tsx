@@ -1,16 +1,15 @@
 import { useI18n } from "../../i18n/Locale";
 /* "Опитати Deye зараз": at most once a minute; the server says how long to wait. */
-import { useState } from "react";
+import { useState } from "preact/hooks";
 import { postPoll } from "../../api/endpoints";
 import { retryAfterOf } from "../../api/http";
 import { hhmm } from "../../domain/format";
 import { useCountdown } from "../../ui/hooks";
 import { Icon } from "../../ui/Icon";
-import { useToast } from "../../ui/Toast";
+import { toast } from "../../ui/Toast";
 
 export function PollButton({ onPolled }: { onPolled?: () => void }) {
   const { t: msg } = useI18n();
-  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [until, setUntil] = useState(0);
   const left = useCountdown(until);

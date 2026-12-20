@@ -3,35 +3,31 @@ import { shellCatalog } from "../shared/locales/shell";
 /* App shell: the bar (building, freshness, theme), the navigation, the screen. The
    navigation is one element: a bottom tab bar on phones, a segmented control in the
    bar on wide screens (CSS decides). */
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
 import { getSettings, type Settings } from "./api/endpoints";
 import { TABS, useRoute, type Tab } from "./app/router";
 import { postLogout } from "./api/endpoints";
 import { nowState } from "./domain/now";
 import { role, setRole } from "./state/session";
 import { startStation, station } from "./state/station";
-import { useSignalValue } from "./ui/useSignalValue";
 import { useNow } from "./ui/hooks";
 import { Icon } from "./ui/Icon";
 import { Notice } from "./ui/States";
 import { ThemeMenu } from "./ui/ThemeMenu";
-import { ToastProvider, ToastRegion, useToast } from "./ui/Toast";
+import { toast, ToastRegion } from "./ui/Toast";
 import { HistoryScreen } from "./features/history/HistoryScreen";
-import { InverterScreen } from "./features/inverter/InverterScreen";
 import { NowScreen } from "./features/now/NowScreen";
 import { PinScreen } from "./features/pin/PinScreen";
+import { lazy } from "./ui/lazy";
+
+const InverterScreen = lazy(() => import("./features/inverter/InverterScreen").then((m) => m.InverterScreen));
 
 export default function App() {
-  return <ToastProvider><Shell /></ToastProvider>;
-}
-
-function Shell() {
   const { t: msg, locale, format: { dur } } = useI18n();
-  const toast = useToast();
   const now = useNow(30_000);
   const [tab, go] = useRoute();
-  const operator = useSignalValue(role) === "operator";
-  const status = useSignalValue(station.status), day = useSignalValue(station.day), conn = useSignalValue(station.conn);
+  const operator = role.value === "operator";
+  const status = station.status.value, day = station.day.value, conn = station.conn.value;
   const [refreshing, setRefreshing] = useState(false);
   useEffect(startStation, []);
   const offline = conn === "offline";

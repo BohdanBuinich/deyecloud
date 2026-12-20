@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Deployment](DEPLOY.md)
 
-One Durable Object, `Station`, monitors one Deye station. It owns the station's SQLite storage, collects from its own alarm, serves the whole HTTP API with Hono, and holds the dashboards' WebSockets. The Worker in front of it only routes. React renders the dashboard.
+One Durable Object, `Station`, monitors one Deye station. It owns the station's SQLite storage, collects from its own alarm, serves the whole HTTP API with Hono, and holds the dashboards' WebSockets. The Worker in front of it only routes. Preact with signals renders the dashboard.
 
 ```mermaid
 flowchart TD
@@ -160,12 +160,17 @@ The operator's **Інвертор → Огляд** shows them in the **Збір 
 
 ## Tests
 
-`npm test` runs two Vitest projects:
+`npm test` runs three Vitest projects:
 - **unit** (`*.test.ts`): pure modules in Node; station modules take a small synchronous `Sql` interface and run on Node's built-in SQLite ([`test/support/sql.ts`](test/support/sql.ts)).
+- **ui** (`*.ui.test.tsx`): components in happy-dom with Testing Library, answering `fetch` with fixtures.
 - **worker** (`*.worker.test.ts`): the real Worker and station object in the Workers runtime ([`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/)), with every outbound request answered by the mock Deye. They cover the sockets, the HTTP API, sessions, the PIN guard and the Telegram webhook.
+
+## Page delivery
+
+Residents load the app chunk and a `vendor` chunk (Preact, signals, the message runtime, valibot). A deploy that changes only app code leaves `vendor` cached. The operator's **Інвертор** screen is a separate chunk loaded after sign-in; if it fails to load (a deploy replaced it), the page offers a reload. Messages are parsed at build time by [`tools/messages.ts`](tools/messages.ts); the page carries `intl-messageformat` without its ICU parser.
 
 ## Languages
 
-Ukrainian and English use the same components. The browser stores its language choice; changing it re-renders messages, charts and diagnostics without reloading data. Login responses carry an error code and retry interval, and the dashboard renders the message in the selected language. The Telegram bot uses Ukrainian.
+Ukrainian and English use the same components. The browser stores its language choice in a signal; changing it re-renders messages, charts and diagnostics without reloading data. Login responses carry an error code and retry interval, and the dashboard renders the message in the selected language. The Telegram bot uses Ukrainian.
 
 To add a language, extend [`localeSettings`](src/shared/locales/config.ts), add a [dashboard catalog](src/client/i18n/), and translate the [shared catalogs](src/shared/locales/). `VITE_APP_LOCALE` sets the build default and the installable app's manifest language, not the calendar or the user's saved choice. `VITE_APP_SHORT_NAME` overrides the home-screen label; keep a building-specific value in an ignored `.env.local`.

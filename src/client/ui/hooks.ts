@@ -1,5 +1,6 @@
 import { serverClock } from "../state/clock";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { type RefObject } from "preact";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 /** Server time in unix seconds, re-read every `everyMs`. */
 export function useNow(everyMs = 30_000): number {
@@ -38,12 +39,12 @@ export interface Loaded<T> { data: T | null; error: boolean; loading: boolean; r
  *  A new key starts empty. A failed reload keeps the last good data. */
 export function useLoad<T>(load: (() => Promise<T>) | null, key: string, everyMs = 0): Loaded<T> {
   const [state, setState] = useState<{ key: string; data: T | null; error: boolean; loading: boolean }>({ key, data: null, error: false, loading: !!load });
-  const request = useRef({ load, generation: 0 });
-  useLayoutEffect(() => { request.current.load = load; });
+  const requestRef = useRef({ load, generation: 0 });
+  useLayoutEffect(() => { requestRef.current.load = load; });
   const enabled = !!load;
 
   const run = useCallback(async (): Promise<T | null> => {
-    const active = request.current;
+    const active = requestRef.current;
     const fn = active.load;
     if (!fn) return null;
     const me = ++active.generation;
@@ -60,7 +61,7 @@ export function useLoad<T>(load: (() => Promise<T>) | null, key: string, everyMs
 
   useEffect(() => {
     if (!enabled) return;
-    const active = request.current;
+    const active = requestRef.current;
     setState((s) => (s.key === key ? s : { key, data: null, error: false, loading: true }));
     let lastRefresh = 0;
     const refresh = () => { lastRefresh = Date.now(); void run(); };

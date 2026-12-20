@@ -2,14 +2,14 @@ import { useI18n } from "../../i18n/Locale";
 /* Operator settings: the battery capacity used by the forecast, the low-charge
    threshold, the charge the inverter shuts down at, the import tariff. A field shows its error once it is left (or on
    Save), right under itself. */
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
 import { getSettings, saveSettings, type Settings } from "../../api/endpoints";
 import { ApiError } from "../../api/http";
 import type { MessageId } from "../../i18n/catalog";
 import { Icon } from "../../ui/Icon";
 import { Sheet } from "../../ui/Sheet";
 import { Empty, Skeleton } from "../../ui/States";
-import { useToast } from "../../ui/Toast";
+import { toast } from "../../ui/Toast";
 
 type Key = keyof Settings;
 type Form = Record<Key, string>;
@@ -30,7 +30,6 @@ const FIELDS: { k: Key; label: MessageId; unit: MessageId | "%"; mode: "numeric"
 
 export function SettingsSheet({ measuredCap, onClose, onSaved }: { measuredCap: number | null; onClose: () => void; onSaved: (s: Settings) => void }) {
   const { t: msg, format: { k1, inputNumber } } = useI18n();
-  const toast = useToast();
   const [saved, setSaved] = useState<Form | null>(null);
   const [form, setForm] = useState<Form>({ capKwh: "", lowSoc: "", cutoffSoc: "", rate: "" });
   const [touched, setTouched] = useState<Partial<Record<Key, boolean>>>({});
@@ -86,7 +85,7 @@ export function SettingsSheet({ measuredCap, onClose, onSaved }: { measuredCap: 
                   <input id={id} name={k} inputMode={mode} autoComplete="off" value={form[k]}
                     placeholder={k === "capKwh" && measuredCap ? k1.format(measuredCap) : undefined}
                     aria-invalid={!!err} aria-describedby={`${id}-note`}
-                    onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                    onInput={(e) => setForm({ ...form, [k]: e.currentTarget.value })}
                     onBlur={() => setTouched((t) => ({ ...t, [k]: true }))} />
                   <span className="input-unit">{unit === "%" ? unit : msg(unit)}</span>
                 </div>

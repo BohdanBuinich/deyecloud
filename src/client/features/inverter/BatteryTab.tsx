@@ -14,7 +14,7 @@ function HealthRing({ soh }: { soh: number | null }) {
     <div className="soh" role="img" aria-label={soh == null ? msg("battery.unknownSoh") : `SOH ${soh}%`}>
       <svg viewBox="0 0 80 80" aria-hidden="true">
         <circle className="ring-track" cx="40" cy="40" r={R} />
-        {soh != null && <circle className="ring-fill" cx="40" cy="40" r={R} strokeDasharray={`${(C * Math.min(100, soh)) / 100} ${C}`} />}
+        {soh != null && <circle className="ring-fill" cx="40" cy="40" r={R} stroke-dasharray={`${(C * Math.min(100, soh)) / 100} ${C}`} />}
       </svg>
       <span aria-hidden="true"><b className="num">{soh != null ? `${soh}%` : "—"}</b>SOH</span>
     </div>

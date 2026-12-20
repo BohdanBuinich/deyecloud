@@ -68,12 +68,12 @@ export function TrendChart({ name, unit, points, fmt, days, range, offBelow }: {
             {[lo, (lo + hi) / 2, hi].map((t, k) => (
               <g key={k}>
                 <line className={`grid-line${k ? "" : " is-base"}`} x1={x0} x2={x1} y1={y(t)} y2={y(t)} />
-                <text className="axis" x={x0 - 6} y={y(t) + 3.5} textAnchor="end">{fmt(t)}</text>
+                <text className="axis" x={x0 - 6} y={y(t) + 3.5} text-anchor="end">{fmt(t)}</text>
               </g>
             ))}
             {offBelow != null && offBelow > lo && <line className="limit-line" x1={x0} x2={x1} y1={y(offBelow)} y2={y(offBelow)} />}
             <path className="trend-line" d={path} />
-            {tickIdx.map((i, k, a) => <text key={i} className="axis" x={x(i)} y={base + 17} textAnchor={k === 0 ? "start" : k === a.length - 1 ? "end" : "middle"}>{tick(points[i].t)}</text>)}
+            {tickIdx.map((i, k, a) => <text key={i} className="axis" x={x(i)} y={base + 17} text-anchor={k === 0 ? "start" : k === a.length - 1 ? "end" : "middle"}>{tick(points[i].t)}</text>)}
           </>
         )}
       </ScrubChart>

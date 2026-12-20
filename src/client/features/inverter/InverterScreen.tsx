@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/Locale";
 /* "Інвертор" (operator only): connection state, collection health, five sections, settings. */
-import { useMemo, useState } from "react";
+import { useMemo, useState } from "preact/hooks";
 import { getBatteryHealth, getDevice, type Settings } from "../../api/endpoints";
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
 import { readInverter } from "../../domain/inverter";

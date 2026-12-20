@@ -1,7 +1,7 @@
 import { useI18n } from "../../i18n/Locale";
 /* Інвертор → Огляд: alerts, four vitals, today's energy, the device and every
    measure point, and "poll now". */
-import type { ReactNode } from "react";
+import type { ComponentChildren } from "preact";
 import type { AlertItem } from "../../domain/alerts";
 import { battMode, heat, type InverterModel } from "../../domain/inverter";
 import { hhmm } from "../../domain/format";
@@ -13,7 +13,7 @@ import { AlertsCard } from "./AlertList";
 const HEAT = { ok: ["ok", "inverter.normalTemperature"], warm: ["batt", "inverter.warm"], hot: ["low", "inverter.hot"] } as const;
 
 /** A vital sign: label, one value, a visual, one line of context. */
-function Vital({ icon, label, value, visual, note }: { icon: IconName; label: string; value: ReactNode; visual?: ReactNode; note?: string }) {
+function Vital({ icon, label, value, visual, note }: { icon: IconName; label: string; value: ComponentChildren; visual?: ComponentChildren; note?: string }) {
   return (
     <div className="vital">
       <p className="vital-label"><Icon name={icon} />{label}</p>

@@ -1,7 +1,8 @@
 /* The interactive frame every chart shares: a readout above the plot that always
    has the same shape (so the card never changes height), and one selected slot that
    follows the pointer, a drag, or the arrow keys / Home / End. */
-import { useRef, useState, type ReactNode } from "react";
+import { type ComponentChildren } from "preact";
+import { useRef, useState } from "preact/hooks";
 
 export interface Slot { text: string; dotY?: number | null }
 
@@ -16,8 +17,8 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
   initial: number;
   geo: Geometry;
   label: string;
-  readout: (i: number) => ReactNode;
-  children: (selected: number) => ReactNode;
+  readout: (i: number) => ComponentChildren;
+  children: (selected: number) => ComponentChildren;
 }) {
   const valid = slots.flatMap((s, i) => (s ? [i] : []));
   const first = valid[0] ?? 0, last = valid[valid.length - 1] ?? 0;
@@ -30,10 +31,10 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
   if (pick.signature !== signature) { sel = nearest(initial); setPick({ signature, sel }); }
   const select = (i: number) => setPick({ signature, sel: i });
 
-  const svg = useRef<SVGSVGElement>(null);
-  const dragging = useRef(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const draggingRef = useRef(false);
   const fromPointer = (clientX: number) => {
-    const r = svg.current!.getBoundingClientRect();
+    const r = svgRef.current!.getBoundingClientRect();
     select(nearest(Math.floor(((clientX - r.left) / r.width * geo.w - geo.x0) / geo.slot)));
   };
   const step = (d: number) => {
@@ -48,7 +49,7 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
     <figure className="chart">
       <div className="readout" aria-hidden="true">{cur ? readout(sel) : null}</div>
       <svg
-        ref={svg}
+        ref={svgRef}
         className="plot"
         viewBox={`0 0 ${geo.w} ${geo.h}`}
         width={geo.w}
@@ -60,10 +61,10 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
         aria-valuemax={last}
         aria-valuenow={sel}
         aria-valuetext={cur?.text}
-        onPointerDown={(e) => { e.currentTarget.dataset.pointer = ""; dragging.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e.clientX); }}
-        onPointerMove={(e) => { if (dragging.current || e.pointerType === "mouse") fromPointer(e.clientX); }}
-        onPointerUp={() => { dragging.current = false; }}
-        onPointerCancel={() => { dragging.current = false; }}
+        onPointerDown={(e) => { e.currentTarget.dataset.pointer = ""; draggingRef.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e.clientX); }}
+        onPointerMove={(e) => { if (draggingRef.current || e.pointerType === "mouse") fromPointer(e.clientX); }}
+        onPointerUp={() => { draggingRef.current = false; }}
+        onPointerCancel={() => { draggingRef.current = false; }}
         onBlur={(e) => { delete e.currentTarget.dataset.pointer; }}
         onKeyDown={(e) => {
           delete e.currentTarget.dataset.pointer;

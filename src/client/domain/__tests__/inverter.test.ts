@@ -1,5 +1,5 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "preact";
+import { renderToString as renderToStaticMarkup } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import type { Device } from "../../api/endpoints";
 import { OverviewTab } from "../../features/inverter/OverviewTab";

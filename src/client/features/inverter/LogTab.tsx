@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/Locale";
 /* Інвертор → Журнал: power lost / restored and inverter alarms over 7 days, by day. */
-import { useState } from "react";
+import { useState } from "preact/hooks";
 import { getEvents } from "../../api/endpoints";
 import type { AlertItem } from "../../domain/alerts";
 import { dayOf, hhmm } from "../../domain/format";

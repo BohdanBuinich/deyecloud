@@ -13,7 +13,7 @@ function ChargeRing({ soc, caption, dim }: { soc: number | null; caption: string
     <div className={`ring${dim ? " is-dim" : ""}`} role="img" aria-label={pct == null ? msg("now.unknownCharge") : msg("now.charge", { charge: pct })}>
       <svg viewBox="0 0 124 124" aria-hidden="true">
         <circle className="ring-track" cx="62" cy="62" r={R} />
-        {pct != null && <circle className="ring-fill" cx="62" cy="62" r={R} strokeDasharray={`${(C * pct) / 100} ${C}`} />}
+        {pct != null && <circle className="ring-fill" cx="62" cy="62" r={R} stroke-dasharray={`${(C * pct) / 100} ${C}`} />}
       </svg>
       <div className="ring-label" aria-hidden="true">
         <strong className={`num${pct != null && pct >= 100 ? " is-3" : ""}`}>{pct != null ? <>{pct}<small>%</small></> : "—"}</strong>

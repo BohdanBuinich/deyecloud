@@ -1,6 +1,6 @@
 import { useI18n } from "../../i18n/Locale";
 /* Інвертор → Тренди: one measure at a time over 24 h / 7 / 30 days. */
-import { useState } from "react";
+import { useState } from "preact/hooks";
 import { getDeviceHistory, type TrendSeries } from "../../api/endpoints";
 import { hhmm } from "../../domain/format";
 import type { MessageId } from "../../i18n/catalog";

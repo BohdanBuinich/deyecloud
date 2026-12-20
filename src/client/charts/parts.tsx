@@ -1,12 +1,12 @@
 import { useI18n } from "../i18n/Locale";
 /* Pieces around the plots: the energy readout, the legend, the data table toggle. */
-import type { ReactNode } from "react";
+import type { ComponentChildren } from "preact";
 import { Icon } from "../ui/Icon";
 import { Delta, Pill, SplitBar } from "../ui/Measure";
 
 /** Selected slot: its time, total use, the grid / battery split. */
 export function EnergyReadout({ title, aside, grid, batt, none, fmt }: {
-  title: string; aside?: ReactNode; grid: number; batt: number; none?: boolean; fmt: (v: number) => string;
+  title: string; aside?: ComponentChildren; grid: number; batt: number; none?: boolean; fmt: (v: number) => string;
 }) {
   const { t: msg } = useI18n();
   return (

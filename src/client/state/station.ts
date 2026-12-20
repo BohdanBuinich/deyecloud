@@ -1,6 +1,6 @@
 /* The one station link of this page, started at once (it needs no session), told when
    the page hides, shows or comes back online. */
-import { computed } from "@preact/signals-core";
+import { computed } from "@preact/signals";
 import { holdingQuery, LIVE_PATH, STATUS_PATH } from "../../shared/contract";
 import { BUILD } from "../../shared/build";
 import { get } from "../api/http";

@@ -1,7 +1,7 @@
 import { useI18n } from "../../i18n/Locale";
 /* "Історія": a day, a month or a year — summary tiles, an interactive chart and
    the outages. */
-import { useState } from "react";
+import { useState } from "preact/hooks";
 import { getDay, getMonth, getYear, type Day } from "../../api/endpoints";
 import { dayModel } from "../../../shared/power";
 import { hourSlotsOf, share, today } from "../../domain/format";

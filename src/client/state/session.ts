@@ -1,7 +1,7 @@
 /* Who is looking: a resident, or the operator who entered the PIN on this device. The
    role is remembered on the device, so a page load asks the server nothing; the
    server's answer to an operator request is the truth, and a 401 signs the page out. */
-import { signal } from "@preact/signals-core";
+import { signal } from "@preact/signals";
 
 const KEY = "deye:role";
 export type Role = "operator" | "public";

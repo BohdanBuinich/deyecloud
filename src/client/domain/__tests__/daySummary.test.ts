@@ -1,5 +1,5 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "preact";
+import { renderToString as renderToStaticMarkup } from "preact-render-to-string";
 import { expect, it } from "vitest";
 import { dayModel } from "../../../shared/power";
 import { DayTiles, OutageList } from "../../features/day/DaySummary";

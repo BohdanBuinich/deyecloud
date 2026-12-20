@@ -1,21 +1,34 @@
 /* Test projects. Not vite.config.ts: that one loads the Cloudflare plugin for the app build.
    unit   — pure modules, and SQL on node:sqlite, in Node.
+   ui     — components in happy-dom with Testing Library.
    worker — the Worker and the station object in the Workers runtime, against the mock Deye. */
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
+import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
 const define = { __APP_BUILD__: JSON.stringify("test") };
+const client = { plugins: [precompiledMessages(MESSAGE_TABLES)], oxc: { jsx: { runtime: "automatic" as const, importSource: "preact" } } };
 
 export default defineConfig({
   test: {
     projects: [
       {
         define,
+        ...client,
         test: {
           name: "unit",
           environment: "node",
           include: ["src/**/*.test.ts", "mock/**/*.test.ts"],
           exclude: ["src/**/*.worker.test.ts"],
+        },
+      },
+      {
+        define,
+        ...client,
+        test: {
+          name: "ui",
+          environment: "happy-dom",
+          include: ["src/client/**/*.ui.test.tsx"],
         },
       },
       {

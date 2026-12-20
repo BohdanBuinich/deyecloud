@@ -1,7 +1,7 @@
 import { useI18n } from "../i18n/Locale";
 /* One day: charge (%) on top, hourly use by source below, on one time axis. Time
    without mains is shaded, missing data hatched, the future greyed, "now" marked. */
-import { useId } from "react";
+import { useId } from "preact/hooks";
 import type { DayModel, Sample } from "../../shared/power";
 import { hhmm } from "../domain/format";
 import { useWidth } from "../ui/hooks";
@@ -92,11 +92,11 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
             {[[ySoc(100), "100"], [ySoc(0), "0"], [yUse(maxE), axisN.format(maxE)], [base, "0"]].map(([y, t], k) => (
               <g key={k}>
                 <line className={`grid-line${t === "0" ? " is-base" : ""}`} x1={x0} x2={x1} y1={y} y2={y} />
-                <text className="axis" x={x0 - 6} y={Number(y) + 3.5} textAnchor="end">{t}</text>
+                <text className="axis" x={x0 - 6} y={Number(y) + 3.5} text-anchor="end">{t}</text>
               </g>
             ))}
-            {ticks.filter((hr) => hours.includes(hr)).map((hr) => <text key={hr} className="axis" x={x(starts[hours.indexOf(hr)])} y={base + 17} textAnchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</text>)}
-            <text className="axis" x={x1} y={base + 17} textAnchor="end">24:00</text>
+            {ticks.filter((hr) => hours.includes(hr)).map((hr) => <text key={hr} className="axis" x={x(starts[hours.indexOf(hr)])} y={base + 17} text-anchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</text>)}
+            <text className="axis" x={x1} y={base + 17} text-anchor="end">24:00</text>
             {area && <path className="soc-area" d={area} />}
             {line && <path className="soc-line" d={line} />}
             {past.map((o) => (

@@ -1,9 +1,9 @@
 /* Custom icon set: 24 grid, 1.75 stroke, rounded joins. Decorative by default
    (aria-hidden); the text next to an icon always carries the meaning. */
-import type { ReactNode } from "react";
+import type { ComponentChildren, CSSProperties } from "preact";
 
 // A white "knock-out" under a slash so it reads on any background (--knock).
-const knock = (d: string) => <><path d={d} stroke="var(--knock, var(--surface))" strokeWidth={4.5} /><path d={d} /></>;
+const knock = (d: string) => <><path d={d} stroke="var(--knock, var(--surface))" stroke-width={4.5} /><path d={d} /></>;
 const PYLON = "M12 2.8 7.2 21.2M12 2.8l4.8 18.4M4.8 7.2h14.4M6.6 7.2 5 10.2M17.4 7.2l1.6 3M9.4 12.2h5.2M8.2 16.8h7.6M9.4 12.2l6 4.6M14.6 12.2l-6 4.6";
 
 export const ICONS = {
@@ -32,14 +32,14 @@ export const ICONS = {
   split: <><circle cx="12" cy="12" r="8.6" /><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2Z" fill="currentColor" /></>,
   lock: <><rect x="4.8" y="10.4" width="14.4" height="10.4" rx="2.8" /><path d="M8.2 10.4V7.8a3.8 3.8 0 0 1 7.6 0v2.6" /><path d="M12 14.4v2.4" /></>,
   // Small badges: a solid body stays legible at 10–12 px.
-  lockSolid: <><path d="M8.4 10.6V8.2a3.6 3.6 0 0 1 7.2 0v2.4" strokeWidth={2.4} /><rect x="5.2" y="10.2" width="13.6" height="10.4" rx="2.6" fill="currentColor" stroke="none" /></>,
+  lockSolid: <><path d="M8.4 10.6V8.2a3.6 3.6 0 0 1 7.2 0v2.4" stroke-width={2.4} /><rect x="5.2" y="10.2" width="13.6" height="10.4" rx="2.6" fill="currentColor" stroke="none" /></>,
   erase: <><path d="M9.2 5.5h10.3c.8 0 1.5.7 1.5 1.5v10c0 .8-.7 1.5-1.5 1.5H9.2L3 12l6.2-6.5Z" /><path d="m11.8 9.6 4.8 4.8M16.6 9.6l-4.8 4.8" /></>,
   gear: <><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9" /><circle cx="15" cy="7.5" r="2.2" /><circle cx="9" cy="16.5" r="2.2" /></>,
-  list: <><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" strokeWidth={2.6} /></>,
+  list: <><path d="M9 6.5h11M9 12h11M9 17.5h11" /><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" stroke-width={2.6} /></>,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   arrowR: <path d="M5 12h14M13 6l6 6-6 6" />,
   code: <><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" /></>,
-} satisfies Record<string, ReactNode>;
+} satisfies Record<string, ComponentChildren>;
 export type IconName = keyof typeof ICONS;
 
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
@@ -47,6 +47,6 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
 }
 
 /** An icon drawn inside another SVG (the flow diagram). */
-export function SvgIcon({ name, x, y, size, style }: { name: IconName; x: number; y: number; size: number; style?: React.CSSProperties }) {
+export function SvgIcon({ name, x, y, size, style }: { name: IconName; x: number; y: number; size: number; style?: CSSProperties }) {
   return <svg x={x} y={y} width={size} height={size} viewBox="0 0 24 24" className="i" style={style} aria-hidden="true">{ICONS[name]}</svg>;
 }

@@ -1,14 +1,14 @@
 import { useI18n } from "../i18n/Locale";
 /* Small read-only pieces for numbers: a value with its unit, bars, key/value lists,
    pills. Every bar takes a 0…1 share and clamps it, so no value can draw outside. */
-import type { ReactNode } from "react";
+import type { ComponentChildren } from "preact";
 import { share } from "../domain/format";
 import { Icon, type IconName } from "./Icon";
 
 export type Tone = "ok" | "batt" | "low" | "stale" | "accent";
 
 /** "3,21 кВт": the number large, the unit small, never split across lines. */
-export function Value({ v, unit, className = "" }: { v: ReactNode; unit?: string; className?: string }) {
+export function Value({ v, unit, className = "" }: { v: ComponentChildren; unit?: string; className?: string }) {
   return <span className={`value num ${className}`}>{v}{unit && v !== "—" ? <small>{"\u00a0"}{unit}</small> : null}</span>;
 }
 
@@ -44,7 +44,7 @@ export function Timeline({ from, to, marks, now, tone = "batt" }: { from: number
 }
 
 /** A definition list of labelled numbers, laid out as a grid of cells. */
-export function KeyValues({ rows }: { rows: { k: string; v: ReactNode; unit?: string }[] }) {
+export function KeyValues({ rows }: { rows: { k: string; v: ComponentChildren; unit?: string }[] }) {
   return (
     <dl className="kv">
       {rows.map(({ k, v, unit }) => <div key={k}><dt>{k}</dt><dd><Value v={v} unit={unit} /></dd></div>)}
@@ -52,12 +52,12 @@ export function KeyValues({ rows }: { rows: { k: string; v: ReactNode; unit?: st
   );
 }
 
-export function Pill({ icon, tone, children }: { icon?: IconName; tone?: Tone; children: ReactNode }) {
+export function Pill({ icon, tone, children }: { icon?: IconName; tone?: Tone; children: ComponentChildren }) {
   return <span className="pill" data-tone={tone}>{icon && <Icon name={icon} />}{children}</span>;
 }
 
 /** A labelled summary block: icon + title, a big value, a bar and a caption. */
-export function Tile({ icon, tone, title, value, bar, caption }: { icon: IconName; tone: Tone; title: string; value: ReactNode; bar?: ReactNode; caption?: ReactNode }) {
+export function Tile({ icon, tone, title, value, bar, caption }: { icon: IconName; tone: Tone; title: string; value: ComponentChildren; bar?: ComponentChildren; caption?: ComponentChildren }) {
   return (
     <div className="tile">
       <p className="tile-title"><span className="tile-icon" data-tone={tone}><Icon name={icon} /></span>{title}</p>

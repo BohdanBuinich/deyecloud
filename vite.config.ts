@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { defineConfig, loadEnv } from "vite";
-import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
+import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
 /** One id for the app and the Worker of a build: UTC time and the commit. */
 function buildId(mode: string): string {
@@ -25,6 +25,23 @@ export default defineConfig(({ mode }) => {
     define: { __APP_BUILD__: JSON.stringify(buildId(mode)) },
     server: { host: "127.0.0.1", port: 5174, strictPort: true },
     optimizeDeps: { entries: ["index.html"] },
+    oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
+    resolve: {
+      // Messages are parsed at build time (tools/messages.ts); the page needs no ICU parser.
+      alias: [{ find: /^@formatjs\/icu-messageformat-parser$/, replacement: "@formatjs/icu-messageformat-parser/no-parser.js" }],
+    },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              // Libraries change rarely: a deploy of app code leaves their chunk cached.
+              codeSplitting: { groups: [{ name: "vendor", test: /[\\/]node_modules[\\/]/ }] },
+            },
+          },
+        },
+      },
+    },
     plugins: [
       {
         name: "app-language",
@@ -35,7 +52,7 @@ export default defineConfig(({ mode }) => {
             .replace("%APP_NAME%", name),
         },
       },
-      react(),
+      precompiledMessages(MESSAGE_TABLES),
       cloudflare(),
       VitePWA({
         registerType: "autoUpdate",

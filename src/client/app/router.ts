@@ -1,6 +1,6 @@
 /* Three screens, each with its own address. Old addresses (/device, /day …) land on
    the screen that holds that content now, and the address bar is corrected. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "preact/hooks";
 import type { IconName } from "../ui/Icon";
 import type { MessageId } from "../i18n/catalog";
 

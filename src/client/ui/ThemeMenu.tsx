@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { availableLocales, localeSettings } from "../../shared/locales/config";
 import { useI18n } from "../i18n/Locale";
 import { Icon, type IconName } from "./Icon";
