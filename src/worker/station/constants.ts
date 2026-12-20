@@ -1,4 +1,6 @@
-/** How often the station reads Deye. Deye publishes about once a minute. */
+/** How often the station reads Deye. Deye publishes a reading about every three minutes,
+    a quarter of them sooner (measured: 73 % at 3 min, 25 % at 1–2 min), so reading every
+    minute sees each one within a minute. */
 export const POLL_S = 60;
 export const SAMPLES_RETENTION_DAYS = 90;
 export const DEVICE_RETENTION_DAYS = 180;

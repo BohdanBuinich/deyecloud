@@ -1,4 +1,4 @@
-/* Grid state, outages and energy by source, from the 5-minute samples.
+/* Grid state, outages and energy by source, from the stored samples (one per Deye reading).
    Pure functions shared by the Worker (outage minutes, "since", events) and the
    client (the day chart, today's tiles and the outage list). */
 

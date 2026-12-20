@@ -1,4 +1,5 @@
-// Battery health from the 5-min samples the cron already stores — pure, unit-tested.
+// Battery health from the stored samples, thinned to one per five minutes by the
+// battery job (worker/station/jobs/battery.ts) — pure, unit-tested.
 //
 // Usable capacity is measured, not assumed: during a CONTINUOUS discharge stretch
 // (battery power > minW, no charging, no data gap) the energy delivered divided by
