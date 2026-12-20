@@ -5,9 +5,9 @@ import { shellCatalog } from "../shared/locales/shell";
    bar on wide screens (CSS decides). */
 import { useEffect, useState } from "react";
 import { getSettings, type Settings } from "./api/endpoints";
-import { useLive } from "./app/live";
 import { TABS, useRoute, type Tab } from "./app/router";
 import { useSession } from "./app/session";
+import { useStation } from "./station/useStation";
 import { useNow } from "./ui/hooks";
 import { Icon } from "./ui/Icon";
 import { LoadingCard, Notice } from "./ui/States";
@@ -28,7 +28,8 @@ function Shell() {
   const now = useNow(30_000);
   const [tab, go] = useRoute();
   const auth = useSession();
-  const b = useLive(auth.session != null, now);
+  const b = useStation(now);
+  const offline = b.conn === "offline";
   const s = b.state;
 
   // The tariff for the History screen: operator-only setting.
@@ -55,7 +56,7 @@ function Shell() {
   };
 
   const age = s.observedAt != null ? Math.max(0, Math.round((now - s.observedAt) / 60)) : null;
-  const old = s.kind === "stale" || b.offline;
+  const old = s.kind === "stale" || offline;
   const fresh = b.refreshing ? msg("app.refreshing") : age == null ? null : old ? dur(age) : age <= 1 ? msg("app.justNow") : msg("app.minutesShort", { minutes: age });
   const freshSuffix = !b.refreshing && age != null && (old || age > 1) ? msg("app.ago") : "";
 
@@ -65,12 +66,14 @@ function Shell() {
     return s.kind === "live" && s.alerts ? <span className="nav-badge" data-tone={s.fault ? "low" : "batt"}>{s.alerts}</span> : null;
   };
 
+  // Building data never waits for the session; only the Inverter tab does.
   const needsPin = tab === "inverter" && !auth.operator;
-  const screen = !auth.session ? <LoadingCard height={420} />
+  const pending = b.status ? null : offline ? "offline" : b.conn === "connecting" ? "connecting" : null;
+  const screen = tab === "inverter" && !auth.session ? <LoadingCard height={420} />
     : needsPin ? <PinScreen onDone={(x) => { auth.signedIn(x); toast("auth.signedIn"); }} onCancel={() => go("now")} />
     : tab === "inverter" ? <InverterScreen now={now} onLogout={() => void logout()} onSettings={(x) => setSettings(x)} />
     : tab === "history" ? <HistoryScreen now={now} rate={auth.operator ? settings?.rate ?? null : null} today={b.day} />
-    : <NowScreen s={s} now={now} offline={b.offline && !b.status} day={b.day} />;
+    : <NowScreen s={s} now={now} pending={pending} onRetry={b.retryNow} day={b.day} />;
 
   return (
     <div className="app">
@@ -102,7 +105,7 @@ function Shell() {
         </div>
       </header>
       <main className="screen" key={tab}>
-        {b.offline && b.status && tab !== "inverter" && (
+        {offline && b.status && tab !== "inverter" && (
           <Notice tone="stale" icon="offline" role="status"><b>{msg("app.offline")}</b>{msg("app.offlineCached")}</Notice>
         )}
         {screen}

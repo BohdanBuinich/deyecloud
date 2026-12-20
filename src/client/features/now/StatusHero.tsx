@@ -48,25 +48,34 @@ function ForecastFact({ s }: { s: NowState }) {
   return <Fact icon="battery" label={msg("common.battery")} value={s.soc != null && s.soc >= 99 ? msg("now.full") : msg("now.standby")} />;
 }
 
-export function StatusHero({ s, now, offline }: { s: NowState; now: number; offline: boolean }) {
+/** Why there is nothing to show yet: still connecting, or no answer at all. */
+export type Pending = "connecting" | "offline" | null;
+
+export function StatusHero({ s, now, pending, onRetry }: { s: NowState; now: number; pending: Pending; onRetry: () => void }) {
   const { t: msg, format: { whenText, dur } } = useI18n();
   if (s.kind === "empty") {
+    const offline = pending === "offline";
+    const [title, sub] = offline ? ["now.offline", "now.serverUnavailable"] as const
+      : pending === "connecting" ? ["now.connecting", "now.connectingSub"] as const
+      : ["now.waiting", "now.firstReading"] as const;
     return (
-      <section className="hero" data-tone="stale" aria-labelledby="hero-title">
+      <section className="hero" data-tone="stale" aria-labelledby="hero-title" aria-busy={!offline}>
         <div className="hero-head">
           <span className="hero-icon"><Icon name={offline ? "offline" : "clock"} /></span>
           <div>
-            <h2 className="hero-title" id="hero-title">{offline ? msg("now.offline") : msg("now.waiting")}</h2>
-            <p className="hero-sub">{offline ? msg("now.serverUnavailable") : msg("now.firstReading")}</p>
+            <h2 className="hero-title" id="hero-title">{msg(title)}</h2>
+            <p className="hero-sub">{msg(sub)}</p>
           </div>
         </div>
-        {!offline && <Skeleton height={124} />}
+        {offline
+          ? <p className="hero-note"><button type="button" className="btn-link" onClick={onRetry}><Icon name="refresh" />{msg("now.retryNow")}</button></p>
+          : <Skeleton height={124} />}
       </section>
     );
   }
 
   const at = s.observedAt != null ? hhmm(s.observedAt) : "—";
-  if (s.kind === "stale" || offline) {
+  if (s.kind === "stale") {
     return (
       <section className="hero" data-tone="stale" aria-labelledby="hero-title">
         <div className="hero-head">
@@ -80,7 +89,7 @@ export function StatusHero({ s, now, offline }: { s: NowState; now: number; offl
           <ChargeRing soc={s.soc} caption={msg("common.atTime", { time: at })} dim />
           <Fact label={msg("now.currentGrid")} value={msg("now.unknown")} note={s.gridOn == null ? undefined : msg(s.gridOn ? "now.gridWasOn" : "now.gridWasOff", { time: at })} />
         </div>
-        <p className="hero-note"><Icon name="refresh" /><span>{offline ? msg("now.retryWhenOnline") : msg("now.retryWhenInverterOnline")}</span></p>
+        <p className="hero-note"><Icon name="refresh" /><span>{msg("now.retryWhenInverterOnline")}</span></p>
       </section>
     );
   }

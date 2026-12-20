@@ -40,8 +40,12 @@ export interface Day { date: string; points: Sample[]; grid: (Span & { on: boole
 
 /** What the station pushes over the socket. */
 export type LiveMessage =
-  | { type: "snapshot" | "day"; status: Status; day: Day }
+  | { type: "snapshot"; build: string; status: Status; day: Day }
+  | { type: "day"; status: Status; day: Day }
   | { type: "tick"; status: Status; date: string; points: Sample[]; grid: Day["grid"]; totals: DayTotals | null };
+
+/** The same status and day over plain HTTP, when the socket cannot deliver them. */
+export const getStatus = () => get<{ status: Status; day: Day }>("/api/status");
 
 export const liveUrl = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`;
 

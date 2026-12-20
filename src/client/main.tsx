@@ -2,8 +2,19 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
+import { installReporter, report } from "./app/report";
+import { installUpdater } from "./app/update";
+import { BUILD } from "../shared/build";
 import { LocaleProvider } from "./i18n/Locale";
 import "./styles/index.css";
+
+installReporter();
+installUpdater({
+  own: BUILD,
+  storage: (() => { try { return window.sessionStorage; } catch { return null; } })(),
+  reload: () => location.reload(),
+  report,
+});
 
 // Installed apps can resume without a navigation. Check when they return or reconnect.
 const UPDATE_EVERY_MS = 30 * 60 * 1000;

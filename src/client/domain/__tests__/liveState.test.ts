@@ -13,7 +13,7 @@ const held: LiveState = { status: status(50), day: day("2026-12-20") };
 
 describe("reduceLive", () => {
   it("snapshot replaces", () => {
-    const next = reduceLive(held, { type: "snapshot", status: status(60), day: day("2026-12-20", [point(600)]) });
+    const next = reduceLive(held, { type: "snapshot", build: "b1", status: status(60), day: day("2026-12-20", [point(600)]) });
     expect(next).toEqual({ state: { status: status(60), day: day("2026-12-20", [point(600)]) }, resync: false });
   });
 

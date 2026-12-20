@@ -58,15 +58,17 @@ export default defineConfig(({ mode }) => {
             { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
           ],
         },
-        workbox: {
+        // Our own worker (src/sw.ts): pages from the network, the precache only offline.
+        strategies: "injectManifest",
+        srcDir: "src",
+        filename: "sw.ts",
+        injectManifest: {
           // Precache everything needed to render fully offline — including the bundled
           // fonts/images too (default only globs js/css/html)
           globPatterns: ["**/*.{js,css,html,svg,webp,png,ico,woff,woff2}"],
           // install icons: the browser fetches them itself; not needed offline (−184 KB on first visit).
           // Font subsets for scripts the Ukrainian UI never shows load on demand via unicode-range.
           globIgnores: ["pwa-512.png", "maskable-512.png", "**/*-{greek,vietnamese,latin-ext,cyrillic-ext}-*.woff2"],
-          // Never serve the SPA shell for API calls; let them hit the Worker.
-          navigateFallbackDenylist: [/^\/api\//],
         },
         devOptions: { enabled: false },
       }),

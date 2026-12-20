@@ -9,7 +9,7 @@ import { Card } from "../../ui/Card";
 import { Empty, Skeleton, Notice } from "../../ui/States";
 import { DailyEnergyTotals, DayTiles } from "../day/DaySummary";
 import { PowerFlow } from "./PowerFlow";
-import { StatusHero } from "./StatusHero";
+import { StatusHero, type Pending } from "./StatusHero";
 
 function TodayCard({ day, now }: { day: Day | null; now: number }) {
   const { t: msg, format: { dayLabel } } = useI18n();
@@ -28,16 +28,16 @@ function TodayCard({ day, now }: { day: Day | null; now: number }) {
   );
 }
 
-export function NowScreen({ s, now, offline, day }: { s: NowState; now: number; offline: boolean; day: Day | null }) {
+export function NowScreen({ s, now, pending, onRetry, day }: { s: NowState; now: number; pending: Pending; onRetry: () => void; day: Day | null }) {
   const { t: msg } = useI18n();
   return (
     <div className="layout-now">
       <div className="col">
-        <StatusHero s={s} now={now} offline={offline} />
-        {s.kind === "live" && s.fault && !offline && (
+        <StatusHero s={s} now={now} pending={pending} onRetry={onRetry} />
+        {s.kind === "live" && s.fault && (
           <Notice tone="low"><b>{msg("now.inverterFault")}</b>{msg("now.chargeUncertain")}</Notice>
         )}
-        {!offline && <PowerFlow s={s} />}
+        {pending !== "offline" && <PowerFlow s={s} />}
       </div>
       {s.kind !== "empty" && <div className="col"><TodayCard day={day} now={now} /></div>}
     </div>

@@ -26,4 +26,18 @@ describe("client: an open app returns to the PIN screen", () => {
     expect(n).toBe(1);
     vi.unstubAllGlobals();
   });
+
+  it("hands the server's build from every answer to the updater", async () => {
+    const seen: string[] = [];
+    const { installUpdater } = await import("../../app/update");
+    installUpdater({ own: "test", storage: { getItem: () => null, setItem: (_k, v) => { seen.push(v); }, removeItem: () => {} }, reload: () => {}, report: () => {} });
+    vi.stubGlobal("fetch", async () => Response.json({ role: "public" }, { headers: { "X-App-Build": "newer" } }));
+    try {
+      const { getSession } = await import("../endpoints");
+      await getSession();
+      expect(seen).toEqual(["newer"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

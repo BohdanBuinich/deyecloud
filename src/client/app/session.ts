@@ -14,7 +14,7 @@ export interface SessionState {
 export function useSession(): SessionState {
   const [session, setSession] = useState<Session | null>(null);
 
-  // Offline on first load: assume the public building view, which works from cache.
+  // No answer: assume the public view; the building data does not depend on it.
   const load = useCallback(() => {
     getSession().then(setSession).catch(() => setSession((s) => s ?? { role: "public" }));
   }, []);

@@ -80,12 +80,42 @@ The database is bound to its station and time zone; a mismatch fails every reque
 
 ## Live data
 
-`GET /api/live` upgrades to a WebSocket. The station sends a `snapshot` (status and all of today) on connect and when the client sends `resync`, a `tick` (status, the samples stored from that minute on, today's grid spans and totals) after each collection, and a `day` when an import changed today. The client asks for a resync when a tick names another date, after reconnecting, and when the page comes back to the foreground. It reconnects with backoff from 1 s to 30 s and closes the socket after a minute in the background. `GET /api/status` returns the same status and day over plain HTTP.
+`GET /api/live` upgrades to a WebSocket. The station sends:
+- a `snapshot` (the server's build, status and all of today) on connect and when the client sends `resync`;
+- a `tick` (status, the samples stored from that minute on, today's grid spans and totals) after each collection;
+- a `day` when an import changed today.
+
+It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status` returns the same status and day over plain HTTP.
+
+The page's `StationLink` ([`src/client/station/link.ts`](src/client/station/link.ts)) needs no session:
+- **First paint.** It shows the data saved on the device at once.
+- **Socket.** It opens the socket, which must bring a snapshot within 5 s.
+- **Falling back to HTTP.** A socket that fails first fetches `/api/status` and retries after 1, 2, then 4 s. After three failures in a row the page polls `/api/status` every minute and tries the socket every 5 minutes.
+- **Heartbeat.** A live socket is pinged every 25 s while visible and dropped if nothing comes back within 8 s.
+- **Background.** After a minute in the background the socket closes. Coming back reconnects, or pings the open socket and asks for a resync.
+
+## Deploys and outdated pages
+
+- **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station sends it in `X-App-Build` on every `/api` answer and in every snapshot. A page that sees another build reloads once per server build; the guard is in `sessionStorage`, so it cannot loop.
+- **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the precached shell only when the network fails or takes over 3 s. An online launch therefore always runs the current app.
+- **Unknown API paths** answer 404 before the session check, so an outdated page never takes a removed endpoint for a lost session.
+
+## Browser reports
+
+The Worker itself (not the station) takes `POST /api/_client` and only logs it as `{ client: { build, events } }`. Events are capped at 20 a request and must be short scalars. Pages report:
+- `boot`;
+- `first` (time to first data and whether it came over the socket or HTTP);
+- `ws` (socket failures);
+- `mode` (polling on or off);
+- `skew` (build mismatch);
+- `error`.
+
+Query them in Workers Observability with the needle `"client"`.
 
 ## Access
 
 - **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`. Anyone with the dashboard URL can read building data.
-- **Operator:** a signed session (PIN) for inverter reads, settings, events, health, manual polling, imports, exports and purges. Unknown API paths answer 401 until signed in.
+- **Operator:** a signed session (PIN) for inverter reads, settings, events, health, manual polling, imports, exports and purges. Unknown API paths answer 404 to everyone.
 - **Telegram:** the webhook verifies its secret first. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
 
 ## Source map
@@ -102,7 +132,10 @@ The database is bound to its station and time zone; a mismatch fails every reque
 | [`src/worker/station/live.ts`](src/worker/station/live.ts), [`alerts.ts`](src/worker/station/alerts.ts) | Live messages; Telegram alerts. |
 | [`src/worker/deye/`](src/worker/deye/) | Deye client (auth, relay, timeouts) and API calls. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
-| [`src/client/`](src/client/) | Live socket, screen models, charts, UI. |
+| [`src/client/station/`](src/client/station/) | The station link: saved data, socket, HTTP fallback, heartbeat. |
+| [`src/client/`](src/client/) | Screen models, charts, UI, build check, browser reports. |
+| [`src/worker/clientReport.ts`](src/worker/clientReport.ts) | Browser loading reports, logged by the Worker. |
+| [`src/sw.ts`](src/sw.ts) | Service worker: pages from the network, precache offline. |
 | [`src/shared/`](src/shared/) | Telemetry types, power calculations, calendar, locale catalogs. |
 
 Station modules take a small synchronous `Sql` interface; tests run them on Node's built-in SQLite.
