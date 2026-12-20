@@ -347,7 +347,7 @@ Deye answers `/config/battery` with `2101042 auth no operation permission` for t
 
 ## Status
 
-Packages A–G are done on `station-object`; H (custom domain, [F9](#f9)) is declined for now. **Nothing is deployed**: production still runs the audited build. `npm run check` passes (343 tests in three Vitest projects) and `npm run e2e` passes (6 browser tests in Chrome against the mock Deye).
+Packages A–G are done on `station-object`; H (custom domain, [F9](#f9)) is declined for now. **Deployed** on 2026-12-20 as Worker version `d80b39c3`, build `20261220T2054-cdd9363`, after a backup of production storage; the previous version `9fd00084` is the rollback target. `npm run check` passes (343 tests in three Vitest projects) and `npm run e2e` passes (6 browser tests in Chrome against the mock Deye).
 
 | Finding | Status | Where |
 |---|---|---|
@@ -394,15 +394,15 @@ Found while executing:
 | Resource | Daily limit | Before | After | How |
 |---|---|---|---|---|
 | DO requests | 100,000 | ~4,000 (4 %) | ~3,400 (3 %): `/api/session` on every load (562) is gone | estimate from the before counts |
-| Rows read: collection | | 103 × 1,440 = 148k | 79 on mains, 123 off mains: ~130k | measured |
+| Rows read: collection | | 103 × 1,440 = 148k | 104 in production (101–111, mains on): ~150k. The test station's 79 / 123 was optimistic | production `tick` logs |
 | Rows read: battery job | | 4 × 26–35k now, 4 × 254k at 60 days | 1 × 29k | measured |
 | Rows read: pages | | ~700 × ~750 = ~0.5M | ~700 × 9 for pages that hold today, ~1,200 for a first visit: well under 0.1M | measured per connect |
-| **Rows read total** | 5,000,000 | **0.75–1.0M, heading to ~1.6M (15–32 %)** | **~0.25M (5 %)** | |
-| Rows written | 100,000 | ~14k (14 %) | ~17k (17 %): 11 a collection (the page snapshot and health rows) plus `setAlarm` | measured |
+| **Rows read total** | 5,000,000 | **0.75–1.0M, heading to ~1.6M (15–32 %)** | **~0.27M (5 %)** | |
+| Rows written | 100,000 | ~14k (14 %) | ~16k (16 %): 9.8 a collection in production plus `setAlarm` | production `tick` logs |
 | App JS on first load (gzip) | | 135.8 KB | 50.3 KB | build |
 | JS re-downloaded per deploy of app code (gzip) | | 135.8 KB | 35.7 KB | build |
 | Precache | | 22 entries, 569 KiB | 23 entries, 348 KiB | build |
 
-Rows written went up by about 3,000 a day: each collection now rebuilds the snapshot pages connect to, which is what makes connects cost 9 rows instead of a whole day. CPU per alarm is to be measured in production; the tick log line now carries wall time.
+Rows written went up by about 2,000 a day: each collection now rebuilds the snapshot pages connect to, which is what makes connects cost 9 rows instead of a whole day. Checked after the deploy: the dashboard, operator sign-in and Telegram webhook (deploy script); `X-App-Build` on `/api/ping`; eight collections in the logs (`stored` and `same`, 82–428 ms, no exceptions); and a Chrome session on production (mains state and forecast shown, the full CSP served with no violations, the service worker active, reconnects asking only for what the page lacks, no HTTP polling, no console errors). CPU per alarm is not in the tail output; read it from the Workers Observability dashboard.
 
-After a deploy: check the `tick` log lines (`outcome`, `rowsRead`, `rowsWritten`, `ms`), `X-App-Build` on `/api/ping`, a real browser session, and the Cloudflare dashboard's daily usage against this table.
+After later deploys: check the `tick` log lines (`outcome`, `rowsRead`, `rowsWritten`, `ms`), `X-App-Build` on `/api/ping`, a real browser session, and the Cloudflare dashboard's daily usage against this table.
