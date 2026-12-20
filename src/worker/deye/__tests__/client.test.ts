@@ -118,3 +118,18 @@ describe("fetch binding", () => {
     await expect(deye.post("/station/latest", {})).resolves.toMatchObject({ success: true });
   });
 });
+
+describe("request timeout", () => {
+  it("leaves no timer behind once Deye answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const sql = freshStation();
+      sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", 4_000_000_000, 1);
+      let during = 0;
+      const deye = new Deye(cfg, sql, (async () => { during = vi.getTimerCount(); return Response.json({ success: true }); }) as typeof fetch, () => NOW);
+      await deye.post("/station/latest", {});
+      expect(during).toBe(1); // the timeout is armed while the request runs
+      expect(vi.getTimerCount()).toBe(0); // and cleared once Deye answers
+    } finally { vi.useRealTimers(); }
+  });
+});

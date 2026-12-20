@@ -5,6 +5,7 @@
    because repeated failures lock the Deye account. A token issued less than ten
    minutes ago is not the cause of a generic error, so it is not replaced. A Deye
    CDN block (non-JSON 403) moves requests to the configured relay for 15 minutes. */
+import { fetchWithin } from "../fetchWithin";
 import type { Sql } from "../station/sql";
 
 export interface DeyeConfig {
@@ -80,8 +81,7 @@ export class Deye {
 
   private async send(path: string, headers: Record<string, string>, body: string): Promise<Response> {
     const go = (base: string, h: Record<string, string>) =>
-      // Called unbound: Workers reject `fetch` invoked as a method of another object.
-      (0, this.fetchFn)(base.replace(/\/+$/, "") + path, { method: "POST", headers: h, body, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      fetchWithin(this.fetchFn, base.replace(/\/+$/, "") + path, { method: "POST", headers: h, body }, TIMEOUT_MS);
     const relay = this.cfg.relayUrl?.replace(/\/+$/, "");
     const viaRelay = async () => go(relay!, { ...headers, "x-relay-key": await sha256Hex("deye-relay:" + this.cfg.appSecret) });
     if (relay && this.now() < this.relayUntil) return viaRelay();
