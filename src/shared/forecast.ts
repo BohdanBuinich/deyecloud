@@ -3,7 +3,7 @@
    draw of the last hour, later at the 15-minute average, because an evening load
    swings by half within minutes. A field is left out when there is no honest answer. */
 
-export interface Eta { hours: number; at: number }
+interface Eta { hours: number; at: number }
 export interface Forecast {
   /** Off mains: when the battery reaches the cutoff. */
   empty?: { from: Eta; to: Eta };

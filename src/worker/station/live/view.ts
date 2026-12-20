@@ -16,7 +16,7 @@ import type { Sql } from "../sql";
 
 const SAMPLE_COLS = "ts, use_power, grid_power, batt_power, soc, grid_v";
 
-export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
+function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
   const settings = readSettings(sql);
   const health = readBatteryHealth(sql);
   const config = readBatteryConfig(sql);

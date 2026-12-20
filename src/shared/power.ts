@@ -14,7 +14,7 @@ export interface Sample {
 /** A grid phase above this is "power is on". Below it the inverter sees no mains. */
 export const GRID_ON_V = 150;
 /** One sample stands for the time until the next one, but never longer than this. */
-export const SAMPLE_SPAN_S = 10 * 60;
+const SAMPLE_SPAN_S = 10 * 60;
 const FLOW_W = 30;
 
 /** Is mains present at this sample? null = the sample cannot tell. */
@@ -98,7 +98,7 @@ export function energy(samples: Sample[], from: number, to: number): { grid: num
   return { grid, batt, covered };
 }
 
-export interface Hour {
+interface Hour {
   h: number; from: number; to: number;
   future: boolean;
   /** "ok" mains all hour · "batt" no mains all hour · "mixed" both · "none" no data */
@@ -107,7 +107,7 @@ export interface Hour {
   socA: number | null; socB: number | null;
 }
 
-export interface Outage { from: number; to: number; min: number; ongoing: boolean; socA: number | null; socB: number | null; batt: number }
+interface Outage { from: number; to: number; min: number; ongoing: boolean; socA: number | null; socB: number | null; batt: number }
 
 export interface DayModel {
   hours: Hour[];

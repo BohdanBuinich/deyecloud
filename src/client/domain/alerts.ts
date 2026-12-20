@@ -5,7 +5,7 @@ import { deyeAlarmLabel } from "../../shared/device";
 import { analyzeDevice } from "../../shared/diagnostics";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
-export type Severity = "fault" | "warn" | "info" | "done";
+type Severity = "fault" | "warn" | "info" | "done";
 export interface AlertItem {
   id: string;
   sev: Severity;

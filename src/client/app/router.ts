@@ -14,7 +14,7 @@ export const TABS: { id: Tab; label: MessageId; icon: IconName; path: string }[]
 
 const pathOf = (t: Tab) => TABS.find((x) => x.id === t)!.path;
 
-export function tabFromPath(path: string): Tab {
+function tabFromPath(path: string): Tab {
   if (/^\/(history|day|month|year)(\/|$)/.test(path)) return "history";
   if (/^\/(inverter|device)(\/|$)/.test(path)) return "inverter";
   return "now";

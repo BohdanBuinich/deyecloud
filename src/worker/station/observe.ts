@@ -19,7 +19,7 @@ export interface Observation {
 }
 
 /** Highest grid phase voltage the inverter reports, or null when it reports none. */
-export function gridVoltage(points: DeviceData[] | undefined): number | null {
+function gridVoltage(points: DeviceData[] | undefined): number | null {
   let best: number | null = null;
   for (const p of points ?? []) {
     if (!/^GridVoltage(L[1-3])?$/.test(p.key)) continue;

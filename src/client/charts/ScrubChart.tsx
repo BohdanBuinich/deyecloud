@@ -85,7 +85,7 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
 }
 
 /** A bar with only its top end rounded (anchored to the baseline). */
-export function barPath(x: number, y: number, w: number, h: number, r = 3): string {
+function barPath(x: number, y: number, w: number, h: number, r = 3): string {
   if (h <= 0 || w <= 0) return "";
   r = Math.min(r, h, w / 2);
   return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;

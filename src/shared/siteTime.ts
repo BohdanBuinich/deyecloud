@@ -49,7 +49,7 @@ export function monthBounds(ym: string): [string, string] {
   return [first, next.toISOString().slice(0, 10)];
 }
 
-export function offsetMinutes(ts: number, zone: SiteTimeZone): number {
+function offsetMinutes(ts: number, zone: SiteTimeZone): number {
   const whole = Math.floor(ts);
   const p = siteParts(whole, zone);
   return (Date.parse(`${p.day}T${p.time}Z`) / 1000 - whole) / 60;

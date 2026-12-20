@@ -25,7 +25,7 @@ const DELIVERY_WINDOW_S = 2 * 3600;
 const RETENTION_S = 180 * 86_400;
 const BATCH = 20;
 
-export interface Alert { id: string; text: string }
+interface Alert { id: string; text: string }
 
 export interface Observed {
   /** The stored reading after this collection, or null when collection failed. */

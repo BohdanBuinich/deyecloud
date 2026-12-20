@@ -17,7 +17,7 @@ export interface Sql {
   usage(): Usage;
 }
 
-export interface Usage { since: number; rowsRead: number; rowsWritten: number; bytes: number | null }
+interface Usage { since: number; rowsRead: number; rowsWritten: number; bytes: number | null }
 
 export function fromStorage(storage: DurableObjectStorage): Sql {
   const db = storage.sql;

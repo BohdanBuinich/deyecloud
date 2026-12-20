@@ -4,13 +4,13 @@
 import type { Sql } from "../sql";
 import { batteryJob, type BatteryAnalysis } from "./battery";
 import { batteryConfigJob } from "./batteryConfig";
-import { gapJob, type PendingGap } from "./gap";
+import { GAP_GIVE_UP_S, gapJob, type PendingGap } from "./gap";
 import { monthJob } from "./month";
 import { pruneJob } from "./prune";
 import { settleJob } from "./settle";
 import type { Job, JobContext } from "./types";
 
-export type { ImportResult, Job, JobContext } from "./types";
+export type { Job, JobContext } from "./types";
 
 export const JOBS: Job<any>[] = [pruneJob, gapJob, settleJob, monthJob, batteryJob, batteryConfigJob];
 const RETRY_AFTER_ERROR_S = 600;
@@ -49,8 +49,8 @@ export async function runDueJobs(ctx: JobContext, jobs: Job<any>[] = JOBS): Prom
 /** Records a hole in the samples between `from` and `to` and makes the gap job due now. */
 export function noteGap(sql: Sql, from: number, to: number, now: number): void {
   const pending = readJob(sql, "gap")?.state as PendingGap;
-  const gap = pending ? { from: Math.min(pending.from, from), to: Math.max(pending.to, to), at: 0, until: now + 86_400 }
-    : { from, to, at: 0, until: now + 86_400 };
+  const until = now + GAP_GIVE_UP_S;
+  const gap = pending ? { from: Math.min(pending.from, from), to: Math.max(pending.to, to), at: 0, until } : { from, to, at: 0, until };
   save(sql, "gap", now, gap, readJob(sql, "gap")?.last_run ?? now, null);
 }
 

@@ -4,7 +4,7 @@
 import * as v from "valibot";
 import type { Sample } from "../power";
 
-export const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const DayDate = v.pipe(v.string(), v.regex(DAY_RE));
 
 const Measure = v.array(v.nullable(v.number()));
@@ -15,8 +15,8 @@ export const SampleColumns = v.pipe(
 );
 export type SampleColumns = v.InferOutput<typeof SampleColumns>;
 
-export const GridSpan = v.object({ from: v.number(), to: v.number(), on: v.boolean() });
-export type GridSpan = v.InferOutput<typeof GridSpan>;
+const GridSpan = v.object({ from: v.number(), to: v.number(), on: v.boolean() });
+type GridSpan = v.InferOutput<typeof GridSpan>;
 
 export const DayTotals = v.object({ use: v.nullable(v.number()), buy: v.nullable(v.number()), charge: v.nullable(v.number()), discharge: v.nullable(v.number()) });
 export type DayTotals = v.InferOutput<typeof DayTotals>;

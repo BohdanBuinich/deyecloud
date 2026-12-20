@@ -19,7 +19,7 @@ import type { ServerClock } from "./clock";
 
 export type Conn = "connecting" | "live" | "polling" | "offline";
 export type RefreshResult = "new" | "same" | "failed";
-export type ClientEvent = { k: string } & Record<string, string | number | boolean>;
+type ClientEvent = { k: string } & Record<string, string | number | boolean>;
 export interface Saved { status: Status; day: Day | null }
 
 export interface SocketLike {

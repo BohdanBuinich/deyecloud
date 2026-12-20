@@ -3,7 +3,7 @@ import { SITE_TIME_ZONE } from "../../shared/format";
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
 import { addDays, dayAt, hourSlots, siteParts } from "../../shared/siteTime";
 
-export const TZ = SITE_TIME_ZONE;
+const TZ = SITE_TIME_ZONE;
 const NBSP = "\u00a0";
 
 const formatters = new Map<AppLocale, ReturnType<typeof createFormat>>();

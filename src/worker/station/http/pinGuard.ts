@@ -6,7 +6,7 @@
    GLOBAL_FAILS wrong PINs within an hour hold every client for 15 minutes. */
 import type { Sql } from "../sql";
 
-export const FREE_FAILS = 3;
+const FREE_FAILS = 3;
 const HOLD_BASE_S = 5, HOLD_MAX_S = 15 * 60;
 export const FORGET_AFTER_S = 3600;
 export const GLOBAL_FAILS = 100;

@@ -9,7 +9,7 @@ import type { Job } from "./types";
 export type MonthState = { ym: string; at: number; done: boolean } | null;
 const FROM_DAY = 2, UNTIL_DAY = 8, HOUR = 9;
 
-export const prevMonth = (now: number, zone: string) => addDays(monthBounds(dayAt(now, zone))[0], -1).slice(0, 7);
+const prevMonth = (now: number, zone: string) => addDays(monthBounds(dayAt(now, zone))[0], -1).slice(0, 7);
 
 export const monthJob: Job<MonthState> = {
   name: "month",

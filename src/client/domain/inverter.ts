@@ -8,9 +8,9 @@ import { GRID_ON_V } from "../../shared/power";
 import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
-export type Reader = (key: string) => number | null;
+type Reader = (key: string) => number | null;
 
-export function reader(list: DeviceData[]): Reader {
+function reader(list: DeviceData[]): Reader {
   const m = new Map(list.map((d) => [d.key, d.value]));
   return (key) => {
     const v = m.get(key);
@@ -21,7 +21,7 @@ export function reader(list: DeviceData[]): Reader {
 }
 
 /** The first of several keys that this inverter model reports. */
-export const pick = (r: Reader, ...keys: string[]) => {
+const pick = (r: Reader, ...keys: string[]) => {
   for (const k of keys) { const v = r(k); if (v != null) return v; }
   return null;
 };
@@ -29,7 +29,7 @@ export const pick = (r: Reader, ...keys: string[]) => {
 /** One phase. Power keeps Deye's sign: on the grid + is import, on the inverter
  *  output − means the phase pushes energy back into the inverter. */
 export interface Phase { name: "L1" | "L2" | "L3"; v: number | null; a: number | null; w: number | null }
-export interface Channel { n: number; a: number | null; w: number | null }
+interface Channel { n: number; a: number | null; w: number | null }
 
 export interface InverterModel {
   sn: string;

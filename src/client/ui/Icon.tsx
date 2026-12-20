@@ -6,7 +6,7 @@ import type { ComponentChildren, CSSProperties } from "preact";
 const knock = (d: string) => <><path d={d} stroke="var(--knock, var(--surface))" stroke-width={4.5} /><path d={d} /></>;
 const PYLON = "M12 2.8 7.2 21.2M12 2.8l4.8 18.4M4.8 7.2h14.4M6.6 7.2 5 10.2M17.4 7.2l1.6 3M9.4 12.2h5.2M8.2 16.8h7.6M9.4 12.2l6 4.6M14.6 12.2l-6 4.6";
 
-export const ICONS = {
+const ICONS = {
   logo: <><path d="M4 20.5V9.2L12 4l8 5.2v11.3" /><path d="m12.8 9.2-2.6 4h3.6l-2.6 4" /><path d="M2.5 20.5h19" /></>,
   pylon: <path d={PYLON} />,
   pylonOff: <><path d={PYLON} />{knock("M3.5 3.5l17 17")}</>,

@@ -6,7 +6,7 @@ import { addDays, dayBounds, siteHourStart, siteParts } from "../../../shared/si
 import type { Job } from "./types";
 
 export type SettleState = { day: string; at: number; got: boolean; done: boolean } | null;
-export const SETTLE_FINAL_HOUR = 8;
+const SETTLE_FINAL_HOUR = 8;
 
 export const settleJob: Job<SettleState> = {
   name: "settle",

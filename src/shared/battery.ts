@@ -13,7 +13,7 @@ import { KYIV, dayAt, dayBounds, type SiteTimeZone } from "./siteTime";
 
 export interface SamplePt { ts: number; soc: number | null; p: number } // p = battery W, +discharge / −charge
 export interface Segment { start: number; end: number; kwh: number; dSoc: number; capKwh: number }
-export interface DayEstimate { day: string; capKwh: number; segments: number }
+interface DayEstimate { day: string; capKwh: number; segments: number }
 export interface BatteryHealth {
   days: number;                      // window analysed
   ratedKwh: number | null;           // from BMS rated Ah × nominal V when known
@@ -27,19 +27,19 @@ export interface BatteryHealth {
   firstCapKwh: number | null;        // median of the first RECENT_DAYS estimates (for "since start")
   coverage: { samples: number; withSoc: number; unknownSoc: number }; // how much of the window carried a usable SOC reading
 }
-export const SEG_MIN_W = 100;
-export const SEG_MIN_DSOC = 15;
-export const SEG_MAX_GAP_S = 15 * 60;
-export const RECENT_DAYS = 10;
-export const FLOOR_MIN_SAMPLES = 100; // a day needs most of its 288 readings to say where it bottomed out
-export const FLOOR_MIN_DAYS = 5;
-export const FLOOR_PCTL = 0.1;
+const SEG_MIN_W = 100;
+const SEG_MIN_DSOC = 15;
+const SEG_MAX_GAP_S = 15 * 60;
+const RECENT_DAYS = 10;
+const FLOOR_MIN_SAMPLES = 100; // a day needs most of its 288 readings to say where it bottomed out
+const FLOOR_MIN_DAYS = 5;
+const FLOOR_PCTL = 0.1;
 // A BMS cannot move SOC more than this per 5-min sample (a 16 kWh pack at 2 kW is
 // ~1 %/5 min). A bigger step is a data glitch — typically a missing reading that
 // older ingestion stored as 0 — so the sample is treated as UNKNOWN, not as a
 // real reading. Genuine 0 % is reached gradually and therefore survives.
-export const SOC_MAX_STEP_PER_5MIN = 15;
-export function cleanSoc(pts: SamplePt[]): SamplePt[] {
+const SOC_MAX_STEP_PER_5MIN = 15;
+function cleanSoc(pts: SamplePt[]): SamplePt[] {
   const out: SamplePt[] = [];
   let lastKnown: SamplePt | null = null;
   for (const p of pts) {

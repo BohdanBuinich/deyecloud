@@ -7,10 +7,11 @@ import type { Job } from "./types";
 
 export type PendingGap = { from: number; to: number; at: number; until: number } | null;
 
-export const GAP_RETRY_S = 3600;
+const GAP_RETRY_S = 3600;
+/** A gap Deye has not filled within this long is given up. */
 export const GAP_GIVE_UP_S = 24 * 3600;
 /** Days back Deye's history is asked for. */
-export const GAP_MAX_DAYS = 7;
+const GAP_MAX_DAYS = 7;
 const FRAME_S = 300, FILLED = 0.9;
 
 export const gapJob: Job<PendingGap> = {

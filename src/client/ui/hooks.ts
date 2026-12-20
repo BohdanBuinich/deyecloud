@@ -111,14 +111,3 @@ export function useWidth<T extends HTMLElement>(fallback: number): [RefObject<T 
   }, []);
   return [ref, w];
 }
-
-/** Calls `handler` when `event` fires on window. */
-export function useWindowEvent(event: string, handler: () => void) {
-  const ref = useRef(handler);
-  useLayoutEffect(() => { ref.current = handler; });
-  useEffect(() => {
-    const on = () => ref.current();
-    window.addEventListener(event, on);
-    return () => window.removeEventListener(event, on);
-  }, [event]);
-}

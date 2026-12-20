@@ -7,8 +7,8 @@
 const STEP_S = 180;
 const CAP_KWH = 60;
 const ZONE = "Europe/Kyiv";
-export const MOCK_SN = "MOCK000001";
-export const MOCK_TOKEN = "mock-token";
+const MOCK_SN = "MOCK000001";
+const MOCK_TOKEN = "mock-token";
 
 const hourAt = (ts) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" }).format(ts * 1000));
 const offMains = (ts) => { const h = hourAt(ts); return (h >= 6 && h < 8) || (h >= 18 && h < 22); };
@@ -25,7 +25,7 @@ function socAt(ts) {
 }
 
 /** The reading Deye would publish at `ts`. */
-export function reading(ts) {
+function reading(ts) {
   const at = Math.floor(ts / STEP_S) * STEP_S;
   const off = offMains(at), soc = socAt(at), use = loadW(at);
   const batt = off ? use : soc < 100 ? -5000 : 0;

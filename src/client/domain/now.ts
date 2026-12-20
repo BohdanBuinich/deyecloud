@@ -6,7 +6,7 @@ import { gridOn } from "../../shared/power";
 import { DEFAULT_CUTOFF_SOC } from "../../shared/contract";
 
 /** Colour family of the state. Never the only signal: icons and words carry it too. */
-export type Tone = "ok" | "batt" | "low" | "stale";
+type Tone = "ok" | "batt" | "low" | "stale";
 
 export interface NowState {
   kind: "empty" | "stale" | "live";

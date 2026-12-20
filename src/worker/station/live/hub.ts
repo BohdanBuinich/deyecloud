@@ -9,7 +9,7 @@ import { parseHolding, Resync, type Sync } from "../../../shared/contract";
 import type { StationView } from "./view";
 
 export const MAX_SOCKETS = 300;
-export const RESYNC_EVERY_S = 10;
+const RESYNC_EVERY_S = 10;
 export const MESSAGES_PER_MINUTE = 30;
 
 interface Attachment { resyncAt: number; windowAt: number; count: number }
@@ -18,7 +18,7 @@ const json = (body: unknown, status: number, headers: Record<string, string> = {
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 
 /** Browsers send Origin with a WebSocket upgrade; it must be this site. */
-export function sameSite(request: Request): boolean {
+function sameSite(request: Request): boolean {
   const origin = request.headers.get("Origin");
   if (!origin) return true;
   try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }

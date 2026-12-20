@@ -28,12 +28,6 @@ export function readDay(sql: Sql, day: string, zone: string): Day {
 
 export const readTotals = (sql: Sql, day: string) => sql.one<DayTotals>("SELECT use, buy, charge, discharge FROM daily WHERE day = ?", day);
 
-/** Samples of `day` from `after` on (inclusive: the newest one may have been updated). */
-export function readDayPoints(sql: Sql, day: string, zone: string, after: number): Sample[] {
-  const [from, to] = dayBounds(day, zone);
-  return sql.all<Sample>(`SELECT ${DAY_COLS} FROM samples WHERE ts >= ? AND ts < ? ORDER BY ts`, Math.max(from, after), to);
-}
-
 export interface MonthRow { day: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; outage_min: number | null; known_min: number | null }
 export interface YearRow { month: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; days: number; outage_min: number | null; known_min: number | null }
 

@@ -4,8 +4,8 @@ import { buildingCopy } from "../../shared/locales/building";
 import { gridOn } from "../../shared/power";
 
 export const markdown = { parse_mode: "MarkdownV2" } as const;
-export const escapeMarkdown = (text: string) => text.replace(/[\\_*[\]()~`>#+=|{}.!-]/g, "\\$&");
-export const telegramTime = (at: number) => buildingCopy.observation(formatBuildingTime(at));
+const escapeMarkdown = (text: string) => text.replace(/[\\_*[\]()~`>#+=|{}.!-]/g, "\\$&");
+const telegramTime = (at: number) => buildingCopy.observation(formatBuildingTime(at));
 
 export const privateActions = { status: "building:status", battery: "building:battery" } as const;
 export type TelegramView = keyof typeof privateActions;

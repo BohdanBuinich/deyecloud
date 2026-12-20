@@ -15,8 +15,8 @@ function saved(): AppLocale {
   try { return selectLocale(localStorage.getItem(STORAGE_KEY) ?? APP_LOCALE); } catch { return APP_LOCALE; }
 }
 
-export const locale = signal<AppLocale>(typeof document === "undefined" ? APP_LOCALE : saved());
-export const setLocale = (next: AppLocale) => { locale.value = next; };
+const locale = signal<AppLocale>(typeof document === "undefined" ? APP_LOCALE : saved());
+const setLocale = (next: AppLocale) => { locale.value = next; };
 
 if (typeof document !== "undefined") {
   effect(() => {
