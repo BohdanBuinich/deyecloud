@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayModel, energy, gridOn, outageMinutes, socAt, spans, type Sample } from "../power";
+import { dayModel, energy, gridOn, outageMinutes, socAt, spans, type Sample } from "./power";
 
 const T0 = 1_766_095_200; // a midnight-aligned base
 const S = (min: number, o: Partial<Sample> = {}): Sample => ({ ts: T0 + min * 60, use_power: 1000, grid_power: 1000, batt_power: 0, soc: 100, grid_v: 230, ...o });

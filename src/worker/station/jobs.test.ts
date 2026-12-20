@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { dayBounds, siteHourStart } from "../../../shared/siteTime";
-import { JOBS, noteGap, readBatteryConfig, readBatteryHealth, readJob, runDueJobs, type Job, type JobContext } from "../jobs";
-import { batteryJob } from "../jobs/battery";
-import { batteryConfigJob } from "../jobs/batteryConfig";
-import { gapJob, type PendingGap } from "../jobs/gap";
-import { monthJob, type MonthState } from "../jobs/month";
-import { pruneJob } from "../jobs/prune";
-import { settleJob, type SettleState } from "../jobs/settle";
-import type { Sql } from "../sql";
-import { fakeDeye, freshStation } from "./helpers";
+import { dayBounds, siteHourStart } from "../../shared/siteTime";
+import { JOBS, noteGap, readBatteryConfig, readBatteryHealth, readJob, runDueJobs, type Job, type JobContext } from "./jobs";
+import { batteryJob } from "./jobs/battery";
+import { batteryConfigJob } from "./jobs/batteryConfig";
+import { gapJob, type PendingGap } from "./jobs/gap";
+import { monthJob, type MonthState } from "./jobs/month";
+import { pruneJob } from "./jobs/prune";
+import { settleJob, type SettleState } from "./jobs/settle";
+import type { HistoryOps } from "./jobs/types";
+import type { Sql } from "./sql";
+import { station as freshStation } from "../../../test/support/sql";
+import { fakeDeye } from "../../../test/support/deye";
 
 const ZONE = "Europe/Kyiv";
 const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
@@ -16,7 +18,7 @@ const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 function context(sql: Sql, now: number, over: Partial<JobContext["history"]> = {}): JobContext {
   return {
     sql, deye: fakeDeye(sql, {}).deye, now, zone: ZONE, sn: null,
-    history: { importDays: vi.fn(async () => ({ days: [], totalsDays: [], samplesWritten: 0 })), refreshMonth: vi.fn(async () => ({ wrote: 0, gaps: 0 })), ...over },
+    history: { importDays: vi.fn<HistoryOps["importDays"]>(async () => ({ days: [], totalsDays: [], samplesWritten: 0 })), refreshMonth: vi.fn<HistoryOps["refreshMonth"]>(async () => ({ wrote: 0, gaps: 0 })), ...over },
   };
 }
 
@@ -32,7 +34,7 @@ describe("runDueJobs", () => {
 
   it("skips a job until it is due", async () => {
     const sql = freshStation();
-    const run = vi.fn(async (_c: JobContext, s: number) => ({ state: s + 1, next: 5000 }));
+    const run = vi.fn<(c: JobContext, s: number) => Promise<{ state: number; next: number }>>(async (_c, s) => ({ state: s + 1, next: 5000 }));
     await runDueJobs(context(sql, 1000), [job("a", run)]);
     await runDueJobs(context(sql, 4999), [job("a", run)]);
     await runDueJobs(context(sql, 5000), [job("a", run)]);
@@ -69,7 +71,7 @@ describe("gap job", () => {
 
   it("refills while empty, waits an hour between tries, clears once filled", async () => {
     const sql = freshStation();
-    const importDays = vi.fn(async () => ({ days: [], totalsDays: [], samplesWritten: 0 }));
+    const importDays = vi.fn<HistoryOps["importDays"]>(async () => ({ days: [], totalsDays: [], samplesWritten: 0 }));
     const gap: PendingGap = { from: t - 3600, to: t, at: 0, until: t + 86_400 };
     const first = await gapJob.run(context(sql, t, { importDays }), gap);
     expect(importDays).toHaveBeenCalledWith("2026-12-10", "2026-12-10");
@@ -88,14 +90,14 @@ describe("gap job", () => {
 
   it("keeps the gap when the refill fails", async () => {
     const sql = freshStation();
-    const importDays = vi.fn(async () => { throw new Error("deye down"); });
+    const importDays = vi.fn<HistoryOps["importDays"]>(async () => { throw new Error("deye down"); });
     const out = await gapJob.run(context(sql, t, { importDays }), { from: t - 3600, to: t, at: 0, until: t + 86_400 });
     expect(out.state).toMatchObject({ at: t });
   });
 
   it("drops the part older than the days Deye can still give", async () => {
     const sql = freshStation();
-    const importDays = vi.fn(async () => ({ days: [], totalsDays: [], samplesWritten: 0 }));
+    const importDays = vi.fn<HistoryOps["importDays"]>(async () => ({ days: [], totalsDays: [], samplesWritten: 0 }));
     const out = await gapJob.run(context(sql, t, { importDays }), { from: t - 30 * 86_400, to: t, at: 0, until: t + 86_400 });
     expect(importDays).toHaveBeenCalledWith("2026-12-04", "2026-12-10");
     expect(out.state?.from).toBe(siteHourStart("2026-12-04", 0, ZONE));
@@ -107,7 +109,7 @@ describe("settle job", () => {
     const sql = freshStation();
     let published = false;
     const asked: string[] = [];
-    const importDays = vi.fn(async (d: string) => { asked.push(d); return { days: [], totalsDays: published ? [d] : [], samplesWritten: 0 }; });
+    const importDays = vi.fn<HistoryOps["importDays"]>(async (d) => { asked.push(d); return { days: [], totalsDays: published ? [d] : [], samplesWritten: 0 }; });
     const t0 = at("2026-11-01T00:05:00+02:00");
     let s: SettleState | null = null;
     const step = async (now: number) => { const r = await settleJob.run(context(sql, now, { importDays }), s); s = r.state; return r; };
@@ -124,14 +126,14 @@ describe("settle job", () => {
 
   it("settles the prior calendar day after a 25-hour DST day", async () => {
     const sql = freshStation();
-    const importDays = vi.fn(async (d: string) => ({ days: [], totalsDays: [d], samplesWritten: 0 }));
+    const importDays = vi.fn<HistoryOps["importDays"]>(async (d) => ({ days: [], totalsDays: [d], samplesWritten: 0 }));
     await settleJob.run(context(sql, at("2026-10-25T22:05:00Z"), { importDays }), null);
     expect(importDays).toHaveBeenCalledWith("2026-10-25", "2026-10-25");
   });
 
   it("a failing refill counts as missing and is retried", async () => {
     const sql = freshStation();
-    const importDays = vi.fn(async () => { throw new Error("down"); });
+    const importDays = vi.fn<HistoryOps["importDays"]>(async () => { throw new Error("down"); });
     const t = at("2026-11-02T09:00:00+02:00");
     const r = await settleJob.run(context(sql, t, { importDays }), null);
     expect(r).toMatchObject({ state: { got: false, done: false }, next: t + 3600 });
@@ -141,7 +143,7 @@ describe("settle job", () => {
 describe("month job", () => {
   it("waits for day 2 after 09:00, then is done for the month when nothing is missing", async () => {
     const sql = freshStation();
-    const refreshMonth = vi.fn(async () => ({ wrote: 1, gaps: 0 }));
+    const refreshMonth = vi.fn<HistoryOps["refreshMonth"]>(async () => ({ wrote: 1, gaps: 0 }));
     const early = at("2026-07-02T08:00:00+03:00");
     expect(await monthJob.run(context(sql, early, { refreshMonth }), null)).toEqual({ state: null, next: early + 3600 });
     const t = at("2026-07-02T09:10:00+03:00");
@@ -153,7 +155,7 @@ describe("month job", () => {
 
   it("retries hourly while a gap remains and closes on day 8", async () => {
     const sql = freshStation();
-    const refreshMonth = vi.fn(async () => ({ wrote: 0, gaps: 1 }));
+    const refreshMonth = vi.fn<HistoryOps["refreshMonth"]>(async () => ({ wrote: 0, gaps: 1 }));
     const t = at("2026-07-03T10:00:00+03:00");
     expect((await monthJob.run(context(sql, t, { refreshMonth }), null))).toMatchObject({ state: { done: false }, next: t + 3600 });
     const last = at("2026-07-08T10:00:00+03:00");

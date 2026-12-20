@@ -51,7 +51,7 @@ export interface InverterModel {
 }
 
 const PH = [1, 2, 3] as const;
-const name = (i: 1 | 2 | 3) => `L${i}` as Phase["name"];
+const name = (i: 1 | 2 | 3): Phase["name"] => `L${i}` as const;
 const ABC = ["A", "B", "C"];
 const OUT_V = ["ACVoltageRUA", "ACVoltageSVB", "ACVoltageTWC"];
 const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyReading, fetchReading, readReading, type Fetched } from "../collect";
-import { observation } from "../observe";
-import { fakeDeye, freshStation, type DeyeRoutes } from "./helpers";
+import { applyReading, fetchReading, readReading, type Fetched } from "./collect";
+import { observation } from "./observe";
+import { station as freshStation } from "../../../test/support/sql";
+import { fakeDeye, type DeyeRoutes } from "../../../test/support/deye";
 
 const NOW = 1_797_000_000; // 2026-12-10 ~ 18:40 Kyiv
 const ZONE = "Europe/Kyiv";

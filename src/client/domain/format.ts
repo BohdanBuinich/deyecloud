@@ -19,7 +19,10 @@ export function formatFor(locale: AppLocale) {
 function createFormat(locale: AppLocale) {
   const { intl, powerUnits, durationUnits } = localeSettings[locale];
   const nf = (options: Intl.NumberFormatOptions) => new Intl.NumberFormat(intl, options);
-  const date = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(intl, { ...options, timeZone: "UTC" }).format;
+  const date = (options: Intl.DateTimeFormatOptions) => {
+    const f = new Intl.DateTimeFormat(intl, { ...options, timeZone: "UTC" });
+    return (t: number | Date) => f.format(t);
+  };
   const k0 = nf({ maximumFractionDigits: 0 });
   const k1 = nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const k2 = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildSnapshot, readDevice, readTrends } from "../device";
-import { freshStation } from "./helpers";
+import { buildSnapshot, readDevice, readTrends } from "./device";
+import { station as freshStation } from "../../../test/support/sql";
 
 const NOW = 1_797_000_000;
 const report = (at: number, points: Record<string, string>, state = 1) =>
@@ -14,13 +14,13 @@ describe("buildSnapshot", () => {
       { alertId: "1", deviceSn: "SN1", name: "F1", level: 2, impact: 0, start: NOW - 100, end: null, status: 0 },
       { alertId: "2", deviceSn: "OTHER", name: "F2", level: 2, impact: 0, start: NOW - 100, end: null, status: 0 },
     ];
-    const s = buildSnapshot(inverter, report(NOW - 30, { SOC: "50" }), alarms, [1, 2], NOW, { v: 230 })!;
+    const s = buildSnapshot(inverter, report(NOW - 30, { SOC: "50" }), alarms, [1, 2], NOW, { v: 230 });
     expect(s).toMatchObject({ sn: "SN1", online: true, availability: { status: "online" }, battChannelsActive: [1, 2], gridNominal: { v: 230 } });
     expect(s.alarms?.active.map((a) => a.alertId)).toEqual(["1"]);
   });
 
   it("marks a report older than twelve minutes offline", () => {
-    expect(buildSnapshot(inverter, report(NOW - 800, { SOC: "50" }), null, [], NOW, {})!.availability?.status).toBe("offline");
+    expect(buildSnapshot(inverter, report(NOW - 800, { SOC: "50" }), null, [], NOW, {}).availability?.status).toBe("offline");
   });
 });
 

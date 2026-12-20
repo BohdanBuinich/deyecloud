@@ -218,7 +218,7 @@ const day = (row: Record<string, unknown>) => {
 };
 const text = (row: Record<string, unknown>, k: string) => {
   if (typeof row[k] !== "string" || !row[k]) throw new Error(`row field ${k} must be text`);
-  return row[k] as string;
+  return row[k];
 };
 
 /** Stores exported rows: samples where none are stored (or fills fields a stored one lacks), inverter history where none is stored, day rows merged

@@ -47,7 +47,7 @@ export function nowState(st: Status | null, now: number): NowState {
   const f = on == null ? {} : forecast({ soc, capKwh: st.battery.capKwh, cutoffSoc: st.battery.cutoffSoc, avgBattW: p?.avgBattW ?? battW, highBattW: p?.highBattW ?? null, loadW, gridOn: on, now });
   const tone: Tone = on === false ? (soc != null && soc < lowSoc ? "low" : "batt") : on ? "ok" : "stale";
   return {
-    ...empty, kind: "live", tone, soc, observedAt: s.observedAt, gridOn: on, since, sinceSoc: since != null ? p!.sinceSoc : null,
+    ...empty, kind: "live", tone, soc, observedAt: s.observedAt, gridOn: on, since, sinceSoc: since != null ? p.sinceSoc : null,
     loadW, gridW: r.gridPower ?? null, battW, forecast: f, fault: !!p?.fault, alerts: p?.alerts ?? 0,
   };
 }

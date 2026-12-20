@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeDeye, type DeyeRoutes } from "../../../test/support/deye";
 import { station } from "../../../test/support/sql";
 import type { StationEnv } from "./config";
-import { collectNow, runTick, type TickDeps } from "./tick";
+import type { TelegramCall } from "../telegram/api";
+import { collectNow, runTick, type LiveOut, type TickDeps } from "./tick";
 
 const NOW = 1_797_000_000;
 const ENV = { DEYE_STATION_ID: "7", TELEGRAM_ALERT_USER_IDS: "101" } as StationEnv;
@@ -17,10 +18,10 @@ function setup(over: DeyeRoutes = {}) {
     ...over,
   }, () => clock);
   const order: string[] = [];
-  const telegram = vi.fn(async () => true);
+  const telegram = vi.fn<TelegramCall>(async () => true);
   const live = {
-    collected: vi.fn((_t: number, previousTs: number | null) => { order.push(`collected:${previousTs}`); }),
-    dayChanged: vi.fn(() => { order.push("dayChanged"); }),
+    collected: vi.fn<LiveOut["collected"]>((_t, previousTs) => { order.push(`collected:${previousTs}`); }),
+    dayChanged: vi.fn<LiveOut["dayChanged"]>(() => { order.push("dayChanged"); }),
   };
   const deps: TickDeps = { sql, env: ENV, zone: "Europe/Kyiv", now: () => clock, deye, telegram, live, rearm: (at) => { order.push(`rearm:${at - clock}`); } };
   // Jobs would ask Deye for history; mark them all done.

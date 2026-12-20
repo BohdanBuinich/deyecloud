@@ -8,8 +8,8 @@ import type { StorageLike } from "../state/cache";
 export interface UpdaterDeps {
   own: string;
   storage: StorageLike | null;
-  reload(): void;
-  report(event: { k: string } & Record<string, string | number | boolean>): void;
+  reload: () => void;
+  report: (event: { k: string } & Record<string, string | number | boolean>) => void;
 }
 
 const KEY = "deye:reloadedFor";

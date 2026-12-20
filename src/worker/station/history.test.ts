@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { dayBounds } from "../../../shared/siteTime";
-import type { MonthDay } from "../../deye/api";
-import { exportRows, importDays, importRows, monthDiff, monthGaps, purge, readDay, readMonth, readYear, refreshMonth } from "../history";
-import { fakeDeye, freshStation } from "./helpers";
+import { dayBounds } from "../../shared/siteTime";
+import type { MonthDay } from "../deye/api";
+import { exportRows, importDays, importRows, monthDiff, monthGaps, purge, readDay, readMonth, readYear, refreshMonth } from "./history";
+import { station as freshStation } from "../../../test/support/sql";
+import { fakeDeye } from "../../../test/support/deye";
 
 const ZONE = "Europe/Kyiv";
 const NOW = Math.floor(Date.parse("2026-12-10T12:00:00+02:00") / 1000);

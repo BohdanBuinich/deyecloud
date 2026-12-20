@@ -4,6 +4,9 @@ import type { DeviceData, DeyeAlert } from "../../shared/deviceTypes";
 import { addDays, calendarDayMs, monthBounds } from "../../shared/siteTime";
 import type { Deye } from "./client";
 
+/** A string or number field of Deye JSON as text; anything else is "". */
+const text = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+
 type Obj = Record<string, unknown>;
 const PAGE_SIZE = 100;
 
@@ -72,7 +75,7 @@ export async function deviceInventory(d: Deye): Promise<DeviceIdentity[]> {
     const sn = row.deviceSn ?? row.sn;
     if (typeof sn !== "string" || !sn.trim()) continue;
     const status = pointValue(row.connectStatus);
-    devices.push({ sn: sn.trim(), type: String(row.deviceType ?? ""), connected: status === 1 ? true : status === 0 ? false : null });
+    devices.push({ sn: sn.trim(), type: text(row.deviceType), connected: status === 1 ? true : status === 0 ? false : null });
   }
   return devices;
 }
@@ -87,7 +90,7 @@ export async function deviceLatest(d: Deye, serials: string[]): Promise<DeviceRe
     const rows = requireSuccess(await d.post(path, { deviceList: batch }), path).deviceDataList;
     if (!Array.isArray(rows)) throw new Error(`Deye ${path} omitted deviceDataList`);
     for (const item of rows.map(object)) {
-      const sn = String(item.deviceSn ?? item.sn ?? "");
+      const sn = text(item.deviceSn ?? item.sn);
       if (!batch.includes(sn) || !Array.isArray(item.dataList)) continue;
       const points = item.dataList.map(object).flatMap((p) =>
         typeof p.key === "string" && (typeof p.value === "string" || typeof p.value === "number")
@@ -103,8 +106,8 @@ export async function stationAlerts(d: Deye, from: number, to: number): Promise<
   for await (const row of pages(d, "/station/alertList", { stationId: d.cfg.stationId, startTimestamp: from, endTimestamp: to }, "stationAlertItems", 20)) {
     const start = toSec(row.alertStartTime);
     if (start == null || row.alertId == null) continue;
-    alarms.push({ alertId: String(row.alertId), deviceSn: String(row.deviceSn ?? ""),
-      name: String(row.alertName ?? "").replace(/\u00a0/g, " ").trim(), level: pointValue(row.level) ?? 0,
+    alarms.push({ alertId: text(row.alertId), deviceSn: text(row.deviceSn),
+      name: text(row.alertName).replace(/\u00a0/g, " ").trim(), level: pointValue(row.level) ?? 0,
       impact: pointValue(row.impact) ?? 0, start, end: toSec(row.alertEndTime), status: pointValue(row.status) ?? 0 });
   }
   return alarms;

@@ -1,12 +1,12 @@
 import { createElement } from "preact";
 import { renderToString as renderToStaticMarkup } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import type { Device } from "../../api/endpoints";
-import { OverviewTab } from "../../features/inverter/OverviewTab";
-import { PhasesTab } from "../../features/inverter/PhasesTab";
-import { readInverter } from "../inverter";
-import { formatFor } from "../format";
-import { activeAlerts, splitAlarm } from "../alerts";
+import type { Device } from "../api/endpoints";
+import { OverviewTab } from "../features/inverter/OverviewTab";
+import { PhasesTab } from "../features/inverter/PhasesTab";
+import { readInverter } from "./inverter";
+import { formatFor } from "./format";
+import { activeAlerts, splitAlarm } from "./alerts";
 
 const now = 1_797_700_000;
 const device = (points: Record<string, string>): Device => ({

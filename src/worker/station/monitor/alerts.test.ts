@@ -121,7 +121,7 @@ describe("deliverAlerts", () => {
     tick(0, { soc: 75 });
     tick(300, { soc: 16 });
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const send = vi.fn(async (_m: string, _p: object): Promise<unknown> => true);
+    const send = vi.fn<TelegramCall>(async () => true);
     send.mockRejectedValueOnce(new TelegramError(429, "rate limit", 360));
     const call = send as unknown as TelegramCall;
     await deliverAlerts(sql, call, ["101"], NOW + 300);
@@ -139,7 +139,7 @@ describe("deliverAlerts", () => {
     tick(0, { soc: 75 });
     tick(300, { soc: 16 });
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const send = vi.fn(async (_m: string, _p: object): Promise<unknown> => true);
+    const send = vi.fn<TelegramCall>(async () => true);
     send.mockRejectedValueOnce(new TelegramError(403, "blocked", 0));
     const call = send as unknown as TelegramCall;
     await deliverAlerts(sql, call, ["101"], NOW + 300);

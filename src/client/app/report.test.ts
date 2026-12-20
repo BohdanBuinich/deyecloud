@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeReporter } from "../report";
+import { makeReporter } from "./report";
 
 function setup() {
   const sent: { build: string; events: { k: string }[] }[] = [];

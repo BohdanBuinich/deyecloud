@@ -14,8 +14,8 @@ const config: WebhookConfig = { secret: "webhook_secret", groupId: String(group.
 
 function setup(status = () => telegramStatus(reading, reading.observedAt + 1)) {
   const sent: { method: string; params: any }[] = [];
-  const call = vi.fn(async (method: string, params: object) => { sent.push({ method, params }); return true; }) as unknown as TelegramCall & ReturnType<typeof vi.fn>;
-  const read = vi.fn(status);
+  const call = vi.fn<TelegramCall>(async (method, params) => { sent.push({ method, params }); return true; });
+  const read = vi.fn<typeof status>(status);
   return { sent, call, read };
 }
 
@@ -32,9 +32,9 @@ function request(update: object, secret: string | null = config.secret, method =
 
 async function popup(res: Response) {
   expect(res.status).toBe(200);
-  const body = await res.json() as { text: string };
+  const body = await res.json<{ text: string }>();
   expect(body).toEqual({ method: "answerCallbackQuery", callback_query_id: "callback-1", show_alert: true, text: expect.any(String) });
-  expect([...body.text].length).toBeLessThanOrEqual(200);
+  expect(body.text.length).toBeLessThanOrEqual(200); // UTF-16 units: at least the character count
   return body.text;
 }
 

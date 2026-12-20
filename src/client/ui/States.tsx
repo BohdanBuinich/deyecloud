@@ -14,18 +14,18 @@ export function LoadingCard({ height }: { height?: number }) {
 }
 
 /** Could not load: what happened and a retry. */
-export function Failed({ text, retry }: { text?: string; retry: () => void }) {
+export function Failed({ text, retry }: { text?: string; retry: () => unknown }) {
   const { t: msg } = useI18n();
   return (
     <div className="state">
       <Icon name="offline" />
       <p>{text ?? msg("common.loadFailed")}</p>
-      <button type="button" className="btn-link" onClick={() => void retry()}><Icon name="refresh" />{msg("common.retry")}</button>
+      <button type="button" className="btn-link" onClick={() => { void retry(); }}><Icon name="refresh" />{msg("common.retry")}</button>
     </div>
   );
 }
 
-export function FailedCard(props: { text?: string; retry: () => void }) {
+export function FailedCard(props: { text?: string; retry: () => unknown }) {
   return <section className="card"><Failed {...props} /></section>;
 }
 

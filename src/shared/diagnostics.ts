@@ -124,7 +124,7 @@ export function analyzeDevice(dataList: DeviceData[], nominal: GridNominal = {},
     }
   }
 
-  const gv = [1, 2, 3].map((i) => ({ ph: `L${i}`, v: n(`GridVoltageL${i}`) })).filter((x) => x.v != null && x.v! > 50) as { ph: string; v: number }[];
+  const gv = [1, 2, 3].map((i) => ({ ph: `L${i}`, v: n(`GridVoltageL${i}`) })).filter((x) => x.v != null && x.v > 50) as { ph: string; v: number }[];
 
   if (gv.length && nominal.v && nominal.v > 0) {
     const lo = nominal.v * (1 - TOLERANCE_V), hi = nominal.v * (1 + TOLERANCE_V);

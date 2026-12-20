@@ -47,7 +47,7 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const explicitAuth = (d: any) => !!d && (d.code === 1006 || d.code === 2002 || /^2101/.test(String(d.code ?? "")) || /token/i.test(String(d.msg ?? "")));
+const explicitAuth = (d: any) => !!d && (d.code === 1006 || d.code === 2002 || String(d.code ?? "").startsWith('2101') || /token/i.test(String(d.msg ?? "")));
 const failed = (d: any) => explicitAuth(d) || (!!d && typeof d.status === "number" && d.status >= 400);
 const isCdnBlock = (r: Response) => r.status === 403 && !/json/i.test(r.headers.get("content-type") ?? "");
 

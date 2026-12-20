@@ -11,10 +11,13 @@ export interface JobContext {
   zone: string;
   /** The primary inverter's serial, when known. */
   sn: string | null;
-  history: {
-    importDays(from: string, to: string): Promise<ImportResult>;
-    refreshMonth(ym: string): Promise<{ wrote: number; gaps: number }>;
-  };
+  history: HistoryOps;
+}
+
+/** History calls a job may make, bound to this station. */
+export interface HistoryOps {
+  importDays: (from: string, to: string) => Promise<ImportResult>;
+  refreshMonth: (ym: string) => Promise<{ wrote: number; gaps: number }>;
 }
 
 /** Periodic work. `run` returns the job's new state and when it should run next. */

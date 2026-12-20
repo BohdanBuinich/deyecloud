@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { analyzeDevice } from "../diagnostics";
-import type { DeviceData } from "../deviceTypes";
+import { analyzeDevice } from "./diagnostics";
+import type { DeviceData } from "./deviceTypes";
 
 const mk = (o: Record<string, number>): DeviceData[] =>
   Object.entries(o).map(([key, v]) => ({ key, value: String(v), unit: "" }));

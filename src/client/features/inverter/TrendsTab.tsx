@@ -47,7 +47,7 @@ export function TrendsTab({ sn }: { sn: string }) {
         <Segmented label={msg("trend.metric")} options={METRICS.map((x) => [x.id, msg(x.chip)] as const)} value={id} onChange={setId} className="is-quiet" />
         {!data ? (error ? <Failed retry={reload} /> : <Skeleton height={260} />) : (
           <>
-            <TrendChart name={name} unit={unit} points={(s(m.key)?.points ?? []).map((p) => ({ t: p.t, v: p.avg }))} fmt={m.decimals ? k1.format : k0.format} days={days} range={m.range} offBelow={m.offBelow} />
+            <TrendChart name={name} unit={unit} points={(s(m.key)?.points ?? []).map((p) => ({ t: p.t, v: p.avg }))} fmt={(v) => (m.decimals ? k1 : k0).format(v)} days={days} range={m.range} offBelow={m.offBelow} />
             <p className="foot">{name}, {unit}{msg("trend.averaged")}{stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })}</p>
           </>
         )}

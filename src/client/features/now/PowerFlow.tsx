@@ -2,7 +2,6 @@ import { useI18n } from "../../i18n/Locale";
 /* Where the power comes from right now: mains and battery into the inverter, the
    inverter into the building. A moving dash shows each live flow; its speed follows
    the power. Every number is also said in text for screen readers. */
-import type { CSSProperties } from "preact";
 import type { NowState } from "../../domain/now";
 import { Card } from "../../ui/Card";
 import { SvgIcon, type IconName } from "../../ui/Icon";
@@ -17,7 +16,7 @@ function Wire({ d, w, tone }: { d: string; w: number; tone: FlowTone }) {
   return (
     <g className="wire" data-tone={tone} data-on={on}>
       <path className="wire-track" d={d} />
-      {on && <path className="wire-flow" d={d} style={{ "--dur": speed(w) } as CSSProperties} />}
+      {on && <path className="wire-flow" d={d} style={{ "--dur": speed(w) }} />}
     </g>
   );
 }

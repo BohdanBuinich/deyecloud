@@ -368,7 +368,8 @@ Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. S
 | Webhook (plan item) | **done**: the Worker checks the Telegram secret before it wakes the object | `worker/index.ts` |
 | F24 Duplicated wire contract | **fixed**: one contract with valibot schemas | `shared/contract/` |
 | F25 Hono routes | in progress: rewritten on Hono 5 with per-route guards, cookie helpers, 404 before auth; `sn` and import body limits planned (G) | `http/app.ts` |
-| Other findings | planned (A, B, E, G) | |
+| Tests (F) | **done** so far: three Vitest projects (unit, ui, worker) plus a mock Deye; every old `__tests__` suite moved next to its module on shared test support; oxlint runs with every rule relaxed for the upgrade back on, except `no-unsafe-type-assertion` (60 casts of JSON the station wrote itself or of test fixtures; network input is validated with valibot) | `vitest.config.ts`, `test/support/` |
+| Other findings | planned (G) | |
 
 ### Bundle after package E
 

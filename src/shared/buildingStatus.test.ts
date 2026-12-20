@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { formatBuildingTime, getBuildingStatus } from "../buildingStatus";
-import { selectLocale } from "../locales/config";
-import { shellCatalog } from "../locales/shell";
+import { formatBuildingTime, getBuildingStatus } from "./buildingStatus";
+import { selectLocale } from "./locales/config";
+import { shellCatalog } from "./locales/shell";
 
 const now = Date.parse("2026-12-19T16:30:00Z") / 1000;
 const reading = { soc: 42, socKnown: true, battPower: 350, usePower: 1200, observedAt: now - 60 };

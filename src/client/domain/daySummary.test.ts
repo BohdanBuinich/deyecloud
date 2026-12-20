@@ -1,8 +1,8 @@
 import { createElement } from "preact";
 import { renderToString as renderToStaticMarkup } from "preact-render-to-string";
 import { expect, it } from "vitest";
-import { dayModel } from "../../../shared/power";
-import { DayTiles, OutageList } from "../../features/day/DaySummary";
+import { dayModel } from "../../shared/power";
+import { DayTiles, OutageList } from "../features/day/DaySummary";
 
 it("does not report zero outages when the server knows no grid state", () => {
   const m = dayModel([{ ts: 0, use_power: 1000, grid_power: null, batt_power: null, soc: null }], [], [0], 3600, 3600);

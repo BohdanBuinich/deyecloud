@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayEnergy, dayRange, deyeFailed, parseMonth, pointValue, toSec } from "../api";
+import { dayEnergy, dayRange, deyeFailed, parseMonth, pointValue, toSec } from "./api";
 
 describe("pointValue", () => {
   it("reads numbers and numeric strings, not blanks", () => {

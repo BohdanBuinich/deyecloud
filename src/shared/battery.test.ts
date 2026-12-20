@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dischargeSegments, batteryHealth, sohIdentity } from "../battery";
+import { dischargeSegments, batteryHealth, sohIdentity } from "./battery";
 
 // Synthetic pack: 20 kWh usable. A 6-hour discharge at 2 kW = 12 kWh should cost 60 % SOC.
 const T0 = Math.floor(1_790_000_000 / 86400) * 86400 - 3600; // A 6 h stretch stays inside one station day.
@@ -43,8 +43,8 @@ describe("batteryHealth", () => {
     const pts = Array.from({ length: 59 }, (_, i) => ({ ts: T0 + i * 300, p: 2000, soc: 80 }));
     pts.push({ ts: T0 + 59 * 300, p: 2000, soc: 0 });
     const h = batteryHealth(pts, 20, 1);
-    expect(h === null || h.capKwh === null).toBe(true);
-    if (h) { expect(h.dod.minSoc).toBe(80); expect(h.coverage.unknownSoc).toBe(1); }
+    expect(h?.capKwh ?? null).toBeNull();
+    expect(h && { minSoc: h.dod.minSoc, unknownSoc: h.coverage.unknownSoc }).toEqual(h && { minSoc: 80, unknownSoc: 1 });
   });
   it("a genuine gradual run to 0 % counts (segment AND DoD floor)", () => {
     const pts = discharge(10, 2, 100, 20); // 20 kWh over 10 h → exactly 0 %

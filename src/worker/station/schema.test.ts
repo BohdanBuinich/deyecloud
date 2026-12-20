@@ -46,6 +46,6 @@ describe("migrate", () => {
   });
 
   it("keeps single-row tables to one row", () => {
-    expect(() => station().run("INSERT INTO settings (id, low_soc) VALUES (2, 30)")).toThrow();
+    expect(() => station().run("INSERT INTO settings (id, low_soc) VALUES (2, 30)")).toThrow(/CHECK constraint failed/);
   });
 });

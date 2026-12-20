@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientReport } from "../clientReport";
+import { clientReport } from "./clientReport";
 
 const post = (body: string, headers: Record<string, string> = { "Content-Type": "application/json" }) =>
   new Request("https://monitor.test/api/_client", { method: "POST", body, headers });

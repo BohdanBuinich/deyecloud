@@ -31,11 +31,11 @@ function setup(saved: Saved | null = null, fetchSync: LinkDeps["fetchSync"] = ()
   const events: Record<string, unknown>[] = [];
   const deps = {
     openSocket: (holding: Holding, on: SocketEvents) => { const ws = new FakeSocket(holding, on); sockets.push(ws); return ws; },
-    fetchSync: vi.fn(fetchSync),
+    fetchSync: vi.fn<LinkDeps["fetchSync"]>(fetchSync),
     load: () => saved,
-    save: vi.fn(),
+    save: vi.fn<LinkDeps["save"]>(),
     build: BUILD,
-    onSkew: vi.fn(),
+    onSkew: vi.fn<LinkDeps["onSkew"]>(),
     report: (e: Record<string, unknown>) => { events.push(e); },
     clock: new ServerClock(),
     elapsedNow: () => 0,

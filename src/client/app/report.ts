@@ -8,7 +8,7 @@ export type ReportEvent = { k: string } & Record<string, string | number | boole
 
 const PER_SEND = 20, PER_PAGE = 100, FIRST_FLUSH_MS = 10_000, PATH = "/api/_client";
 
-export function makeReporter({ build, send }: { build: string; send(body: string): void }) {
+export function makeReporter({ build, send }: { build: string; send: (body: string) => void }) {
   const queue: ReportEvent[] = [];
   let taken = 0;
   const flush = () => {
