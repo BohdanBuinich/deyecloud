@@ -38,22 +38,25 @@ createServer((req, res) => {
   if (!keyOk(req.headers["x-relay-key"])) return end(401, "bad key");
   const chunks = []; let size = 0;
   req.on("data", (c) => { size += c.length; if (size > MAX_BODY) { req.destroy(); return; } chunks.push(c); });
-  req.on("end", async () => {
-    const t0 = Date.now();
-    try {
-      const up = await fetch(BASE + req.url, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) },
-        body: Buffer.concat(chunks),
-        signal: AbortSignal.timeout(15000),
-      });
-      const body = Buffer.from(await up.arrayBuffer());
-      res.writeHead(up.status, { "content-type": up.headers.get("content-type") || "application/json" });
-      res.end(body);
-      console.log(`${new Date().toISOString()} ${req.url.split("?")[0]} ${up.status} ${Date.now() - t0}ms`);
-    } catch (e) {
-      console.log(`${new Date().toISOString()} ${req.url.split("?")[0]} upstream error ${e.name}`);
-      end(502, "upstream unreachable");
-    }
-  });
+  req.on("end", () => void forward(req, res, chunks, end));
 }).listen(PORT, "127.0.0.1", () => console.log(`deye-relay on 127.0.0.1:${PORT} → ${BASE}`));
+
+/** Sends a request on to Deye and its answer back; never rejects. */
+async function forward(req, res, chunks, end) {
+  const t0 = Date.now();
+  try {
+    const up = await fetch(BASE + req.url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) },
+      body: Buffer.concat(chunks),
+      signal: AbortSignal.timeout(15000),
+    });
+    const body = Buffer.from(await up.arrayBuffer());
+    res.writeHead(up.status, { "content-type": up.headers.get("content-type") || "application/json" });
+    res.end(body);
+    console.log(`${new Date().toISOString()} ${req.url.split("?")[0]} ${up.status} ${Date.now() - t0}ms`);
+  } catch (e) {
+    console.log(`${new Date().toISOString()} ${req.url.split("?")[0]} upstream error ${e.name}`);
+    end(502, "upstream unreachable");
+  }
+}

@@ -31,13 +31,34 @@ The local station keeps its own SQLite storage under `.cloudflare/state`. Delete
 1. Run `npx cf auth login` and `npx cf auth whoami` to confirm the Cloudflare account.
 2. Create `.env.vars` from the same [template](.dev.vars.example). Set `WORKER_URL` to the public HTTPS dashboard origin and set the production `APP_PIN`. Both `.env.vars` and `.dev.vars` are ignored by Git.
 3. Check [`cloudflare.config.ts`](cloudflare.config.ts): the Worker exports the `Station` Durable Object with SQLite storage, and its cron runs every 30 minutes only to restart a lost alarm.
-4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, uploads the Worker and configured secrets, and verifies the dashboard, operator login and Telegram webhook.
+4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, builds under a new build id (UTC time and commit), uploads the Worker and configured secrets, waits until `/api/ping` answers with that id in `X-App-Build` (the previous build answers for a minute or so), and then verifies the dashboard, operator sign-in and Telegram webhook. If a check after the upload fails, it prints how to roll back.
 
 Use `npm run tail` for logs. The deploy command updates the supplied secrets and keeps existing Cloudflare secrets that are omitted.
 
+### Roll back
+
+Storage migrations only add tables and columns, so the previous build still runs on upgraded storage.
+
+1. `npx cf workers deployments list --worker deyecloud-building` lists recent deployments and their version ids.
+2. `npx cf workers deployments create --worker deyecloud-building --strategy percentage --versions '[{"version_id":"<previous id>","percentage":100}]'` sends all traffic back to that version.
+3. Check `X-App-Build` on `/api/ping`. Open pages reload once when they see the other build.
+
+### Backups
+
+`npm run backup` signs in with `APP_PIN` from `.env.vars` and saves every exportable table as NDJSON under `backups/<time>/` (ignored by Git). The building's history is private: keep backups off this public repository. `npm run backup -- restore backups/<time>` sends a backup back in parts under the import limit; stored samples are kept and only missing rows are added. Cloudflare also keeps 30 days of point-in-time recovery for Durable Object storage, but outage spans and day totals are kept for ever and exist only there, so take a backup now and then.
+
 ### Free plan
 
-One station fits the Workers Free plan. Measured in production: one alarm a minute (about 1,440 requests a day of 100,000), each taking about 6 ms of CPU and 0.1 s of wall time; about 105 rows read and 10 written per collection (about 150,000 of 5 million and 13,000 of 100,000 a day). Every collection logs its row counts, so the observability logs show these numbers at any time. Each open dashboard holds one WebSocket; messages to it do not count as requests.
+One station fits the Workers Free plan: 100,000 requests, 5 million rows read and 100,000 rows written a day. Measured in the Workers runtime by the tests ([`budget.worker.test.ts`](src/worker/station/live/budget.worker.test.ts), [`battery.worker.test.ts`](src/worker/station/jobs/battery.worker.test.ts)):
+
+| Work | Rows read | Rows written | A day |
+| --- | --- | --- | --- |
+| One collection, mains on / off | 79 / 123 | 11 | 1,440 alarms: about 130,000 read and 17,000 written with the alarm itself |
+| A page connecting with today saved | 9 | 0 | most connects |
+| A page connecting with nothing saved | about 1,200 at 20 h of samples | 0 | first visits |
+| Battery analysis | about 29,000 | 0 | once |
+
+Every collection logs its row counts, so the observability logs show production's numbers at any time. Each open dashboard holds one WebSocket; messages to it do not count as requests. A request is one alarm, one page load's API calls or one socket connect.
 
 ## Station time zone
 
@@ -57,7 +78,7 @@ All of these need the operator session cookie from `POST /api/login`.
 | `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
 | `POST /api/_purge?from=&to=` | Counts samples and inverter history in a window of Unix seconds (up to 31 days); add `confirm=1` to delete them. Day totals are kept. |
 | `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
-| `POST /api/_import?table=` | Stores NDJSON rows from an export. Existing samples are kept; only their empty fields are filled. |
+| `POST /api/_import?table=` | Stores NDJSON rows from an export, at most 16 MB a request. Existing samples are kept; only their empty fields are filled. |
 | `POST /api/_logout_all` | Signs every device out. |
 
 `GET /api/ping` needs no session: it answers 200 while collection works and 503 with the problems' kinds (`collection`, `frozen`, `stalled`) when it does not. Point a free outside uptime monitor at it every 5 minutes; it is the only check that notices a station whose alarm stopped, and it costs about 300 requests a day.

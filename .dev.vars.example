@@ -14,9 +14,21 @@ APP_PIN=
 SESSION_SECRET=
 BUILDING_NAME=
 BUILDING_ADDRESS=
-# Public HTTPS dashboard origin, for release checks and the Telegram webhook.
+# Public HTTPS dashboard origin, for release checks, backups and the Telegram webhook.
 WORKER_URL=
+# Optional. Organization accounts: the company id Deye Cloud shows.
+DEYE_COMPANY_ID=
+# Optional. A relay (scripts/deye-relay.mjs) used for 15 minutes when Deye's CDN blocks the Worker.
+DEYE_RELAY_URL=
+# Optional. The grid's nominal voltage and frequency (for example 230 and 50); without
+# them the inverter screen skips its absolute voltage and frequency checks.
+GRID_NOMINAL_V=
+GRID_NOMINAL_HZ=
 # Optional Telegram bot.
 TELEGRAM_BUILDING_BOT_TOKEN=
 TELEGRAM_BUILDING_WEBHOOK_SECRET=
+# The building group the bot answers in, and the dashboard its button opens.
+TELEGRAM_BUILDING_GROUP_ID=
+TELEGRAM_BUILDING_STATISTICS_URL=
+# Comma-separated Telegram user ids told when collection stops; empty sends no alerts.
 TELEGRAM_ALERT_USER_IDS=

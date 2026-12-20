@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { handleDeye } from "./deye.mjs";
 
 export function startMockDeye(port = 8788) {
-  const server = createServer(async (req, res) => {
+  const answer = async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const request = new Request(`http://127.0.0.1:${port}${req.url}`, {
@@ -17,6 +17,9 @@ export function startMockDeye(port = 8788) {
     // it dropped ("Network connection lost").
     res.writeHead(response.status, { ...Object.fromEntries(response.headers), Connection: "close" });
     res.end(Buffer.from(await response.arrayBuffer()));
+  };
+  const server = createServer((req, res) => {
+    answer(req, res).catch(() => { res.writeHead(500); res.end(); });
   });
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
 }

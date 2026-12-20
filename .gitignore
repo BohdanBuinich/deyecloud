@@ -33,3 +33,6 @@ tmp/
 # Playwright
 test-results/
 playwright-report/
+
+# Station backups (scripts/backup.mjs): private building history
+backups/

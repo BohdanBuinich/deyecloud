@@ -7,9 +7,11 @@ import { shellCatalog } from "./src/shared/locales/shell.ts";
 import { contentSecurityPolicyHeaders } from "./tools/csp.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
-/** One id for the app and the Worker of a build: UTC time and the commit. */
+/** One id for the app and the Worker of a build: UTC time and the commit, or the id
+    scripts/deploy.mjs chose, so it can wait for production to answer with it. */
 function buildId(mode: string): string {
   if (mode === "development") return "dev";
+  if (process.env.APP_BUILD) return process.env.APP_BUILD;
   let commit = "nogit";
   try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
   return `${new Date().toISOString().replace(/[-:]/g, "").slice(0, 13)}-${commit}`;

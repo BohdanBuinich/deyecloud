@@ -18,7 +18,7 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts", "mock/**/*.test.ts", "tools/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "mock/**/*.test.ts", "tools/**/*.test.ts", "scripts/**/*.test.ts"],
           exclude: ["src/**/*.worker.test.ts"],
         },
       },
