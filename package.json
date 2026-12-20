@@ -5,10 +5,10 @@
   "type": "module",
   "description": "Live building backup-power monitor for a Deye station — Vite + React + a Cloudflare Durable Object",
   "scripts": {
-    "dev": "cf dev",
+    "dev": "node mock/dev.mjs",
     "build": "cf build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "check": "npm run typecheck && npm run lint && npm test",
     "predeploy": "npm run check",
     "deploy": "node scripts/deploy.mjs",
@@ -17,7 +17,8 @@
     "telegram:card": "node --env-file=.env.vars scripts/setup-building-telegram.mjs card",
     "tail": "cf observability tail --worker deyecloud-building",
     "test": "vitest run",
-    "lint": "oxlint --deny-warnings"
+    "lint": "oxlint --deny-warnings",
+    "mock": "node mock/server.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -25,11 +26,14 @@
     "hono": "^5.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-intl": "^13.0.0"
+    "react-intl": "^13.0.0",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.0",
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@preact/signals-core": "^1.15.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

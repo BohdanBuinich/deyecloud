@@ -13,9 +13,16 @@ import { readDevice } from "./device";
 import { replayGrid } from "./grid";
 import { importDays, refreshMonth } from "./history";
 import { noteGap, runDueJobs, type JobContext } from "./jobs";
-import { dayMessage, tickMessage, type LiveHub } from "./live";
 import { readSettings } from "./settings";
 import type { Sql } from "./sql";
+
+/** What a collection tells open pages. */
+export interface LiveOut {
+  /** New samples were stored; pages hold today up to `previousTs`. */
+  collected(now: number, previousTs: number | null): void;
+  /** Stored history of today changed. */
+  dayChanged(now: number): void;
+}
 
 export interface TickDeps {
   sql: Sql;
@@ -23,7 +30,7 @@ export interface TickDeps {
   zone: string;
   now(): number;
   deye: Deye;
-  hub: LiveHub;
+  live: LiveOut;
   telegram: TelegramCall | null;
   /** Schedules the next alarm, in unix seconds. */
   rearm(at: number): void;
@@ -88,8 +95,8 @@ export async function runTick(deps: TickDeps): Promise<void> {
   const applied = await collect(deps, now);
   const todayChanged = await jobs(deps, now).catch((error) => { console.warn("Jobs failed", message(error)); return false; });
   await alerts(deps, now, applied).catch((error) => console.warn("Alerts failed", message(error)));
-  if (todayChanged) deps.hub.broadcast(dayMessage(deps.sql, deps.env, deps.zone, now));
-  else if (applied?.sampleTs != null) deps.hub.broadcast(tickMessage(deps.sql, deps.env, deps.zone, now, applied.sampleTs));
+  if (todayChanged) deps.live.dayChanged(now);
+  else if (applied?.sampleTs != null) deps.live.collected(now, applied.previousTs);
 }
 
 const lastManual = new WeakMap<Sql, number>();
@@ -101,6 +108,6 @@ export async function collectNow(deps: Omit<TickDeps, "rearm">): Promise<{ ok: t
   if (last != null && now - last < POLL_S) return { ok: false, retryAfter: POLL_S - (now - last) };
   lastManual.set(deps.sql, now);
   const applied = await collect({ ...deps, rearm: () => {} }, now);
-  if (applied?.sampleTs != null) deps.hub.broadcast(tickMessage(deps.sql, deps.env, deps.zone, now, applied.sampleTs));
+  if (applied?.sampleTs != null) deps.live.collected(now, applied.previousTs);
   return { ok: true, observedAt: applied?.observation.observedAt ?? null };
 }

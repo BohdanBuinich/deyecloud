@@ -33,8 +33,8 @@ describe("client: an open app returns to the PIN screen", () => {
     installUpdater({ own: "test", storage: { getItem: () => null, setItem: (_k, v) => { seen.push(v); }, removeItem: () => {} }, reload: () => {}, report: () => {} });
     vi.stubGlobal("fetch", async () => Response.json({ role: "public" }, { headers: { "X-App-Build": "newer" } }));
     try {
-      const { getSession } = await import("../endpoints");
-      await getSession();
+      const { getSettings } = await import("../endpoints");
+      await getSettings();
       expect(seen).toEqual(["newer"]);
     } finally {
       vi.unstubAllGlobals();

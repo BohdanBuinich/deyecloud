@@ -3,7 +3,7 @@
    server build, remembered for this tab, so a cache that keeps serving the old shell can
    never cause a reload loop. Navigations go to the network first, so the reload gets the
    current shell. */
-import type { StorageLike } from "../station/cache";
+import type { StorageLike } from "../state/cache";
 
 export interface UpdaterDeps {
   own: string;

@@ -50,6 +50,16 @@ export const MIGRATIONS: string[] = [
     finished_at INTEGER, PRIMARY KEY (event_id, chat_id));
   CREATE INDEX alert_outbox_due ON alert_outbox (next_attempt) WHERE finished_at IS NULL;
   `,
+  `
+  -- The status pages are shown, rebuilt after every collection; a connecting page reads this row.
+  CREATE TABLE live_status (${one}, status TEXT NOT NULL, built_at INTEGER NOT NULL);
+
+  -- Wrong PINs per client; \`client\` is a keyed hash of the address, never the address.
+  CREATE TABLE pin_guard (client TEXT PRIMARY KEY, fails INTEGER NOT NULL, next_at INTEGER NOT NULL, last_at INTEGER NOT NULL);
+  ALTER TABLE auth DROP COLUMN pin_fails;
+  ALTER TABLE auth DROP COLUMN pin_next;
+  ALTER TABLE health DROP COLUMN energy;
+  `,
 ];
 
 export interface StationIdentity { id: string; zone: string }

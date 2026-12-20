@@ -1,7 +1,7 @@
 /* The building bot's webhook. Private chats get a status menu (/start, /status, /id and
    its buttons); the pinned card in the configured private group answers "check charge"
    with a popup only the presser sees. Everything else is acknowledged and ignored. */
-import { timingSafeEq } from "../station/timingSafe";
+import { sameSecret } from "../crypto";
 import type { TelegramCall } from "./api";
 import { TelegramError } from "./api";
 import card from "./card.json";
@@ -19,6 +19,9 @@ interface Update {
   message?: { message_id: number; chat: Chat; from?: { id: number }; text?: string; entities?: { type: string; offset: number; length: number }[] };
   callback_query?: { id: string; from: { id: number }; data?: string; message?: { message_id: number; chat: Chat } };
 }
+
+export const TELEGRAM_PATH = "/api/telegram/building";
+export const TELEGRAM_SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token";
 
 const ok = () => new Response(null, { status: 200 });
 
@@ -40,7 +43,7 @@ const viewOf = (data?: string): TelegramView | null =>
 
 export async function handleWebhook(request: Request, cfg: WebhookConfig, readStatus: () => TelegramStatus | null, call: TelegramCall): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
-  if (!cfg.secret || !timingSafeEq(request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "", cfg.secret)) return new Response(null, { status: 401 });
+  if (!cfg.secret || !sameSecret(request.headers.get(TELEGRAM_SECRET_HEADER) ?? "", cfg.secret)) return new Response(null, { status: 401 });
   const update = await request.json().catch(() => null) as Update | null;
   if (!update) return ok();
   const status = () => { try { return readStatus(); } catch { return null; } };

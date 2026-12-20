@@ -4,7 +4,7 @@
    and for the device inventory (hourly), the alarm list and today's energy totals
    (every five minutes) only when the cached copy is old. `applyReading` decides and
    writes; a reading with a stale timestamp only marks the station frozen. */
-import type { BuildingReading } from "../../shared/buildingStatus";
+import type { Reading } from "../../shared/contract";
 import type { DeviceSnapshot, DeyeAlert } from "../../shared/deviceTypes";
 import { freshness, isObservationTime } from "../../shared/freshness";
 import { dayAt } from "../../shared/siteTime";
@@ -128,7 +128,7 @@ export function applyReading(sql: Sql, f: Fetched, now: number, _zone: string): 
   });
 }
 
-export function readReading(sql: Sql): BuildingReading | null {
+export function readReading(sql: Sql): Reading | null {
   const r = sql.one<{ observed_at: number; soc: number | null; batt_power: number | null; use_power: number | null; grid_power: number | null; grid_v: number | null }>(
     "SELECT * FROM reading");
   return r && { observedAt: r.observed_at, soc: r.soc ?? 0, socKnown: r.soc != null, battPower: r.batt_power,

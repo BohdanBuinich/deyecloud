@@ -316,6 +316,69 @@ The Cache API works only on custom domains, WAF and rate-limiting rules need a z
 
 ---
 
+## Execution plan (approved 2026-12-20)
+
+The user approved packages A–G and declined H (custom domain) for now. Decisions: no Telegram alert recipients yet; the forecast counts down to a 10 % cutoff, read from Deye when the account may read it; work stays on `station-object`; CI is out of scope. Touched areas are rewritten, not patched, and the old tests are replaced by a new suite.
+
+Deye answers `/config/battery` with `2101042 auth no operation permission` for this account (seen in the logs), and no measure point carries the cutoff. So the cutoff comes from Deye when permitted, else from a new operator setting, else 10 %.
+
+**Toolchain.** TypeScript 7, Vitest 5, Hono 5, oxlint with type-aware rules (typescript-eslint does not support TypeScript 7). Preact 11 with signals replaces React 19, and `intl-messageformat` with messages precompiled at build time replaces react-intl, for the weak-network bundle (F8). valibot validates the wire contract at the client boundary.
+
+**Target layout.**
+
+| Area | Shape |
+|---|---|
+| `src/shared/contract/` | One wire contract: valibot schemas for status, the columnar day, live messages and API answers; types are inferred from them. Shared constants (staleness, cutoff default) live next to it. |
+| `src/worker/index.ts` | Routes only: assets, browser reports, the Telegram webhook (secret checked here, before the object), `/api/ping`, then the station. |
+| `src/worker/station/Station.ts` | The object shell: alarm, fetch, sockets. Keeps the current snapshot in memory, rebuilt once per collection. |
+| `src/worker/station/live/` | Socket hub: `Origin` check, socket cap, resync throttle, delta sync from the client's last sample. |
+| `src/worker/station/monitor/` | Collection health → operator alerts (queued, a no-op without recipients) and `/api/ping`. |
+| `src/worker/station/http/` | Hono routes, session and a per-client PIN guard (hashed address, decaying). |
+| `src/client/state/` | Station state as signals: link, cache, server clock offset. |
+| `src/client/features/*` | Screens; the Inverter screen loads on demand. |
+
+**Live protocol v2.** The socket URL carries the client's day and last sample (`/api/live?date=…&after=…`), so a reconnect sends only what the page lacks. Messages carry `serverTime`. The day travels as columns, not as an array of objects.
+
+**Tests.** Three Vitest projects: `unit` (Node: pure domain and SQL modules on `node:sqlite`), `worker` (the station object in workerd via `@cloudflare/vitest-plugin`: alarms, sockets, routes, against a mock Deye), `ui` (happy-dom with Testing Library). Playwright runs the app end to end against the same mock Deye, which also serves `npm run dev` without production credentials.
+
+**Order.** Toolchain → D (small bugs, test first) → shared contract → C (live protocol and state) → A (monitoring) → B (forecast) → E (bundle) → G (operations, cleanup, docs). F runs through all of them: each rewritten area gets its new tests and its old tests are deleted.
+
+---
+
 ## Status
 
-All findings are **planned** pending the user's choice of work packages. None are fixed yet, and none are declined.
+Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. Statuses as of the last commit on `station-object`; nothing is deployed yet.
+
+| Finding | Status | Where |
+|---|---|---|
+| F1 Nobody is told when anything breaks | planned (A) | |
+| F2 Forecast assumes 0 % | planned (B) | |
+| F3 Quota exhaustion through public endpoints | **fixed** in code: a page gets only what it lacks; resync throttled to one full answer per 10 s; 30 messages a minute per socket; 300 sockets; `Origin` checked | `live/hub.ts`, `live/view.ts` |
+| F4 All of today on every connect | **fixed** in code: connect and `/api/status` carry the page's day and newest sample; the day travels as columns | `shared/contract/` |
+| F5 CI never ran on the deployed branch | out of scope (user) | |
+| F6 Wrong phone clock | **fixed**: every answer carries the server's time; the page judges age on it | `client/state/clock.ts` |
+| F7 One stranger can lock out the operator | **fixed**: wrong PINs counted per hashed client, decaying; a global brake only for floods | `http/pinGuard.ts` |
+| F8 130 KB gzip per deploy | planned (E) | |
+| F9 `workers.dev` | declined for now | |
+| F10 Docs out of date | in progress (G); `ARCHITECTURE.md` and `DEPLOY.md` match the code so far | |
+| F12 Two staleness thresholds | **fixed**: one 12-minute rule | `shared/freshness.ts` |
+| F13 25-hour day | **fixed**: hour slots follow real hours | `shared/siteTime.ts` |
+| F22 Dev uses production credentials | **fixed**: `npm run dev` talks to a mock Deye unless `DEYE_BASE_URL` is set; other F22 items planned (G) | `mock/` |
+| Webhook (plan item) | **done**: the Worker checks the Telegram secret before it wakes the object | `worker/index.ts` |
+| F24 Duplicated wire contract | **fixed**: one contract with valibot schemas | `shared/contract/` |
+| F25 Hono routes | in progress: rewritten on Hono 5 with per-route guards, cookie helpers, 404 before auth; `sn` and import body limits planned (G) | `http/app.ts` |
+| Other findings | planned (A, B, E, G) | |
+
+### Measured after package C
+
+Workers runtime, a station holding 20 hours of minute samples (`live/budget.worker.test.ts`, which also guards the numbers):
+
+| Action | Rows read | Rows written | Before |
+|---|---|---|---|
+| A page connects holding today | 9 | 0 | ~750 (whole day every time) |
+| `/api/status` holding today | 9 | 0 | ~750 |
+| A page connects with nothing saved | ~1,200 at 20 h of samples | 0 | same |
+| A second resync within 10 s | 9 (status only) | 0 | ~750 each, unlimited |
+| One collection | 79 | 11 | 103 / 8.9 |
+
+Pages that come back to the app hold today, so most connects cost 9 rows instead of a whole day. Production numbers follow after a deploy.

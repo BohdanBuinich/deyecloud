@@ -42,7 +42,8 @@ export default defineConfig(({ mode }) => ({
     triggers: [triggers.scheduled({ schedule: "*/30 * * * *" })],
     env: {
       SITE_TIME_ZONE: bindings.text("Europe/Kyiv"),
-      DEYE_BASE_URL: bindings.text("https://eu1-developer.deyecloud.com/v1.0"),
+      // Development talks to the mock Deye (mock/) unless DEYE_BASE_URL names another.
+      DEYE_BASE_URL: bindings.text(mode === "development" ? process.env.DEYE_BASE_URL ?? "http://127.0.0.1:8788/v1.0" : "https://eu1-developer.deyecloud.com/v1.0"),
       ASSETS: bindings.assets(),
       ...configuredSecrets(mode),
     },
