@@ -51,7 +51,7 @@ All of these need the operator session cookie from `POST /api/login`.
 
 | Request | Does |
 | --- | --- |
-| `GET /api/_health` | Collection time, last error, frozen readings, Deye sign-in backoff, sample age and every job's state. |
+| `GET /api/_health` | Current problems, collection time, last error, Deye sign-in backoff, whether alerts reach anyone, and every job's state. |
 | `POST /api/_poll` | Collects now; at most once a minute. |
 | `POST /api/_backfill?from=YYYY-MM-DD&to=YYYY-MM-DD` | Refills up to 31 days inside the 90-day sample window from Deye's history. |
 | `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
@@ -59,6 +59,8 @@ All of these need the operator session cookie from `POST /api/login`.
 | `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
 | `POST /api/_import?table=` | Stores NDJSON rows from an export. Existing samples are kept; only their empty fields are filled. |
 | `POST /api/_logout_all` | Signs every device out. |
+
+`GET /api/ping` needs no session: it answers 200 while collection works and 503 with the problems' kinds (`collection`, `frozen`, `stalled`) when it does not. Point a free outside uptime monitor at it every 5 minutes; it is the only check that notices a station whose alarm stopped, and it costs about 300 requests a day.
 
 If Deye answers with a non-JSON CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control ([`scripts/deye-relay.mjs`](scripts/deye-relay.mjs)). Do not use a third-party relay.
 
@@ -76,6 +78,6 @@ Create a bot with `@BotFather` and keep Privacy Mode enabled. Add its token and 
 
 Open the bot in Telegram and press **Start**. The private menu shows the building's grid status and battery. Anyone can use it to see the same data as the public dashboard. Ask each intended alert recipient to send `/id` after starting the bot, then add the IDs to `TELEGRAM_ALERT_USER_IDS`. `/id` also shows whether that account is on the list. Leave the webhook reachable if you use Cloudflare Access.
 
-The station sends a private message when a fresh charge reading falls below the dashboard's low-charge setting or a new active Deye fault appears. The first readings set the starting state silently. A low-battery warning can fire again once charge climbs 3 percentage points above the threshold. Telegram retries stop two hours after an alert was recorded.
+The station sends a private message when a fresh charge reading falls below the dashboard's low-charge setting, when a new active Deye fault appears, and when collection has failed or the readings have been frozen for 15 minutes (and again when that ends). The first readings set the starting state silently. A low-battery warning can fire again once charge climbs 3 percentage points above the threshold. Telegram retries stop two hours after an alert was recorded.
 
 To post the group card, add the bot to the private residents' group, set `TELEGRAM_BUILDING_GROUP_ID` in `.env.vars`, deploy, then run `npm run telegram:card`. Pin the card. Its charge button answers only the person who presses it.

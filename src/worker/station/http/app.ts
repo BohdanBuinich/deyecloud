@@ -7,14 +7,12 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { loginError } from "../../../shared/auth";
 import { BUILD, BUILD_HEADER } from "../../../shared/build";
-import { parseHolding, PROTOCOL } from "../../../shared/contract";
+import { parseHolding, PROTOCOL, type Health, type Ping } from "../../../shared/contract";
 import { addDays, calendarDayMs, dayAt } from "../../../shared/siteTime";
-import { STALE_AFTER_S } from "../../../shared/freshness";
 import { DeyeNonJsonError, type Deye } from "../../deye/client";
 import type { TelegramCall } from "../../telegram/api";
 import { telegramStatus } from "../../telegram/messages";
 import { handleWebhook, TELEGRAM_PATH } from "../../telegram/webhook";
-import { recipients } from "../alerts";
 import { readReading } from "../collect";
 import { operatorReady, type StationEnv } from "../config";
 import { DEVICE_RETENTION_DAYS, SAMPLES_RETENTION_DAYS } from "../constants";
@@ -23,6 +21,8 @@ import { readDevice, readTrends } from "../device";
 import { gridEvents } from "../grid";
 import { exportRows, IMPORT_MAX_DAYS, importDays, importRows, purge, readMonth, readYear, refreshMonth, TABLES, type Table } from "../history";
 import { readBatteryHealth } from "../jobs";
+import { recipients } from "../monitor/alerts";
+import { problems, readFacts } from "../monitor/problems";
 import type { LiveHub } from "../live/hub";
 import { readPatch, type StationView } from "../live/view";
 import { readSettings, updateSettings } from "../settings";
@@ -159,22 +159,29 @@ export function buildApp(deps: AppDeps) {
     return c.json({ ok: true, epoch });
   });
 
+  /** For an outside uptime monitor: 200 while collection works, 503 with the problems' kinds otherwise. */
+  app.get("/api/ping", (c) => {
+    const found = problems(readFacts(sql, deps.deye.loginStatus()), now());
+    return c.json({ ok: !found.length, problems: found.map((p) => p.kind) } satisfies Ping, found.length ? 503 : 200);
+  });
+
   app.get("/api/_health", operator, (c) => {
     const t = now();
-    const h = sql.one<{ last_poll_ok: number | null; last_error: string | null; last_error_at: number | null; frozen_since: number | null; last_trend_at: number | null }>(
-      "SELECT last_poll_ok, last_error, last_error_at, frozen_since, last_trend_at FROM health")!;
+    const h = sql.one<{ last_poll_ok: number | null; last_error: string | null; last_error_at: number | null; last_trend_at: number | null }>(
+      "SELECT last_poll_ok, last_error, last_error_at, last_trend_at FROM health")!;
     const last = sql.one<{ ts: number | null }>("SELECT MAX(ts) AS ts FROM samples")!.ts;
-    const activity = Math.max(last ?? 0, h.last_poll_ok ?? 0);
-    const body = {
-      ok: activity > 0 && t - activity <= STALE_AFTER_S, serverTime: new Date(t * 1000).toISOString(), protocol: PROTOCOL,
-      lastPollOk: h.last_poll_ok, lastError: h.last_error && { at: h.last_error_at, msg: h.last_error },
-      frozenSince: h.frozen_since, deyeLogin: deps.deye.loginStatus(), operatorReady: operatorReady(env),
-      samples: { lastTs: last, ageMinutes: last == null ? null : Math.floor((t - last) / 60) },
-      deviceSamples: { lastTs: h.last_trend_at },
+    const login = deps.deye.loginStatus();
+    const found = problems(readFacts(sql, login), t);
+    // Always 200: the operator's page reads the problems; /api/ping is for monitors.
+    return c.json({
+      ok: !found.length, serverTime: t, build: BUILD, protocol: PROTOCOL, problems: found,
+      lastPollOk: h.last_poll_ok, lastError: h.last_error ? { at: h.last_error_at, msg: h.last_error } : null,
+      deyeLogin: login, operatorReady: operatorReady(env),
+      alerts: { recipients: recipients(env.TELEGRAM_ALERT_USER_IDS).length, bot: !!deps.telegram },
+      samples: { lastTs: last }, deviceSamples: { lastTs: h.last_trend_at },
       jobs: sql.all("SELECT name, next_run, last_run, last_error FROM jobs ORDER BY name"),
       usage: sql.usage(),
-    };
-    return c.json(body, body.ok ? 200 : 503);
+    } satisfies Health & Record<string, unknown>);
   });
 
   app.post("/api/_backfill", operator, async (c) => {

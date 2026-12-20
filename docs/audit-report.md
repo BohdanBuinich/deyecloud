@@ -351,7 +351,7 @@ Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. S
 
 | Finding | Status | Where |
 |---|---|---|
-| F1 Nobody is told when anything breaks | planned (A) | |
+| F1 Nobody is told when anything breaks | **fixed** in code: collection, login-hold and frozen problems alert after 15 min and on recovery; public `/api/ping` for an outside monitor; a health card for the operator. No recipients yet, by the user's choice, so alerts stay off until IDs are added | `station/monitor/`, `HealthCard.tsx` |
 | F2 Forecast assumes 0 % | planned (B) | |
 | F3 Quota exhaustion through public endpoints | **fixed** in code: a page gets only what it lacks; resync throttled to one full answer per 10 s; 30 messages a minute per socket; 300 sockets; `Origin` checked | `live/hub.ts`, `live/view.ts` |
 | F4 All of today on every connect | **fixed** in code: connect and `/api/status` carry the page's day and newest sample; the day travels as columns | `shared/contract/` |

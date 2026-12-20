@@ -19,6 +19,7 @@ export async function postLogout(): Promise<void> {
 
 /* ── Building (public; today arrives over the station link) ── */
 export type { Day, DayTotals, Status } from "../../shared/contract";
+import type { Health } from "../../shared/contract";
 
 /** A stored day, whole. */
 export async function getDay(date: string): Promise<Day> {
@@ -60,3 +61,6 @@ export const saveSettings = (s: Settings) => post<{ ok: true; settings: Settings
 
 export type PollResult = { ok: true; observedAt: number | null } | { ok: false; retryAfter: number };
 export const postPoll = () => post<PollResult>("/api/_poll");
+
+export type { Health } from "../../shared/contract";
+export const getHealth = () => get<Health>("/api/_health");

@@ -66,3 +66,28 @@ export function faultAlert(name: string, start: number): string {
   const time = `Початок · ${formatBuildingTime(start)} за Києвом`;
   return `*🚨 Аварія інвертора*\n\n${escapeMarkdown(name)}\n\n_${escapeMarkdown(time)}_`;
 }
+
+const duration = (seconds: number) => {
+  const m = Math.max(1, Math.round(seconds / 60)), h = Math.floor(m / 60);
+  return h ? `${h} год ${m % 60} хв` : `${m} хв`;
+};
+const lastData = (since: number) => `_${escapeMarkdown(`Останні дані · ${formatBuildingTime(since)} за Києвом`)}_`;
+
+/** To the operator: collection stopped. `until` is when Deye logins resume, for a login hold. */
+export function collectionAlert(cause: "deye" | "login", since: number, detail: string | null, until?: number): string {
+  const what = cause === "login"
+    ? `Deye не приймає вхід${detail ? `: ${detail}` : ""}.${until ? ` Наступна спроба · ${formatBuildingTime(until)}.` : ""}`
+    : `Deye не відповідає${detail ? `: ${detail}` : ""}.`;
+  return `*⚠️ Дані не збираються*\n\n${escapeMarkdown(what.slice(0, 400))}\n\n${lastData(since)}`;
+}
+
+/** To the operator: Deye answers, but the readings stopped changing. */
+export function frozenAlert(since: number): string {
+  return `*⚠️ Дані Deye не оновлюються*\n\n${escapeMarkdown("Deye відповідає, але нових вимірів немає: інвертор або логер, можливо, без зв'язку.")}\n\n${lastData(since)}`;
+}
+
+/** To the operator: a reported problem is over. */
+export function recoveredAlert(kind: "collection" | "frozen", since: number, now: number): string {
+  const what = kind === "collection" ? "Збір даних відновлено" : "Дані Deye знову оновлюються";
+  return `*✅ ${escapeMarkdown(what)}*\n\n${escapeMarkdown(`Перерва · ${duration(now - since)}`)}`;
+}

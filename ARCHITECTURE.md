@@ -31,7 +31,7 @@ Every minute the alarm re-arms itself first, so an error never stops collection.
 3. rebuilds grid state (on or off mains) from the new sample;
 4. schedules a gap refill when the previous sample is more than 12 minutes old;
 5. runs the jobs that are due, each recording its own error;
-6. queues and sends Telegram alerts;
+6. assesses collection health (collection failing, Deye login on hold, frozen readings) and queues and sends Telegram alerts, also after a failed collection;
 7. pushes a `tick` to open dashboards.
 
 The adapter normalizes offset-bearing timestamps and Unix seconds or milliseconds to Unix seconds. For power and charge it uses inverter readings when available and station readings as a fallback; sources more than five minutes apart are not combined. Missing power stays `null`; a measured zero stays zero.
@@ -74,7 +74,7 @@ All tables live in the object's SQLite database and are created by ordered migra
 | `reading`, `health`, `live_status` | The latest building reading; collection health and caches; the status pages are sent. |
 | `jobs` | Periodic work. |
 | `deye_auth`, `auth`, `pin_guard`, `settings` | Deye token and sign-in backoff; session epoch; wrong PINs per hashed client; operator settings. |
-| `alert_state`, `alert_outbox` | Alert baselines; pending and recent Telegram deliveries. |
+| `alert_state`, `alert_outbox` | Alert baselines and the collection problems already reported; pending and recent Telegram deliveries (kept 180 days). |
 
 The database is bound to its station and time zone; a mismatch fails every request. Imports fill gaps without replacing stored readings and rebuild grid state from the earliest imported sample.
 
@@ -116,10 +116,11 @@ In Workers Observability they are the events whose `source` has a `client` field
 
 ## Access
 
-- **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`, and `POST /api/_client` for browser reports. Anyone with the dashboard URL can read building data.
+- **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`, `GET /api/ping`, and `POST /api/_client` for browser reports. Anyone with the dashboard URL can read building data.
 - **Operator:** a signed session (PIN) for inverter reads, settings, events, health, manual polling, imports, exports and purges. Unknown API paths answer 404 to everyone.
 - **PIN guard.** Wrong PINs are counted per client (an HMAC of its address, never the address) in `pin_guard`: three are free, then each waits 5 s, doubling to 15 minutes, forgotten an hour after the last. Over 100 wrong PINs in 15 minutes from all clients hold everyone briefly.
 - **Telegram:** the Worker checks the webhook's secret before it wakes the station; a request without it gets 404. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
+- **Monitoring:** `GET /api/ping` is public and answers 200, or 503 with the kinds of the current problems, for an outside uptime monitor. It reveals no readings.
 
 ## Source map
 
@@ -133,7 +134,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/station/history.ts`](src/worker/station/history.ts) | Day, month and year reads; imports; export and import of tables; purge. |
 | [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono), access policy, sessions, PIN guard. |
 | [`src/worker/station/live/`](src/worker/station/live/) | The status and day patches (`view.ts`); the sockets (`hub.ts`). |
-| [`src/worker/station/alerts.ts`](src/worker/station/alerts.ts) | Telegram alerts. |
+| [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`) and Telegram alerts (`alerts.ts`). |
 | [`src/worker/deye/`](src/worker/deye/) | Deye client (auth, relay, timeouts) and API calls. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
 | [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, the server's clock, the operator role. |
@@ -143,6 +144,15 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/shared/contract/`](src/shared/contract/) | The wire format between the station and pages, with valibot schemas. |
 | [`src/shared/`](src/shared/) | Power calculations, freshness, calendar, locale catalogs. |
 | [`mock/`](mock/) | A mock Deye API for development and tests. |
+
+## Collection health
+
+[`monitor/problems.ts`](src/worker/station/monitor/problems.ts) derives the current problems from what the station already stores:
+- **collection**: no successful collection for over two minutes, caused by a Deye login hold (with when logins resume) or by Deye not answering;
+- **frozen**: Deye answers, but the newest reading is older than 12 minutes;
+- **stalled**: no collection was even tried for 5 minutes, so the alarm is not running. Only a request can see this; the cron watchdog restarts the alarm within 30 minutes.
+
+The operator's **Інвертор → Огляд** shows them in the **Збір даних** card, also when the inverter cannot be read. Each tick tells the alert recipients about a collection or frozen problem once it has lasted 15 minutes, and once more when it ends. With no recipients configured nothing is evaluated or stored.
 
 ## Tests
 

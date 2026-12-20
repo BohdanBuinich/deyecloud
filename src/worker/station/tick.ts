@@ -1,10 +1,10 @@
 /* One collection cycle, run by the alarm every minute:
    re-arm → read Deye → store → rebuild grid state → note a gap → due jobs → alerts → push.
+   Alerts see every tick, failed collections included, so a stopped collection is noticed.
    Each step after the re-arm may fail without stopping the next minute. */
 import { dayAt } from "../../shared/siteTime";
 import type { Deye } from "../deye/client";
 import type { TelegramCall } from "../telegram/api";
-import { deliverAlerts, queueAlerts, recipients } from "./alerts";
 import { applyReading, fetchReading, readReading, type Applied } from "./collect";
 import { gridNominal, type StationEnv } from "./config";
 import { STALE_AFTER_S } from "../../shared/freshness";
@@ -12,6 +12,8 @@ import { POLL_S } from "./constants";
 import { readDevice } from "./device";
 import { replayGrid } from "./grid";
 import { importDays, refreshMonth } from "./history";
+import { deliverAlerts, queueAlerts, recipients } from "./monitor/alerts";
+import { problems, readFacts } from "./monitor/problems";
 import { noteGap, runDueJobs, type JobContext } from "./jobs";
 import { readSettings } from "./settings";
 import type { Sql } from "./sql";
@@ -79,13 +81,16 @@ async function jobs(deps: TickDeps, now: number): Promise<boolean> {
 }
 
 async function alerts(deps: TickDeps, now: number, applied: Applied | null) {
-  const { sql, env, telegram } = deps;
+  const { sql, env, telegram, deye } = deps;
   const to = recipients(env.TELEGRAM_ALERT_USER_IDS);
   if (!telegram || !to.length) return;
-  const reading = readReading(sql);
-  if (applied && reading) {
-    queueAlerts(sql, { reading, activeAlarms: readDevice(sql, now)?.alarms?.active, pollStartedAt: now }, readSettings(sql).lowSoc, to, now);
-  }
+  queueAlerts(sql, {
+    reading: applied ? readReading(sql) : null,
+    activeAlarms: readDevice(sql, now)?.alarms?.active,
+    pollStartedAt: now,
+    problems: problems(readFacts(sql, deye.loginStatus()), now),
+    lowSoc: readSettings(sql).lowSoc,
+  }, to, now);
   await deliverAlerts(sql, telegram, to, now);
 }
 

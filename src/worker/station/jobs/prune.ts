@@ -1,6 +1,7 @@
-/* Drops samples past 90 days and inverter history past 180, once a station day. */
+/* Drops samples past 90 days, inverter history past 180 and old alert deliveries, once a station day. */
 import { addDays, dayAt, dayBounds, siteHourStart } from "../../../shared/siteTime";
 import { DEVICE_RETENTION_DAYS, SAMPLES_RETENTION_DAYS } from "../constants";
+import { pruneAlerts } from "../monitor/alerts";
 import type { Job } from "./types";
 
 export const pruneJob: Job<null> = {
@@ -10,6 +11,7 @@ export const pruneJob: Job<null> = {
     const today = dayAt(now, zone);
     sql.run("DELETE FROM samples WHERE ts < ?", siteHourStart(addDays(today, -SAMPLES_RETENTION_DAYS), 0, zone));
     sql.run("DELETE FROM device_samples WHERE ts < ?", siteHourStart(addDays(today, -DEVICE_RETENTION_DAYS), 0, zone));
+    pruneAlerts(sql, now);
     return { state: null, next: dayBounds(today, zone)[1] + 600 };
   },
 };

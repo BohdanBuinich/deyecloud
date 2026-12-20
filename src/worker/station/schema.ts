@@ -60,6 +60,11 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE auth DROP COLUMN pin_next;
   ALTER TABLE health DROP COLUMN energy;
   `,
+  `
+  -- Collection problems the operator was told about: { kind: { since, alerted } }.
+  ALTER TABLE alert_state ADD COLUMN ops TEXT;
+  ALTER TABLE alert_state DROP COLUMN battery_at;
+  `,
 ];
 
 export interface StationIdentity { id: string; zone: string }

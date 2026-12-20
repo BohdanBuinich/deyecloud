@@ -111,3 +111,4 @@
 
 /* Poll */
 .poll { display: grid; justify-items: center; gap: var(--s-2); padding-block: var(--s-2); }
+.health .vital-note { margin-block-start: var(--s-2); }

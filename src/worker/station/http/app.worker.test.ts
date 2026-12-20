@@ -1,7 +1,10 @@
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { dayAt } from "../../../shared/siteTime";
 import { BUILD_HEADER } from "../../../shared/build";
-import { call, PIN, signIn } from "../../../../test/support/worker";
+import { call, PIN, signIn, stationStub } from "../../../../test/support/worker";
+import type { Station } from "../Station";
+import type { Sql } from "../sql";
 
 const login = (pin: string, address: string) =>
   call("/api/login", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": address }, body: JSON.stringify({ pin }) });
@@ -60,5 +63,27 @@ describe("Telegram webhook", () => {
     expect((await hook()).status).toBe(404);
     expect((await hook("wrong")).status).toBe(404);
     expect((await hook("hook-secret")).status).toBe(200);
+  });
+});
+
+describe("monitoring", () => {
+  it("answers ping 200 while collection works and 503 with the kinds when it stopped", async () => {
+    await runDurableObjectAlarm(stationStub());
+    expect(await (await call("/api/ping")).json()).toEqual({ ok: true, problems: [] });
+    await runInDurableObject(stationStub(), (s: Station) => {
+      const sql = (s as unknown as { sql: Sql }).sql, t = Math.floor(Date.now() / 1000);
+      sql.run("UPDATE station SET created_at = ?", t - 86_400);
+      sql.run("UPDATE health SET last_poll_ok = ?, last_error = 'Deye HTTP 502', last_error_at = ?", t - 900, t - 600);
+    });
+    const res = await call("/api/ping");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ ok: false, problems: ["collection", "stalled"] });
+  });
+
+  it("tells the operator the problems and whether alerts can reach anyone", async () => {
+    const cookie = await signIn();
+    await runDurableObjectAlarm(stationStub());
+    const res = await call("/api/_health", { headers: { Cookie: cookie } });
+    expect(await res.json()).toMatchObject({ ok: true, problems: [], build: "test", alerts: { recipients: 0, bot: true } });
   });
 });
