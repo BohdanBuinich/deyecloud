@@ -16,6 +16,36 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 const tokenOk = (token = "T1") => json({ success: true, accessToken: token, expiresIn: 5_184_000 });
 
 describe("Deye client", () => {
+  // A token issued an hour ago is old enough that a suspected auth failure would log in again.
+  async function answering(body: unknown, status: number) {
+    const sql = freshStation();
+    sql.run("UPDATE deye_auth SET token = 'T0', expires_at = ?, issued_at = ?", NOW + 86_400 * 30, NOW - 3600);
+    const f = fakeFetch((url) => url.includes("/account/token") ? tokenOk("T1") : json(body, status));
+    const deye = new Deye(cfg, sql, f, () => NOW);
+    const data = await deye.post("/config/battery", { deviceSn: "SN" });
+    return { data, logins: f.mock.calls.filter(([u]) => urlOf(u).includes("/account/token")).length, login: deye.loginStatus() };
+  }
+
+  it("takes a rate limit or a server error for Deye being unavailable, not for a bad token", async () => {
+    for (const status of [429, 500, 502, 503]) {
+      const r = await answering({ success: false, msg: "busy" }, status);
+      expect(r.logins, `HTTP ${status}`).toBe(0);
+      expect(r.login.fails).toBe(0);
+      expect(r.data).toMatchObject({ success: false, status });
+    }
+  });
+
+  it("takes a refused permission for what it is, not for a bad token", async () => {
+    const r = await answering({ success: false, code: "2101042", msg: "auth no operation permission" }, 200);
+    expect(r.logins).toBe(0);
+    expect(r.login.fails).toBe(0);
+  });
+
+  it("still logs in again when Deye says the token is bad", async () => {
+    expect((await answering({ success: false, code: "2101019", msg: "token invalid" }, 200)).logins).toBe(1);
+    expect((await answering({ success: false, msg: "unauthorized" }, 401)).logins).toBe(1);
+  });
+
   it("logs in once and reuses the stored token", async () => {
     const sql = freshStation();
     const f = fakeFetch((url) => url.includes("/account/token") ? tokenOk() : json({ success: true, ok: 1 }));

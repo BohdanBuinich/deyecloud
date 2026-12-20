@@ -47,8 +47,18 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const explicitAuth = (d: any) => !!d && (d.code === 1006 || d.code === 2002 || String(d.code ?? "").startsWith('2101') || /token/i.test(String(d.msg ?? "")));
-const failed = (d: any) => explicitAuth(d) || (!!d && typeof d.status === "number" && d.status >= 400);
+/** Deye code for a call this account may not make: an answer, not a bad token. */
+const NO_PERMISSION = "2101042";
+const codeOf = (d: any) => (typeof d?.code === "string" || typeof d?.code === "number" ? String(d.code) : "");
+/** Deye says in so many words that the token is bad. */
+const explicitAuth = (d: any) => {
+  const code = codeOf(d);
+  if (code === NO_PERMISSION) return false;
+  return code === "1006" || code === "2002" || code.startsWith("2101") || (typeof d?.msg === "string" && /token/i.test(d.msg));
+};
+/** Worth one fresh token: an explicit rejection, or HTTP 401/403 in JSON. Rate limits and server
+    errors are Deye being unavailable; a new login would not help and would count against the account. */
+const failed = (d: any) => explicitAuth(d) || d?.status === 401 || d?.status === 403;
 const isCdnBlock = (r: Response) => r.status === 403 && !/json/i.test(r.headers.get("content-type") ?? "");
 
 const headerToken = (v: string | null) => (v ? v.replace(/[^A-Za-z0-9 ._-]/g, "").trim().slice(0, 40) : "");
