@@ -73,7 +73,8 @@ describe("replayGrid", () => {
     expect(stored(sql)).toEqual(expected([on(T0), off(T0 + 60), on(T0 + 120)], T0 + 150));
   });
 
-  it("matches a full replay for random data applied live, with late samples", () => {
+  // Three days of minute samples replayed for four seeds: seconds of work, more under a parallel suite.
+  it("matches a full replay for random data applied live, with late samples", { timeout: 30_000 }, () => {
     for (const seed of [1, 7, 42, 99]) {
       const rows = random(seed, 3 * 1440);
       const late = rows.filter((_, i) => i % 97 === 50);
