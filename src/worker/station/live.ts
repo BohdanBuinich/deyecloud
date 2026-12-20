@@ -1,6 +1,7 @@
-/* What open dashboards receive. A socket gets a `snapshot` when it connects or asks to
-   resync, a `tick` after every collection (status, the samples stored from that minute
+/* What open dashboards receive. A socket gets a `snapshot` (with the server's build) when
+   it connects or asks to resync, a `tick` after every collection (status, the samples stored from that minute
    on, and today's grid spans), and a `day` when stored history of today changed. */
+import { BUILD } from "../../shared/build";
 import type { BuildingReading } from "../../shared/buildingStatus";
 import type { Sample } from "../../shared/power";
 import { dayAt } from "../../shared/siteTime";
@@ -22,7 +23,8 @@ export interface Status {
 }
 
 export type LiveMessage =
-  | { type: "snapshot" | "day"; status: Status; day: Day }
+  | { type: "snapshot"; build: string; status: Status; day: Day }
+  | { type: "day"; status: Status; day: Day }
   | { type: "tick"; status: Status; date: string; points: Sample[]; grid: GridSpan[]; totals: Day["totals"] };
 
 export interface LiveHub {
@@ -44,8 +46,9 @@ export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
   };
 }
 
+/** On connect and on resync; names the server's build so an outdated page can reload. */
 export const snapshotMessage = (sql: Sql, env: StationEnv, zone: string, now: number) =>
-  ({ type: "snapshot" as const, status: buildStatus(sql, env, now), day: readDay(sql, dayAt(now, zone), zone) });
+  ({ type: "snapshot" as const, build: BUILD, status: buildStatus(sql, env, now), day: readDay(sql, dayAt(now, zone), zone) });
 
 export const dayMessage = (sql: Sql, env: StationEnv, zone: string, now: number) =>
   ({ type: "day" as const, status: buildStatus(sql, env, now), day: readDay(sql, dayAt(now, zone), zone) });

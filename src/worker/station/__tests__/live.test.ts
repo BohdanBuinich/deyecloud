@@ -3,6 +3,7 @@ import { dayBounds } from "../../../shared/siteTime";
 import type { StationEnv } from "../config";
 import { importRows } from "../history";
 import { dayMessage, snapshotMessage, tickMessage } from "../live";
+import { BUILD } from "../../../shared/build";
 import { freshStation } from "./helpers";
 
 const ZONE = "Europe/Kyiv";
@@ -17,6 +18,7 @@ describe("live messages", () => {
     importRows(sql, "samples", [sample(start), sample(start + 60)], ZONE, NOW);
     const m = snapshotMessage(sql, ENV, ZONE, NOW);
     expect(m.type).toBe("snapshot");
+    expect(m.build).toBe(BUILD);
     expect(m.day.points).toHaveLength(2);
     expect(dayMessage(sql, ENV, ZONE, NOW).type).toBe("day");
   });

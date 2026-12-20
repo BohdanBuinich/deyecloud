@@ -1,6 +1,7 @@
 /* The HTTP API, served by the station object. Residents read status and history without
    signing in; everything else needs the operator session. */
 import { Hono, type Context } from "hono";
+import { BUILD, BUILD_HEADER } from "../../shared/build";
 import { addDays, calendarDayMs, dayAt } from "../../shared/siteTime";
 import type { Deye } from "../deye/client";
 import { DeyeNonJsonError } from "../deye/client";
@@ -45,7 +46,16 @@ export function buildApp(deps: StationDeps) {
   const changed = () => hub.broadcast(dayMessage(sql, env, zone, now()));
   const app = new Hono<{ Variables: { operator: boolean } }>();
 
-  app.use("/api/*", async (c, next) => { await next(); c.header("Cache-Control", "no-store"); });
+  app.use("/api/*", async (c, next) => { await next(); c.header("Cache-Control", "no-store"); c.header(BUILD_HEADER, BUILD); });
+
+  // An unknown path is 404 for everyone, before the session check: an outdated app that
+  // calls a removed endpoint must not take the answer for a lost session.
+  let known: Set<string> | null = null;
+  app.use("/api/*", async (c, next) => {
+    known ??= new Set(app.routes.filter((r) => r.method !== "ALL" && !r.path.includes("*")).map((r) => `${r.method} ${r.path}`));
+    if (!known.has(`${c.req.method} ${c.req.path}`)) return c.json({ error: "not found" }, 404);
+    await next();
+  });
 
   app.post("/api/telegram/building", async (c) => {
     const token = env.TELEGRAM_BUILDING_BOT_TOKEN, secret = env.TELEGRAM_BUILDING_WEBHOOK_SECRET;

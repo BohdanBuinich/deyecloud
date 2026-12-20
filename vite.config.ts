@@ -1,9 +1,18 @@
+import { execFileSync } from "node:child_process";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
+
+/** One id for the app and the Worker of a build: UTC time and the commit. */
+function buildId(mode: string): string {
+  if (mode === "development") return "dev";
+  let commit = "nogit";
+  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
+  return `${new Date().toISOString().replace(/[-:]/g, "").slice(0, 13)}-${commit}`;
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -13,6 +22,7 @@ export default defineConfig(({ mode }) => {
   // Home-screen label; a building-specific one stays in an ignored .env.local.
   const shortName = env.VITE_APP_SHORT_NAME?.trim() || shell.shortName;
   return {
+    define: { __APP_BUILD__: JSON.stringify(buildId(mode)) },
     server: { host: "127.0.0.1", port: 5174, strictPort: true },
     optimizeDeps: { entries: ["index.html"] },
     plugins: [

@@ -11,6 +11,7 @@ import { buildApp } from "./routes";
 import { migrate } from "./schema";
 import { fromStorage, type Sql } from "./sql";
 import { collectNow, runTick, type TickDeps } from "./tick";
+import { PING, PONG, RESYNC } from "../../shared/liveProtocol";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -26,6 +27,8 @@ export class Station extends DurableObject<Env> {
     this.zone = stationZone(env);
     const id = stationId(env);
     if (!id) throw new Error("DEYE_STATION_ID is not set");
+    // Heartbeats are answered by the runtime: they neither wake the object nor count as requests.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     ctx.blockConcurrencyWhile(async () => {
       migrate(this.sql, { id, zone: this.zone }, now());
       if (await ctx.storage.getAlarm() == null) await ctx.storage.setAlarm(Date.now() + 1000);
@@ -77,7 +80,7 @@ export class Station extends DurableObject<Env> {
   }
 
   override webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): void {
-    if (data === "resync") ws.send(JSON.stringify(snapshotMessage(this.sql, this.env, this.zone, now())));
+    if (data === RESYNC) ws.send(JSON.stringify(snapshotMessage(this.sql, this.env, this.zone, now())));
   }
 
   override webSocketClose(ws: WebSocket, code: number): void {

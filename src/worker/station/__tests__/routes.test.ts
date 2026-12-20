@@ -4,6 +4,7 @@ import type { StationEnv } from "../config";
 import { importRows } from "../history";
 import type { LiveHub, LiveMessage } from "../live";
 import { buildApp, type StationDeps } from "../routes";
+import { BUILD } from "../../../shared/build";
 import { fakeDeye, freshStation } from "./helpers";
 
 const NOW = Math.floor(Date.parse("2026-12-10T12:00:00+02:00") / 1000);
@@ -71,11 +72,17 @@ describe("public routes", () => {
     expect((await call("/api/_poll", { method: "POST" })).status).toBe(401);
   });
 
-  it("answers unknown API paths with 404 only to the operator and hides the webhook without a bot", async () => {
+  it("answers unknown API paths with 404 before asking for a session, so an outdated app never looks signed out", async () => {
     const { call, operator } = station();
-    expect((await call("/api/nothing")).status).toBe(401);
+    for (const path of ["/api/nothing", "/api/building/status"]) expect([path, (await call(path)).status]).toEqual([path, 404]);
+    expect((await call("/api/settings", { method: "DELETE" })).status).toBe(404);
     expect((await (await operator())("/api/nothing")).status).toBe(404);
     expect((await call("/api/telegram/building", { method: "POST" })).status).toBe(404);
+  });
+
+  it("names the server's build on every API answer", async () => {
+    const { call } = station();
+    for (const path of ["/api/status", "/api/settings", "/api/nothing"]) expect([path, (await call(path)).headers.get("X-App-Build")]).toEqual([path, BUILD]);
   });
 });
 
