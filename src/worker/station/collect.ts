@@ -6,14 +6,14 @@
    writes; a reading with a stale timestamp only marks the station frozen. */
 import type { BuildingReading } from "../../shared/buildingStatus";
 import type { DeviceSnapshot, DeyeAlert } from "../../shared/deviceTypes";
-import { isFrozenReading, isObservationTimeValid } from "../../shared/freeze";
+import { freshness, isObservationTime } from "../../shared/freshness";
 import { dayAt } from "../../shared/siteTime";
 import {
   dayTotals, deviceInventory, deviceLatest, stationAlerts, stationLatest,
   type DayTotals, type DeviceIdentity, type DeviceReport, type StationLatest,
 } from "../deye/api";
 import type { Deye } from "../deye/client";
-import { ALARM_LOOKBACK_S, ALARMS_TTL_S, ENERGY_TTL_S, INVENTORY_TTL_S, STALE_AFTER_S, TREND_EVERY_S } from "./constants";
+import { ALARM_LOOKBACK_S, ALARMS_TTL_S, ENERGY_TTL_S, INVENTORY_TTL_S, TREND_EVERY_S } from "./constants";
 import { buildSnapshot, deviceChannels, monitoredDevices, storeSnapshot, storeTrends } from "./device";
 import { observation, type Observation } from "./observe";
 import type { Sql } from "./sql";
@@ -59,7 +59,7 @@ async function fetchDevice(deye: Deye, sql: Sql, h: Health, now: number, nominal
   if (!primary) return { snapshot: null, reports: [] as DeviceReport[] };
   const trendDue = due(h.last_trend_at, TREND_EVERY_S - 60, now);
   const serials = trendDue ? [...new Set(monitored.map((d) => d.sn))] : [primary.sn];
-  const reports = (await deviceLatest(deye, serials)).filter((r) => isObservationTimeValid(r.at, now) && r.points.length);
+  const reports = (await deviceLatest(deye, serials)).filter((r) => isObservationTime(r.at, now) && r.points.length);
   const report = reports.filter((r) => r.sn === primary.sn).sort((a, b) => b.at! - a.at!)[0];
   const snapshot = report ? buildSnapshot(primary, report, await alarms(deye, sql, h, now), deviceChannels(sql, primary.sn), now, nominal) : null;
   return { snapshot, reports: trendDue ? reports : [] };
@@ -106,14 +106,14 @@ export function applyReading(sql: Sql, f: Fetched, now: number, _zone: string): 
     }
     const previousTs = sql.one<{ ts: number | null }>("SELECT MAX(ts) AS ts FROM samples")?.ts ?? null;
     const at = o.observedAt;
-    if (at != null && isObservationTimeValid(at, now)) {
+    if (isObservationTime(at, now)) {
       sql.run(`INSERT INTO reading (id, observed_at, soc, batt_power, use_power, grid_power, grid_v) VALUES (1, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET observed_at = excluded.observed_at, soc = excluded.soc, batt_power = excluded.batt_power,
           use_power = excluded.use_power, grid_power = excluded.grid_power, grid_v = excluded.grid_v
         WHERE excluded.observed_at >= reading.observed_at`,
       at, o.socKnown ? o.soc : null, o.battPower, o.usePower, o.gridPower, o.gridV);
     }
-    if (at == null || isFrozenReading(at, now, STALE_AFTER_S).frozen) {
+    if (at == null || freshness(at, now) !== "current") {
       sql.run("UPDATE health SET frozen_since = COALESCE(frozen_since, ?)", at ?? now);
       return { observation: o, sampleTs: null, previousTs, frozen: true };
     }

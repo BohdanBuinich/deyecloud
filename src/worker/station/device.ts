@@ -5,9 +5,8 @@
    inverter model; one that has is a real channel. A channel, once known, stays known,
    and only a fresh reading from an online inverter can teach one. */
 import type { DeviceSnapshot, DeyeAlert } from "../../shared/deviceTypes";
-import { isObservationTimeValid } from "../../shared/freeze";
+import { isObservationTime, STALE_AFTER_S } from "../../shared/freshness";
 import type { DeviceIdentity, DeviceReport } from "../deye/api";
-import { STALE_AFTER_S } from "./constants";
 import type { Sql } from "./sql";
 
 const DAY = 86_400;
@@ -81,7 +80,7 @@ export function readDevice(sql: Sql, now: number): DeviceSnapshot | null {
   if (!row) return null;
   try {
     const s = JSON.parse(row.snapshot) as DeviceSnapshot;
-    return isObservationTimeValid(s.collectionTime, now) ? s : null;
+    return isObservationTime(s.collectionTime, now) ? s : null;
   } catch { return null; }
 }
 

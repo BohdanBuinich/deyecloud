@@ -1,5 +1,4 @@
-import { STALE_AFTER_MIN } from "./config";
-import { isFrozenReading, isObservationTimeValid } from "./freeze";
+import { freshness, type Freshness } from "./freshness";
 import { localeSettings } from "./locales/config";
 import { KYIV } from "./siteTime";
 
@@ -14,7 +13,7 @@ export interface BuildingReading {
 }
 
 interface BuildingStatus {
-  freshness: "current" | "stale" | "unavailable";
+  freshness: Freshness;
   observedAt: number | null;
   charge: number | null;
   flow: "charging" | "discharging" | null;
@@ -37,14 +36,15 @@ export function formatBuildingTime(unixSeconds: number): string {
 
 export function getBuildingStatus(reading: BuildingReading | null, now: number): BuildingStatus {
   const observedAt = reading?.observedAt;
-  if (!reading || !isObservationTimeValid(observedAt, now)) {
+  const fresh = reading ? freshness(observedAt, now) : "unavailable";
+  if (!reading || fresh === "unavailable" || observedAt == null) {
     return { freshness: "unavailable", observedAt: null, charge: null, flow: null, loadW: null };
   }
 
   const charge = reading.socKnown === true && Number.isFinite(reading.soc) && reading.soc >= 0 && reading.soc <= 100
     ? reading.soc
     : null;
-  if (isFrozenReading(observedAt, now, STALE_AFTER_MIN * 60).frozen) {
+  if (fresh === "stale") {
     return { freshness: "stale", observedAt, charge, flow: null, loadW: null };
   }
 

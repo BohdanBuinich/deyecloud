@@ -5,7 +5,7 @@ import type { Device } from "../api/endpoints";
 import type { DeviceData } from "../../shared/deviceTypes";
 import { batteryChannels, groupDevice, inverterType, type DGroup } from "../../shared/device";
 import { GRID_ON_V } from "../../shared/power";
-import { STALE_AFTER_MIN } from "../../shared/config";
+import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
 export type Reader = (key: string) => number | null;
@@ -71,7 +71,7 @@ export function readInverter(dev: Device, now: number, locale: AppLocale = APP_L
     model: inverterType(dev.type, locale),
     ratedW,
     collectedAt: dev.collectionTime,
-    live: dev.availability?.status !== "offline" && now - dev.collectionTime < STALE_AFTER_MIN * 60,
+    live: dev.availability?.status !== "offline" && now - dev.collectionTime < STALE_AFTER_S,
     alarmsKnown: dev.alarms != null,
     grid: {
       on: volts.length ? volts.some((v) => v >= GRID_ON_V) : null,

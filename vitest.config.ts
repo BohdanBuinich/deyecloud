@@ -1,11 +1,21 @@
-// Standalone Vitest config — deliberately NOT vite.config.ts: that one loads the
-// Cloudflare Worker plugin, whose environments are incompatible with Vitest's
-// runner. Tests cover the pure calculation libs only (no DOM, no Worker runtime).
+/* Test projects. Not vite.config.ts: that one loads the Cloudflare plugin for the app build.
+   unit — pure modules and SQL on node:sqlite, in Node. */
 import { defineConfig } from "vitest/config";
+
+const define = { __APP_BUILD__: JSON.stringify("test") };
+
 export default defineConfig({
-  define: { __APP_BUILD__: JSON.stringify("test") },
   test: {
-    include: ["src/**/__tests__/**/*.test.ts"],
-    environment: "node",
+    projects: [
+      {
+        define,
+        test: {
+          name: "unit",
+          environment: "node",
+          include: ["src/**/*.test.ts"],
+          exclude: ["src/**/*.worker.test.ts"],
+        },
+      },
+    ],
   },
 });

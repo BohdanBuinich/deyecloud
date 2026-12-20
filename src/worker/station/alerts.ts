@@ -9,10 +9,9 @@
 import { getBuildingStatus, type BuildingReading } from "../../shared/buildingStatus";
 import { deyeAlarmLabel } from "../../shared/device";
 import type { DeyeAlert } from "../../shared/deviceTypes";
-import { isFrozenReading, isObservationTimeValid } from "../../shared/freeze";
+import { freshness, isObservationTime } from "../../shared/freshness";
 import { TelegramError, type TelegramCall } from "../telegram/api";
 import { faultAlert, lowBatteryAlert, markdown } from "../telegram/messages";
-import { STALE_AFTER_S } from "./constants";
 import type { Sql } from "./sql";
 
 const REARM_MARGIN = 3;
@@ -36,7 +35,7 @@ export function queueAlerts(sql: Sql, o: AlertObservation, lowSoc: number, to: r
   const alerts: { id: string; text: string }[] = [];
 
   const { observedAt, charge } = getBuildingStatus(o.reading, now);
-  if (charge != null && observedAt != null && observedAt > (state.battery_at ?? 0) && !isFrozenReading(observedAt, now, STALE_AFTER_S).frozen) {
+  if (charge != null && observedAt != null && observedAt > (state.battery_at ?? 0) && freshness(observedAt, now) === "current") {
     const wasLow = state.battery_low == null ? null : state.battery_low === 1;
     const low = charge < lowSoc || (wasLow === true && charge < lowSoc + REARM_MARGIN);
     if (low && wasLow === false) alerts.push({ id: `battery:${observedAt}`, text: lowBatteryAlert(charge, lowSoc, observedAt) });
@@ -49,7 +48,7 @@ export function queueAlerts(sql: Sql, o: AlertObservation, lowSoc: number, to: r
     const known = new Set(previous?.active);
     const active = new Set<string>();
     for (const alarm of o.activeAlarms) {
-      if (alarm.level < 2 || alarm.end != null || !isObservationTimeValid(alarm.start, now)) continue;
+      if (alarm.level < 2 || alarm.end != null || !isObservationTime(alarm.start, now)) continue;
       const id = JSON.stringify([alarm.deviceSn, alarm.alertId, alarm.start]);
       if (previous && alarm.start >= baselineAt && !known.has(id) && !active.has(id)) {
         alerts.push({ id, text: faultAlert(deyeAlarmLabel(alarm.name, "uk").trim().slice(0, 300) || "Дані Deye", alarm.start) });

@@ -1,7 +1,5 @@
 /** How often the station reads Deye. Deye publishes about once a minute. */
 export const POLL_S = 60;
-/** A reading older than this is not evidence about the present (the logger is offline). */
-export const STALE_AFTER_S = 12 * 60;
 export const SAMPLES_RETENTION_DAYS = 90;
 export const DEVICE_RETENTION_DAYS = 180;
 /** Inverter history (every measure point) is stored this often. */

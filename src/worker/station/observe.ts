@@ -2,7 +2,7 @@
    fresh, the station fills what it lacks, and sources minutes apart are not mixed.
    The oldest contributing source bounds the reading's time. */
 import type { DeviceData, DeviceSnapshot } from "../../shared/deviceTypes";
-import { isObservationTimeValid, observedAtOf } from "../../shared/freeze";
+import { isObservationTime, observedAtOf } from "../../shared/freshness";
 import { pointValue, type StationLatest } from "../deye/api";
 
 const SOURCE_WINDOW_S = 5 * 60;
@@ -38,9 +38,9 @@ export function observation(station: StationLatest | null, device: DeviceSnapsho
   const fromStation = station && { ...station, soc: charge(station.soc) };
   const voltage = gridVoltage(device?.dataList);
   const fields = Object.keys(fromDevice) as (keyof typeof fromDevice)[];
-  const stationAt = fromStation && fields.some((k) => fromStation[k] != null) && isObservationTimeValid(fromStation.at, now) ? fromStation.at : null;
+  const stationAt = fromStation && fields.some((k) => fromStation[k] != null) && isObservationTime(fromStation.at, now) ? fromStation.at : null;
   const deviceAt = device && device.availability?.status !== "offline" && (voltage != null || fields.some((k) => fromDevice[k] != null))
-    && isObservationTimeValid(device.collectionTime, now) ? device.collectionTime : null;
+    && isObservationTime(device.collectionTime, now) ? device.collectionTime : null;
   const useDevice = deviceAt != null && (stationAt == null || deviceAt >= stationAt - SOURCE_WINDOW_S);
   const useStation = stationAt != null && (deviceAt == null || stationAt >= deviceAt - SOURCE_WINDOW_S);
   const gridV = useDevice ? voltage : null;
