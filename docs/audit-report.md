@@ -1,6 +1,6 @@
 # Audit report: Deye backup-power monitor
 
-Audit of branch `station-object` at `2cfb151`, deployed as Worker version `9fd00084` (build `20261220T1719-e10ab0c`). Written 2026-12-20. Phase 1 only: nothing in the code, the configuration or production was changed. Every status below is **planned** until the user picks work packages.
+Audit of branch `station-object` at `2cfb151`, deployed as Worker version `9fd00084` (build `20261220T1719-e10ab0c`). Written 2026-12-20. Phase 1 was the audit; packages A–G were then carried out on the branch (see [Status](#status)). The findings below describe production as audited.
 
 Evidence sources:
 - reading every file under `src/`, `scripts/`, `.github/` and the docs;
@@ -347,51 +347,62 @@ Deye answers `/config/battery` with `2101042 auth no operation permission` for t
 
 ## Status
 
-Packages A–G are approved; H (custom domain, [F9](#f9)) is declined for now. Statuses as of the last commit on `station-object`; nothing is deployed yet.
+Packages A–G are done on `station-object`; H (custom domain, [F9](#f9)) is declined for now. **Nothing is deployed**: production still runs the audited build. `npm run check` passes (343 tests in three Vitest projects) and `npm run e2e` passes (6 browser tests in Chrome against the mock Deye).
 
 | Finding | Status | Where |
 |---|---|---|
 | F1 Nobody is told when anything breaks | **fixed** in code: collection, login-hold and frozen problems alert after 15 min and on recovery; public `/api/ping` for an outside monitor; a health card for the operator. No recipients yet, by the user's choice, so alerts stay off until IDs are added | `station/monitor/`, `HealthCard.tsx` |
 | F2 Forecast assumes 0 % | **fixed**: counts down to the cutoff (Deye → operator setting → 10 %), shows a range from the hour's high draw to the 15-min average, hours instead of an ambiguous clock time past 18 h; the operator's card says where the cutoff came from and that Deye refuses the battery settings | `shared/forecast.ts`, `settings.ts` |
-| F3 Quota exhaustion through public endpoints | **fixed** in code: a page gets only what it lacks; resync throttled to one full answer per 10 s; 30 messages a minute per socket; 300 sockets; `Origin` checked | `live/hub.ts`, `live/view.ts` |
-| F4 All of today on every connect | **fixed** in code: connect and `/api/status` carry the page's day and newest sample; the day travels as columns | `shared/contract/` |
+| F3 Quota exhaustion through public endpoints | **fixed** in code: a page gets only what it lacks; resync throttled to one full answer per 10 s; 30 messages a minute per socket; 300 sockets; `Origin` checked; browser reports rate-limited per address | `live/hub.ts`, `live/view.ts`, `clientReport.ts` |
+| F4 All of today on every connect | **fixed**: connect and `/api/status` carry the page's day and newest sample; the day travels as columns | `shared/contract/` |
 | F5 CI never ran on the deployed branch | out of scope (user) | |
 | F6 Wrong phone clock | **fixed**: every answer carries the server's time; the page judges age on it | `client/state/clock.ts` |
 | F7 One stranger can lock out the operator | **fixed**: wrong PINs counted per hashed client, decaying; a global brake only for floods | `http/pinGuard.ts` |
-| F8 130 KB gzip per deploy | **fixed**: Preact 11 with signals instead of React, messages precompiled without the ICU parser instead of react-intl, the Inverter screen on demand, a `vendor` chunk. First load 135.8 → 50.3 KB gzip (app 35.7 + vendor 14.7); a deploy of app code re-downloads 35.7 KB; operators load 16.7 KB more after sign-in | `vite.config.ts`, `tools/messages.ts`, `ui/lazy.tsx` |
-| F19 Cache swap under an open page | **handled**: pages reload when a new worker activates (`autoUpdate`), and a lazy chunk that fails to load offers a reload; checked that no raw messages or React reach the bundle | `ui/lazy.tsx` |
+| F8 130 KB gzip per deploy | **fixed**: Preact 11 with signals, messages precompiled without the ICU parser, the Inverter screen on demand, a `vendor` chunk. First load 135.8 → 50.3 KB gzip | `vite.config.ts`, `tools/messages.ts`, `ui/lazy.tsx` |
 | F9 `workers.dev` | declined for now | |
-| F10 Docs out of date | in progress (G); `ARCHITECTURE.md` and `DEPLOY.md` match the code so far | |
+| F10 Docs out of date | **fixed**: `README.md`, `ARCHITECTURE.md` and `DEPLOY.md` match the code; stale cadence and cron comments corrected | |
+| F11 Polling cadence | **fixed** the real risk: a 429 or 5xx is "Deye unavailable", not a bad token, so it no longer forces a login. **Kept** minute polling after measuring today's production samples: 73 % arrive 3 min apart but 25 % sooner, so skipping minutes would delay a quarter of readings, and Deye calls cost no Free-plan budget | `deye/client.ts`, `constants.ts` |
 | F12 Two staleness thresholds | **fixed**: one 12-minute rule | `shared/freshness.ts` |
 | F13 25-hour day | **fixed**: hour slots follow real hours | `shared/siteTime.ts` |
-| F22 Dev uses production credentials | **fixed**: `npm run dev` talks to a mock Deye unless `DEYE_BASE_URL` is set; other F22 items planned (G) | `mock/` |
-| Webhook (plan item) | **done**: the Worker checks the Telegram secret before it wakes the object | `worker/index.ts` |
+| F14 Outage detection and totals | no defect; covered by the moved tests | `grid.test.ts`, `history.test.ts` |
+| F15 Input gates | **fixed** in the docs; overlapping work was already safe (idempotent upserts, shared login, poll-now once a minute) | `ARCHITECTURE.md` |
+| F16 Battery analysis | **fixed**: worse than estimated. Measured in the Workers runtime at 60 days of samples and 30 days of inverter history, one run read **254,087 rows**, four times a day (~1M, a fifth of the daily budget). The mid-charge voltage is now kept as reports arrive, the samples are read once and thinned in code, and the job runs daily: **29,093 rows** a run, guarded by a test | `jobs/battery.ts`, `device.ts` |
+| F17 Browser reports | measured; reports now also carry nothing past a per-address limit | |
+| F18 Old clients | fading; removed endpoints answer 404 | |
+| F19 Cache swap under an open page | **handled**: pages reload when a new worker activates; a lazy chunk that fails to load offers a reload | `ui/lazy.tsx` |
+| F20 Deploys drop every socket | expected; pages reconnect asking only for what they lack | |
+| F21 Sessions, cookies, CSRF | no defect | |
+| F22 Smaller security items | **fixed**: full Content-Security-Policy written at build time with the theme script's hash (checked in Chrome on a built app: no violations); browser reports limited to 30 a minute per address; `.inbox/` deleted; `npm run dev` talks to a mock Deye. `npm audit`: the same 4 moderate build-time advisories under `workbox-build`, whose forced fix downgrades the PWA plugin | `tools/csp.ts`, `clientReport.ts`, `mock/` |
+| F23 Coverage gaps | **fixed**: the station object, sockets, routes and budgets in the Workers runtime; components in happy-dom; the public screens in Chrome (Playwright) | `vitest.config.ts`, `e2e/` |
 | F24 Duplicated wire contract | **fixed**: one contract with valibot schemas | `shared/contract/` |
-| F25 Hono routes | in progress: rewritten on Hono 5 with per-route guards, cookie helpers, 404 before auth; `sn` and import body limits planned (G) | `http/app.ts` |
-| Tests (F) | **done** so far: three Vitest projects (unit, ui, worker) plus a mock Deye; every old `__tests__` suite moved next to its module on shared test support; oxlint runs with every rule relaxed for the upgrade back on, except `no-unsafe-type-assertion` (60 casts of JSON the station wrote itself or of test fixtures; network input is validated with valibot) | `vitest.config.ts`, `test/support/` |
-| Other findings | planned (G) | |
+| F25 Hono routes | **fixed**: Hono 5 with per-route guards; device history only by a real serial; imports at most 16 MB | `http/app.ts` |
+| F26 `/api/session` on every load | **fixed**: the role is remembered on the device; a 401 signs the page out | `client/state/session.ts` |
+| F27 Dead code and artifacts | **fixed**: design captures and scripts removed (the user's `design/backup-power-v3.html` untouched); 33 exports made private, 3 dead functions deleted (knip) | |
+| F28 Logging | **fixed** for collections: one line with outcome, rows, open sockets and wall time. Per-request lines are still not logged | `Station.ts` |
+| F29 Developer experience | **fixed**: `.dev.vars.example` lists every supported variable; local dev needs no Deye account. The `inlineDynamicImports` warning comes from inside the latest `vite-plugin-pwa` | |
+| F30 Backups | **fixed** by hand: `npm run backup` and `restore`, tried against the local station. Nothing runs on a schedule | `scripts/backup.mjs` |
+| F31 Deploy safety | **fixed**: the deploy waits until production answers with its own build before verifying; rollback documented; migrations only add, so the previous build runs on upgraded storage | `scripts/deploy.mjs`, `DEPLOY.md` |
 
-### Bundle after package E
+Found while executing:
+- The first migrations dropped columns the production build reads (`auth.pin_fails`, `auth.pin_next`, `health.energy`, `alert_state.battery_at`). A rollback after deploying would have broken the operator's sign-in and collection. They now only add; drop those columns in a later release.
+- A 429 or 5xx from Deye made the station log in again; fixed with F11.
 
-| Asset | Before (gzip) | After (gzip) |
-|---|---|---|
-| App JS on first load | 135.8 KB (one chunk) | 50.3 KB (app 35.7 + vendor 14.7) |
-| JS re-downloaded after a deploy of app code | 135.8 KB | 35.7 KB |
-| Inverter screen | in the main chunk | 16.7 KB, after sign-in |
-| CSS | 9.3 KB | 9.3 KB |
-| Precache | 22 entries, 569 KiB | 23 entries, 348 KiB |
+## Free plan budget, before and after
 
-### Measured after packages C and B
+"Before" is production as audited. "After" is measured in the Workers runtime by the tests on a station holding 20 hours of minute samples (pages) or 60 days (battery), and becomes a production measurement after the deploy.
 
-Workers runtime, a station holding 20 hours of minute samples (`live/budget.worker.test.ts`, which also guards the numbers):
+| Resource | Daily limit | Before | After | How |
+|---|---|---|---|---|
+| DO requests | 100,000 | ~4,000 (4 %) | ~3,400 (3 %): `/api/session` on every load (562) is gone | estimate from the before counts |
+| Rows read: collection | | 103 × 1,440 = 148k | 79 on mains, 123 off mains: ~130k | measured |
+| Rows read: battery job | | 4 × 26–35k now, 4 × 254k at 60 days | 1 × 29k | measured |
+| Rows read: pages | | ~700 × ~750 = ~0.5M | ~700 × 9 for pages that hold today, ~1,200 for a first visit: well under 0.1M | measured per connect |
+| **Rows read total** | 5,000,000 | **0.75–1.0M, heading to ~1.6M (15–32 %)** | **~0.25M (5 %)** | |
+| Rows written | 100,000 | ~14k (14 %) | ~17k (17 %): 11 a collection (the page snapshot and health rows) plus `setAlarm` | measured |
+| App JS on first load (gzip) | | 135.8 KB | 50.3 KB | build |
+| JS re-downloaded per deploy of app code (gzip) | | 135.8 KB | 35.7 KB | build |
+| Precache | | 22 entries, 569 KiB | 23 entries, 348 KiB | build |
 
-| Action | Rows read | Rows written | Before |
-|---|---|---|---|
-| A page connects holding today | 9 | 0 | ~750 (whole day every time) |
-| `/api/status` holding today | 9 | 0 | ~750 |
-| A page connects with nothing saved | ~1,200 at 20 h of samples | 0 | same |
-| A second resync within 10 s | 9 (status only) | 0 | ~750 each, unlimited |
-| One collection on mains | 79 | 11 | 103 / 8.9 |
-| One collection off mains (after B: the hour's draw for the range) | 123 | 11 | 103 / 8.9 |
+Rows written went up by about 3,000 a day: each collection now rebuilds the snapshot pages connect to, which is what makes connects cost 9 rows instead of a whole day. CPU per alarm is to be measured in production; the tick log line now carries wall time.
 
-Pages that come back to the app hold today, so most connects cost 9 rows instead of a whole day. Production numbers follow after a deploy.
+After a deploy: check the `tick` log lines (`outcome`, `rowsRead`, `rowsWritten`, `ms`), `X-App-Build` on `/api/ping`, a real browser session, and the Cloudflare dashboard's daily usage against this table.
