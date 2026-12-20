@@ -50,6 +50,21 @@ describe("operator session", () => {
     expect((await login(PIN, "203.0.113.9")).status).toBe(200);
   });
 
+  it("asks for inverter history only by a real serial", async () => {
+    const cookie = await signIn();
+    const history = (sn: string) => call(`/api/device/history?sn=${encodeURIComponent(sn)}&keys=BatteryVoltage`, { headers: { Cookie: cookie } }).then((r) => r.status);
+    expect(await history("MOCK000001")).toBe(200);
+    expect(await history("../../x")).toBe(400);
+    expect(await history("A".repeat(65))).toBe(400);
+  });
+
+  it("refuses an import larger than 16 MB", async () => {
+    const cookie = await signIn();
+    const body = "x".repeat(16 * 1024 * 1024 + 1);
+    const res = await call("/api/_import?table=daily", { method: "POST", headers: { Cookie: cookie }, body });
+    expect(res.status).toBe(413);
+  });
+
   it("signs every device out", async () => {
     const cookie = await signIn();
     expect((await call("/api/_logout_all", { method: "POST", headers: { Cookie: cookie } })).status).toBe(200);

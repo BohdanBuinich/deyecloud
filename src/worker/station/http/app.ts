@@ -3,6 +3,7 @@
    unknown path is 404 for everyone: an outdated page that calls a removed endpoint must
    not take the answer for a lost session. */
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { loginError } from "../../../shared/auth";
@@ -29,6 +30,10 @@ import { readSettings, updateSettings } from "../settings";
 import type { Sql } from "../sql";
 import { failed, succeeded, waitFor } from "./pinGuard";
 import { sameSecret } from "../../crypto";
+
+/** Deye device serials are short letters and digits. */
+const SERIAL = /^[A-Za-z0-9_-]{1,64}$/;
+const IMPORT_MAX_BYTES = 16 * 1024 * 1024;
 import { clientKey, COOKIE, COOKIE_MAX_AGE, newSession, revokeSessions, validSession } from "./session";
 
 export interface AppDeps {
@@ -132,7 +137,7 @@ export function buildApp(deps: AppDeps) {
     const days = Math.min(DEVICE_RETENTION_DAYS, Math.max(1, Math.round(Number(c.req.query("days")) || 7)));
     const keys = (c.req.query("keys") || "").split(",").map((k) => k.trim()).filter(Boolean).slice(0, 12);
     const sn = (c.req.query("sn") || "").trim();
-    if (!keys.length || !sn) return c.json({ error: "sn and keys required" }, 400);
+    if (!keys.length || !SERIAL.test(sn)) return c.json({ error: "a device serial and keys are required" }, 400);
     return c.json(readTrends(sql, sn, days, keys, now()));
   });
 
@@ -234,7 +239,9 @@ export function buildApp(deps: AppDeps) {
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson" } });
   });
 
-  app.post("/api/_import", operator, async (c) => {
+  // A table's export can be larger: send it in parts.
+  const importLimit = bodyLimit({ maxSize: IMPORT_MAX_BYTES, onError: (c) => c.json({ ok: false, error: "send at most 16 MB at a time" }, 413) });
+  app.post("/api/_import", operator, importLimit, async (c) => {
     const table = tableOf(c.req.query("table"));
     if (!table) return c.json({ ok: false, error: `table must be one of ${TABLES.join(", ")}` }, 400);
     const lines = (await c.req.text()).split("\n").filter((l) => l.trim());
