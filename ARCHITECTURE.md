@@ -156,7 +156,7 @@ The status carries the battery capacity, the charge the inverter shuts down at (
 - **frozen**: Deye answers, but the newest reading is older than 12 minutes;
 - **stalled**: no collection was even tried for 5 minutes, so the alarm is not running. Only a request can see this; the cron watchdog restarts the alarm within 30 minutes.
 
-The operator's **Інвертор → Огляд** shows them in the **Збір даних** card, also when the inverter cannot be read. Each tick tells the alert recipients about a collection or frozen problem once it has lasted 15 minutes, and once more when it ends. With no recipients configured nothing is evaluated or stored.
+`GET /api/_health` lists them for the operator and `GET /api/ping` for an outside monitor. Each tick tells the alert recipients about a collection or frozen problem once it has lasted 15 minutes, and once more when it ends. With no recipients configured nothing is evaluated or stored.
 
 ## Tests
 

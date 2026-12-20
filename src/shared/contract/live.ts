@@ -10,7 +10,7 @@ import { Status } from "./status";
 
 export const LIVE_PATH = "/api/live";
 export const STATUS_PATH = "/api/status";
-export const PROTOCOL = 2;
+const PROTOCOL = 2;
 export const PING = "ping";
 export const PONG = "pong";
 

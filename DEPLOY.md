@@ -72,7 +72,7 @@ All of these need the operator session cookie from `POST /api/login`.
 
 | Request | Does |
 | --- | --- |
-| `GET /api/_health` | Current problems, collection time, last error, Deye sign-in backoff, whether alerts reach anyone, and every job's state. |
+| `GET /api/_health` | Current problems, collection time, last error, Deye sign-in backoff, and every job's state. |
 | `POST /api/_poll` | Collects now; at most once a minute. |
 | `POST /api/_backfill?from=YYYY-MM-DD&to=YYYY-MM-DD` | Refills up to 31 days inside the 90-day sample window from Deye's history. |
 | `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |

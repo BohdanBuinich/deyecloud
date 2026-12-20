@@ -1,4 +1,4 @@
-/* The operator's health answer (`GET /api/_health`) and the public ping (`GET /api/ping`). */
+/* Collection problems, as `GET /api/_health` and the public ping (`GET /api/ping`) report them. */
 
 /** Something wrong with collection now; `since` is when it started. */
 export type Problem =
@@ -12,19 +12,5 @@ export type Problem =
   | { kind: "stalled"; since: number };
 
 export type ProblemKind = Problem["kind"];
-
-export interface Health {
-  ok: boolean;
-  serverTime: number;
-  build: string;
-  protocol: number;
-  problems: Problem[];
-  lastPollOk: number | null;
-  lastError: { at: number | null; msg: string } | null;
-  /** The forecast's cutoff, who set it, and Deye's own value or why it gave none. */
-  battery: { cutoffSoc: number; cutoffFrom: "deye" | "operator" | "default"; deyeShutdown: number | null; deyeRefused: string | null };
-  /** Telegram alerts: how many recipients are configured, and whether the bot is. */
-  alerts: { recipients: number; bot: boolean };
-}
 
 export interface Ping { ok: boolean; problems: ProblemKind[] }

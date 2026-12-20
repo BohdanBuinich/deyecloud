@@ -95,10 +95,10 @@ describe("monitoring", () => {
     expect(await res.json()).toEqual({ ok: false, problems: ["collection", "stalled"] });
   });
 
-  it("tells the operator the problems and whether alerts can reach anyone", async () => {
+  it("tells the operator the problems, collection times and jobs", async () => {
     const cookie = await signIn();
     await runDurableObjectAlarm(stationStub());
     const res = await call("/api/_health", { headers: { Cookie: cookie } });
-    expect(await res.json()).toMatchObject({ ok: true, problems: [], build: "test", alerts: { recipients: 0, bot: true } });
+    expect(await res.json()).toMatchObject({ ok: true, problems: [], lastError: null, jobs: expect.any(Array) });
   });
 });

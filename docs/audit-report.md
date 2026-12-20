@@ -351,8 +351,8 @@ Packages A–G are done on `station-object`; H (custom domain, [F9](#f9)) is dec
 
 | Finding | Status | Where |
 |---|---|---|
-| F1 Nobody is told when anything breaks | **fixed** in code: collection, login-hold and frozen problems alert after 15 min and on recovery; public `/api/ping` for an outside monitor; a health card for the operator. No recipients yet, by the user's choice, so alerts stay off until IDs are added | `station/monitor/`, `HealthCard.tsx` |
-| F2 Forecast assumes 0 % | **fixed**: counts down to the cutoff (Deye → operator setting → 10 %), shows a range from the hour's high draw to the 15-min average, hours instead of an ambiguous clock time past 18 h; the operator's card says where the cutoff came from and that Deye refuses the battery settings | `shared/forecast.ts`, `settings.ts` |
+| F1 Nobody is told when anything breaks | **fixed** in code: collection, login-hold and frozen problems alert after 15 min and on recovery; public `/api/ping` for an outside monitor; `/api/_health` for the operator. A health card on the Inverter screen was built and then removed at the user's request. No recipients yet, by the user's choice, so alerts stay off until IDs are added | `station/monitor/` |
+| F2 Forecast assumes 0 % | **fixed**: counts down to the cutoff (Deye → operator setting → 10 %), shows a range from the hour's high draw to the 15-min average, hours instead of an ambiguous clock time past 18 h; the operator can set the cutoff in Settings | `shared/forecast.ts`, `settings.ts` |
 | F3 Quota exhaustion through public endpoints | **fixed** in code: a page gets only what it lacks; resync throttled to one full answer per 10 s; 30 messages a minute per socket; 300 sockets; `Origin` checked; browser reports rate-limited per address | `live/hub.ts`, `live/view.ts`, `clientReport.ts` |
 | F4 All of today on every connect | **fixed**: connect and `/api/status` carry the page's day and newest sample; the day travels as columns | `shared/contract/` |
 | F5 CI never ran on the deployed branch | out of scope (user) | |

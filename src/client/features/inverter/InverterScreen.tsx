@@ -1,5 +1,5 @@
 import { useI18n } from "../../i18n/Locale";
-/* "Інвертор" (operator only): connection state, collection health, five sections, settings. */
+/* "Інвертор" (operator only): connection state, five sections, settings. */
 import { useMemo, useState } from "preact/hooks";
 import { getBatteryHealth, getDevice, type Settings } from "../../api/endpoints";
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
@@ -11,7 +11,6 @@ import { Pill } from "../../ui/Measure";
 import { Card } from "../../ui/Card";
 import { Empty, FailedCard, LoadingCard } from "../../ui/States";
 import { BatteryTab } from "./BatteryTab";
-import { HealthCard } from "./HealthCard";
 import { LogTab } from "./LogTab";
 import { OverviewTab } from "./OverviewTab";
 import { PhasesTab } from "./PhasesTab";
@@ -66,7 +65,7 @@ export function InverterScreen({ now, onLogout, onSettings }: { now: number; onL
           </button>
         ))}
       </nav>
-      <div key={section} className={`section-body is-${model ? section : "loading"}`}>{section === "overview" && <HealthCard />}{body}</div>
+      <div key={section} className={`section-body is-${model ? section : "loading"}`}>{body}</div>
       {section === "overview" && <PollButton onPolled={polled} />}
       {settingsOpen && <SettingsSheet measuredCap={health?.capKwh ?? null} onClose={() => setSettingsOpen(false)} onSaved={onSettings} />}
     </div>
