@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
+import { afterEach, describe, expect, it } from "vitest";
 import { trendTimeline } from "../domain/trends";
 import { TrendChart } from "./TrendChart";
+
+afterEach(cleanup);
 
 describe("TrendChart gaps", () => {
   it("keeps missing intervals on the time axis and identifies them during keyboard scrubbing", () => {
@@ -24,5 +26,28 @@ describe("TrendChart gaps", () => {
     fireEvent.keyDown(slider, { key: "ArrowLeft" });
     expect(slider.getAttribute("aria-valuetext")).toContain("Немає вимірювання");
     expect(slider.querySelector(".cursor circle")).toBeNull();
+  });
+
+  it("keeps the selected time and determines the voltage badge from every phase", () => {
+    const from = 1_800_000_000;
+    const point = (i: number, value: number) => ({ t: from + i * 900, avg: value, min: value, max: value });
+    const timeWindow = { from, to: from + 1800, bucketSeconds: 900 };
+    const traces = [
+      { phase: "L1" as const, points: [point(0, 0), point(1, 0)] },
+      { phase: "L2" as const, points: [point(0, 230), point(1, 0), point(2, 230)] },
+      { phase: "L3" as const, points: [point(0, 230), point(1, 0)] },
+    ];
+    const props = { name: "Мережа", unit: "В", timeWindow, fmt: String, days: 1, offBelow: 150, interval: "15 хв" };
+    const { rerender } = render(<TrendChart {...props} traces={traces} />);
+    const slider = screen.getByRole("slider");
+    fireEvent.keyDown(slider, { key: "Home" });
+    rerender(<TrendChart {...props} traces={traces.map((trace) => ({ ...trace, hidden: trace.phase !== "L1" }))} />);
+
+    expect(slider.getAttribute("aria-valuenow")).toBe("0");
+    expect(slider.getAttribute("aria-valuetext")).toContain("L1: 0 В");
+    expect(screen.queryByText(/Усі середні нижчі/)).toBeNull();
+    fireEvent.keyDown(slider, { key: "ArrowUp" });
+    expect(screen.getByText("Усі середні нижчі за 150 В")).toBeTruthy();
+    expect(slider.getAttribute("aria-valuetext")).toContain("Усі середні нижчі за 150 В");
   });
 });

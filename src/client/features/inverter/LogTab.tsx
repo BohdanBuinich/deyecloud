@@ -34,14 +34,14 @@ function groupByDay(entries: LogEntry[]) {
   return days;
 }
 
-export function LogTab({ active, ended, alarmsKnown, initialFilter = "all" }: {
-  active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean; initialFilter?: LogFilter;
+export function LogTab({ active, ended, alarmsKnown, initialFilter = "all", refreshVersion = 0 }: {
+  active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean; initialFilter?: LogFilter; refreshVersion?: number;
 }) {
   const { t: msg, format: { dur, relDay, dayLabel, whenText } } = useI18n();
   const [filter, setFilter] = useState<LogFilter>(initialFilter);
   const showGrid = filter !== "alerts";
   const showAlarms = filter !== "events";
-  const { data, error, reload } = useLoad(showGrid ? () => getEvents(7) : null, "events", 5 * 60_000);
+  const { data, error, reload } = useLoad(showGrid ? () => getEvents(7) : null, "events", 5 * 60_000, refreshVersion);
   const waitingForGrid = showGrid && !data;
   const unknownAlarms = showAlarms && !alarmsKnown;
 

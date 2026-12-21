@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { expect, it, vi } from "vitest";
 import { getDeviceHistory, type TrendSeries } from "../../api/endpoints";
 import { TrendsTab } from "./TrendsTab";
@@ -13,18 +13,22 @@ it("requests all three phases and lets the operator independently toggle their t
     sn: "TEST", days: 1, from, to: from + 2700, bucketSeconds: 900,
     series: {
       GridVoltageL1: series(point(0, 230), point(1, 231), point(3, 0)),
-      GridVoltageL2: series(point(0, 225), point(1, 226), point(2, 227)),
+      GridVoltageL2: series({ ...point(0, 107.5), min: 0, max: 215, minOn: 215 }, point(1, 226), point(2, 227)),
       GridVoltageL3: series(point(0, 233), point(1, 272), point(3, 0)),
     },
   });
 
-  render(<TrendsTab sn="TEST" />);
+  const { rerender } = render(<TrendsTab sn="TEST" />);
   fireEvent.click(screen.getByRole("button", { name: "Мережа" }));
   const chart = await screen.findByRole("slider");
   expect(getDeviceHistory).toHaveBeenCalledWith("TEST", 1, expect.arrayContaining(["GridVoltageL1", "GridVoltageL2", "GridVoltageL3"]));
   expect(chart.querySelectorAll(".trend-line")).toHaveLength(3);
   expect(chart.querySelectorAll(".trend-gap")).toHaveLength(0);
   expect(chart.getAttribute("aria-valuetext")).toContain("L2: Немає вимірювання");
+  const minimumTile = screen.getByText("Мін. напруга фаз під час живлення").parentElement!;
+  expect(minimumTile.querySelector(".value")?.textContent).toBe("215,0\u00a0В");
+  expect(minimumTile.querySelector(".kv-detail [data-phase='L2']")?.textContent).toBe("L2");
+  expect(minimumTile.querySelector(".kv-interval")?.textContent).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);
 
   const l2 = screen.getByRole("button", { name: "L2" });
   fireEvent.click(l2);
@@ -40,4 +44,9 @@ it("requests all three phases and lets the operator independently toggle their t
   fireEvent.click(l2);
   expect(screen.getByRole("slider").querySelectorAll(".trend-line")).toHaveLength(1);
   expect(getDeviceHistory).toHaveBeenCalledTimes(1);
+
+  rerender(<TrendsTab sn="TEST" refreshVersion={1} />);
+  await waitFor(() => expect(getDeviceHistory).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole("button", { name: "L1" }).getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole("slider").querySelectorAll(".trend-line")).toHaveLength(1);
 });

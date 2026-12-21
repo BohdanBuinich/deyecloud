@@ -80,6 +80,7 @@
   font-weight: 550; text-align: start;
 }
 .menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
+.menu .menu-option { margin-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
 .menu-check { margin-inline-start: auto; color: var(--accent); }
 
 /* Freshness: when the last reading came, tap to refresh */

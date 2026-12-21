@@ -2,8 +2,7 @@
 import { useId } from "preact/hooks";
 import type { TrendSeries } from "../api/endpoints";
 import { dayOf, hhmm } from "../domain/format";
-import type { Phase } from "../domain/inverter";
-import { trendTimeline, type TrendWindow } from "../domain/trends";
+import { GRID_PHASES, trendTimeline, type GridPhase, type TrendWindow } from "../domain/trends";
 import { useI18n } from "../i18n/Locale";
 import { useWidth } from "../ui/hooks";
 import { Pill } from "../ui/Measure";
@@ -11,9 +10,9 @@ import { Empty } from "../ui/States";
 import { Legend } from "./parts";
 import { ScrubChart, niceAxis } from "./ScrubChart";
 
-export interface TrendTrace { points: TrendSeries["points"]; phase?: Phase["name"]; hidden?: boolean }
+export interface TrendTrace { points: TrendSeries["points"]; phase?: GridPhase; hidden?: boolean }
 
-export function PhaseMark({ phase }: { phase: Phase["name"] }) {
+export function PhaseMark({ phase }: { phase: GridPhase }) {
   return <svg className="phase-mark" data-phase={phase} viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6h22" /></svg>;
 }
 
@@ -79,7 +78,10 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
       const reading = value == null ? msg("trend.noReading") : `${fmt(value)} ${unit}`;
       return phase ? `${phase}: ${reading}` : reading;
     });
-    return { text: `${whenText(time)}. ${readings.join(". ")}.`, dotY: !multi && values[0] != null ? y(values[0]) : null };
+    const belowGrid = offBelow != null && values.length === GRID_PHASES.length && values.every((value) => value != null && value < offBelow)
+      ? msg("trend.allPhasesBelow", { threshold: axisN.format(offBelow), unit }) : undefined;
+    if (belowGrid) readings.push(belowGrid);
+    return { time, text: `${whenText(time)}. ${readings.join(". ")}.`, belowGrid, dotY: !multi && values[0] != null ? y(values[0]) : null };
   });
 
   const divisions = roomy ? 6 : 3;
@@ -97,9 +99,9 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
         readout={(i) => {
           const { time, values } = timeline[i];
           const readings = shown.map(({ index, phase }) => ({ phase, value: values[index] }));
-          const belowLimit = offBelow != null && readings.every(({ value }) => value != null && value < offBelow);
-          const badge = belowLimit ? <Pill icon="pylonOff" tone="batt">{msg("trend.noVoltage")}</Pill>
-            : i === latest ? <Pill>{msg("trend.latest")}</Pill> : null;
+          const belowGrid = slots[i].belowGrid;
+          const badge = belowGrid ? <Pill icon="pylonOff" tone="batt">{belowGrid}</Pill>
+            : i === latest ? <Pill>{msg("trend.latestInterval")}</Pill> : null;
           return (
             <div className="trend-readout">
               <div className="readout-top">

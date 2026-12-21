@@ -1,7 +1,7 @@
 /* Every station endpoint the app calls, with the shape it answers. */
 import * as v from "valibot";
 import { applyPatch, DayPatch, type Day } from "../../shared/contract";
-import type { DeviceSnapshot } from "../../shared/deviceTypes";
+import type { DeviceHistory, DeviceSnapshot } from "../../shared/deviceTypes";
 import type { LoginError } from "../../shared/auth";
 import type { PowerEvent } from "../../shared/power";
 import { SIGNED_OUT, get, post } from "./http";
@@ -37,8 +37,7 @@ export const getYear = (date: string) => get<{ date: string; points: YearRow[] }
 export type Device = DeviceSnapshot;
 export const getDevice = () => get<Device | null>("/api/device");
 
-export interface TrendSeries { unit: string | null; points: { t: number; avg: number; min: number; max: number }[] }
-export interface DeviceHistory { sn: string; days: number; bucketSeconds: number; from: number; to: number; series: Record<string, TrendSeries> }
+export type { DeviceHistory, TrendSeries } from "../../shared/deviceTypes";
 export const getDeviceHistory = (sn: string, days: number, keys: string[]) =>
   get<DeviceHistory>(`/api/device/history?sn=${encodeURIComponent(sn)}&days=${days}&keys=${encodeURIComponent(keys.join(","))}`);
 

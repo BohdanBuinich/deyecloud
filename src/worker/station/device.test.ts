@@ -60,6 +60,23 @@ describe("readTrends", () => {
     expect(t.bucketSeconds).toBe(900);
     expect(t.series.BatteryVoltage).toEqual({ unit: "V", points: [{ t: start, avg: 51, min: 50, max: 52 }] });
   });
+
+  it("keeps the energized minimum in a bucket with an outage and skips future readings", () => {
+    const sql = freshStation();
+    const start = Math.floor((NOW - 3600) / 900) * 900;
+    const row = (ts: number, v: number) => sql.run("INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?)", ts,
+      JSON.stringify([{ key: "GridVoltageL2", value: String(v), unit: "V" }]));
+    row(start, 0);
+    row(start + 60, 215);
+    row(start + 900, 0);
+    row(NOW + 60, 170);
+
+    const trends = readTrends(sql, "SN1", 1, ["GridVoltageL2"], NOW);
+    expect(trends.series.GridVoltageL2.points).toEqual([
+      { t: start, avg: 107.5, min: 0, max: 215, minOn: 215 },
+      { t: start + 900, avg: 0, min: 0, max: 0, minOn: null },
+    ]);
+  });
 });
 
 describe("midChargeVoltage", () => {

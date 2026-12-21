@@ -36,8 +36,8 @@ export function useCountdown(until: number): number {
 export interface Loaded<T> { data: T | null; error: boolean; loading: boolean; reload: () => Promise<T | null> }
 
 /** Load data for `key`. Live views refresh in the foreground and on resume or reconnect.
- *  A new key starts empty. A failed reload keeps the last good data. */
-export function useLoad<T>(load: (() => Promise<T>) | null, key: string, everyMs = 0): Loaded<T> {
+ *  A new key starts empty. A new refresh version reloads while keeping the last good data. */
+export function useLoad<T>(load: (() => Promise<T>) | null, key: string, everyMs = 0, refreshVersion = 0): Loaded<T> {
   const [state, setState] = useState<{ key: string; data: T | null; error: boolean; loading: boolean }>({ key, data: null, error: false, loading: !!load });
   const requestRef = useRef({ load, generation: 0 });
   useLayoutEffect(() => { requestRef.current.load = load; });
@@ -89,7 +89,7 @@ export function useLoad<T>(load: (() => Promise<T>) | null, key: string, everyMs
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("online", resume);
     };
-  }, [key, everyMs, run, enabled]);
+  }, [key, everyMs, run, enabled, refreshVersion]);
 
   const current = state.key === key;
   return { data: current ? state.data : null, error: current && state.error, loading: state.loading, reload: run };

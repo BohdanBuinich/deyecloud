@@ -44,10 +44,18 @@ export function Timeline({ from, to, marks, now, tone = "batt" }: { from: number
 }
 
 /** A definition list of labelled numbers, laid out as a grid of cells. */
-export function KeyValues({ rows }: { rows: { k: string; v: ComponentChildren; unit?: string }[] }) {
+export function KeyValues({ rows }: { rows: { k: string; v: ComponentChildren; unit?: string; detail?: ComponentChildren }[] }) {
   return (
     <dl className="kv">
-      {rows.map(({ k, v, unit }) => <div key={k}><dt>{k}</dt><dd><Value v={v} unit={unit} /></dd></div>)}
+      {rows.map(({ k, v, unit, detail }) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>
+            <Value v={v} unit={unit} />
+            {detail && <span className="kv-detail">{detail}</span>}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }

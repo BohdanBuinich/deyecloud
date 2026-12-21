@@ -22,6 +22,7 @@ export function InverterScreen({ now, onLogout, onSettings }: {
   const [section, setSection] = useState<InverterSection>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const device = useLoad(getDevice, "device", 60_000);
   const health = useLoad(getBatteryHealth, "battery-health");
   const snapshot = device.data;
@@ -33,6 +34,7 @@ export function InverterScreen({ now, onLogout, onSettings }: {
   function refresh() {
     void device.reload();
     void health.reload();
+    setRefreshVersion((version) => version + 1);
   }
 
   function selectSection(next: InverterSection) {
@@ -57,8 +59,9 @@ export function InverterScreen({ now, onLogout, onSettings }: {
       case "overview": return <OverviewTab model={model} alerts={currentAlerts} resolvedCount={resolved.length} now={now} openLog={openAlertLog} />;
       case "phases": return <PhasesTab model={model} />;
       case "battery": return <BatteryTab model={model} health={health} />;
-      case "trends": return <TrendsTab sn={model.sn} />;
-      case "log": return <LogTab active={alerts} ended={resolved} alarmsKnown={model.alarmsKnown} initialFilter={logFilter} />;
+      case "trends": return <TrendsTab sn={model.sn} refreshVersion={refreshVersion} />;
+      case "log": return <LogTab active={alerts} ended={resolved} alarmsKnown={model.alarmsKnown}
+        initialFilter={logFilter} refreshVersion={refreshVersion} />;
     }
   }
 

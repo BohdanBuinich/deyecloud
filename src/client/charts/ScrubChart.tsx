@@ -1,10 +1,8 @@
-/* The interactive frame every chart shares: a readout above the plot that always
-   has the same shape (so the card never changes height), and one selected slot that
-   follows the pointer, a drag, or the arrow keys / Home / End. */
+/* Shared chart frame with a readout and a selection controlled by touch, mouse or keyboard. */
 import { type ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 
-export interface Slot { text: string; dotY?: number | null }
+export interface Slot { text: string; time?: number; dotY?: number | null }
 
 export interface Geometry {
   w: number; h: number;        // plot size in CSS px (= viewBox)
@@ -25,15 +23,22 @@ export function ScrubChart({ slots, initial, geo, label, readout, markers, child
   const first = valid[0] ?? 0, last = valid[valid.length - 1] ?? 0;
   const nearest = (i: number) => valid.reduce((best, v) => (Math.abs(v - i) < Math.abs(best - i) ? v : best), valid[0] ?? 0);
 
-  // A new data set (another day, refreshed numbers) moves the pick back to `initial`.
+  // Time-series selections follow the selected timestamp through visibility changes and refreshes.
+  // Charts with numbered slots reset the selection when the data shape changes.
   const signature = `${slots.length}:${initial}:${valid.length}`;
-  const [pick, setPick] = useState(() => ({ signature, sel: nearest(initial) }));
-  let sel = pick.sel;
-  if (pick.signature !== signature) { sel = nearest(initial); setPick({ signature, sel }); }
-  const select = (i: number) => setPick({ signature, sel: i });
+  const [pick, setPick] = useState<{ signature: string; index: number; time?: number } | null>(null);
+  const manual = pick?.time != null ? slots.findIndex((slot) => slot?.time === pick.time)
+    : pick?.signature === signature ? pick.index : -1;
+  const sel = slots[manual] ? manual : nearest(initial);
+  const select = (index: number) => {
+    const time = slots[index]?.time;
+    setPick((previous) => previous?.index === index && previous.time === time && previous.signature === signature
+      ? previous : { signature, index, time });
+  };
 
   const svgRef = useRef<SVGSVGElement>(null);
-  const draggingRef = useRef(false);
+  const pointerRef = useRef<number | null>(null);
+  const release = (event: PointerEvent) => { if (pointerRef.current === event.pointerId) pointerRef.current = null; };
   const fromPointer = (clientX: number) => {
     const r = svgRef.current!.getBoundingClientRect();
     select(nearest(Math.floor(((clientX - r.left) / r.width * geo.w - geo.x0) / geo.slot)));
@@ -62,14 +67,21 @@ export function ScrubChart({ slots, initial, geo, label, readout, markers, child
         aria-valuemax={last}
         aria-valuenow={sel}
         aria-valuetext={cur?.text}
-        onPointerDown={(e) => { e.currentTarget.dataset.pointer = ""; draggingRef.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e.clientX); }}
-        onPointerMove={(e) => { if (draggingRef.current || e.pointerType === "mouse") fromPointer(e.clientX); }}
-        onPointerUp={() => { draggingRef.current = false; }}
-        onPointerCancel={() => { draggingRef.current = false; }}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
+          e.currentTarget.dataset.pointer = "";
+          pointerRef.current = e.pointerId;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          fromPointer(e.clientX);
+        }}
+        onPointerMove={(e) => { if (pointerRef.current === e.pointerId || e.pointerType === "mouse") fromPointer(e.clientX); }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
         onBlur={(e) => { delete e.currentTarget.dataset.pointer; }}
         onKeyDown={(e) => {
           delete e.currentTarget.dataset.pointer;
-          const next = { ArrowLeft: step(-1), ArrowRight: step(1), Home: first, End: last }[e.key];
+          const next = { ArrowLeft: step(-1), ArrowDown: step(-1), ArrowRight: step(1), ArrowUp: step(1), Home: first, End: last }[e.key];
           if (next != null) { e.preventDefault(); select(next); }
         }}
       >

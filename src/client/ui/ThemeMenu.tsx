@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { availableLocales, localeSettings } from "../../shared/locales/config";
 import { useI18n } from "../i18n/Locale";
 import { Icon, type IconName } from "./Icon";
 
 export type Theme = "system" | "light" | "dark";
 const KEY = "deye_theme";
+const ZOOM_KEY = "deye_pinch_zoom";
 const THEMES: [Theme, IconName][] = [["system", "split"], ["light", "sun"], ["dark", "moon"]];
 const BAR = { light: "#f3f1ec", dark: "#0b0d10" };
 
 function readTheme(): Theme {
   try { const t = localStorage.getItem(KEY); return t === "light" || t === "dark" ? t : "system"; } catch { return "system"; }
+}
+
+function readPinchZoom(): boolean {
+  try { return localStorage.getItem(ZOOM_KEY) === "true"; } catch { return false; }
 }
 
 function applyTheme(t: Theme) {
@@ -24,15 +29,22 @@ function applyTheme(t: Theme) {
 export function ThemeMenu() {
   const { t, locale, setLocale } = useI18n();
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [pinchZoom, setPinchZoom] = useState(readPinchZoom);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { applyTheme(theme); }, [theme]);
-
   useEffect(() => {
+    document.documentElement.toggleAttribute("data-pinch-zoom", pinchZoom);
+    try {
+      if (pinchZoom) localStorage.setItem(ZOOM_KEY, "true"); else localStorage.removeItem(ZOOM_KEY);
+    } catch { /* Keep the current preference when storage is unavailable. */ }
+  }, [pinchZoom]);
+
+  useLayoutEffect(() => {
     if (!open) return;
-    const items = () => [...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
+    const items = () => [...(wrap.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"], [role="menuitemcheckbox"]') ?? [])];
     const onDown = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setOpen(false); btn.current?.focus(); return; }
@@ -74,6 +86,12 @@ export function ThemeMenu() {
               </button>
             ))}
           </div>
+          {navigator.maxTouchPoints > 0 && (
+            <button className="menu-option" type="button" role="menuitemcheckbox" tabIndex={-1} aria-checked={pinchZoom}
+              onClick={() => { setPinchZoom((allowed) => !allowed); close(); }}>
+              <span>{t("app.pinchZoom")}</span>{pinchZoom && <Icon name="check" className="menu-check" />}
+            </button>
+          )}
         </div>
       )}
     </div>

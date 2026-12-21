@@ -4,8 +4,9 @@
    A `BatteryCurrentN` point that has never carried current is a placeholder of the
    inverter model; one that has is a real channel. A channel, once known, stays known,
    and only a fresh reading from an online inverter can teach one. */
-import type { DeviceSnapshot, DeyeAlert } from "../../shared/deviceTypes";
+import type { DeviceHistory, DeviceSnapshot, DeyeAlert, TrendPoint, TrendSeries } from "../../shared/deviceTypes";
 import { isObservationTime, STALE_AFTER_S } from "../../shared/freshness";
+import { GRID_ON_V } from "../../shared/power";
 import type { DeviceIdentity, DeviceReport } from "../deye/api";
 import type { Sql } from "./sql";
 
@@ -110,28 +111,32 @@ export function readDevice(sql: Sql, now: number): DeviceSnapshot | null {
 const TARGET_POINTS = 240;
 
 /** Inverter history of `keys` over `days`, averaged per bucket (15 min or wider for ~240 points). */
-export function readTrends(sql: Sql, sn: string, days: number, keys: string[], now: number) {
+export function readTrends(sql: Sql, sn: string, days: number, keys: string[], now: number): DeviceHistory {
   const from = now - days * DAY;
   const bucket = Math.max(900, Math.ceil(days * DAY / TARGET_POINTS / 900) * 900);
   // Every k-th 15-minute row, so json_each never walks more than about 30 days of rows.
   const stride = Math.max(1, Math.ceil(days / 30));
-  const rows = sql.all<{ b: number; k: string; avg: number; min: number; max: number; unit: string | null }>(
-    `SELECT (ts / CAST(? AS INTEGER)) * ? AS b, json_extract(j.value, '$.key') AS k,
-       AVG(CAST(json_extract(j.value, '$.value') AS REAL)) AS avg,
-       MIN(CAST(json_extract(j.value, '$.value') AS REAL)) AS min,
-       MAX(CAST(json_extract(j.value, '$.value') AS REAL)) AS max,
-       MAX(json_extract(j.value, '$.unit')) AS unit
-     FROM device_samples, json_each(device_samples.data) AS j
-     WHERE sn = ? AND ts >= ? AND ((ts / 900) % ?) = 0 AND json_extract(j.value, '$.key') IN (${keys.map(() => "?").join(",")})
-       AND CASE WHEN json_valid(json_extract(j.value, '$.value')) THEN json_type(json_extract(j.value, '$.value')) IN ('integer', 'real') ELSE 0 END
-     GROUP BY b, k ORDER BY b`, bucket, bucket, sn, from, stride, ...keys);
-  const series: Record<string, { unit: string | null; points: { t: number; avg: number; min: number; max: number }[] }> =
+  const rows = sql.all<{ b: number; k: string; avg: number; min: number; max: number; min_on: number | null; unit: string | null }>(
+    `WITH measurements AS (
+       SELECT (ts / CAST(? AS INTEGER)) * ? AS b, json_extract(j.value, '$.key') AS k,
+         CAST(json_extract(j.value, '$.value') AS REAL) AS reading, json_extract(j.value, '$.unit') AS unit
+       FROM device_samples, json_each(device_samples.data) AS j
+       WHERE sn = ? AND ts BETWEEN ? AND ? AND ((ts / 900) % ?) = 0
+         AND json_extract(j.value, '$.key') IN (${keys.map(() => "?").join(",")})
+         AND CASE WHEN json_valid(json_extract(j.value, '$.value')) THEN json_type(json_extract(j.value, '$.value')) IN ('integer', 'real') ELSE 0 END
+     )
+     SELECT b, k, AVG(reading) AS avg, MIN(reading) AS min, MAX(reading) AS max, MAX(unit) AS unit,
+       MIN(CASE WHEN k GLOB 'GridVoltageL[123]' AND reading >= ${GRID_ON_V} THEN reading END) AS min_on
+     FROM measurements GROUP BY b, k ORDER BY b`, bucket, bucket, sn, from, now, stride, ...keys);
+  const series: Record<string, TrendSeries> =
     Object.fromEntries(keys.map((k) => [k, { unit: null, points: [] }]));
   for (const r of rows) {
     const s = series[r.k];
     if (!s) continue;
     s.unit ??= r.unit || null;
-    s.points.push({ t: r.b, avg: Math.round(r.avg * 100) / 100, min: r.min, max: r.max });
+    const point: TrendPoint = { t: r.b, avg: Math.round(r.avg * 100) / 100, min: r.min, max: r.max };
+    if (/^GridVoltageL[123]$/.test(r.k)) point.minOn = r.min_on;
+    s.points.push(point);
   }
   return { sn, days, bucketSeconds: bucket, from, to: now, series };
 }

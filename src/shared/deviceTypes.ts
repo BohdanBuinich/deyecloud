@@ -17,3 +17,15 @@ export interface DeviceSnapshot {
   alarms?: { active: DeyeAlert[]; recent: DeyeAlert[] };
   battChannelsActive?: number[];
 }
+
+export interface TrendPoint {
+  t: number;
+  avg: number;
+  min: number;
+  max: number;
+  /** Grid phase only. Minimum of the readings that reached the grid threshold. */
+  minOn?: number | null;
+}
+
+export interface TrendSeries { unit: string | null; points: TrendPoint[] }
+export interface DeviceHistory { sn: string; days: number; bucketSeconds: number; from: number; to: number; series: Record<string, TrendSeries> }
