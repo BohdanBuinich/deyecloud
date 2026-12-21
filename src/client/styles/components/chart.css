@@ -65,6 +65,7 @@
 .band-none { opacity: .55; }
 .soc-area { fill: color-mix(in srgb, var(--ink) 5%, transparent); }
 .soc-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.soc-point { fill: var(--ink); }
 .trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .trend-point { fill: var(--accent); }
 .trend-hatch { stroke: var(--stale-fill); stroke-width: 1px; }

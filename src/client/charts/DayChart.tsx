@@ -6,11 +6,11 @@ import type { DayModel, Sample } from "../../shared/power";
 import { hhmm } from "../domain/format";
 import { useWidth } from "../ui/hooks";
 import { Empty } from "../ui/States";
+import { chargePlot } from "./chargePlot";
 import { DataTable, EnergyReadout, Legend, SocPill } from "./parts";
 import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const GAP_S = 15 * 60; // samples further apart than this break the charge line
 
 export function DayChart({ model, samples, slots: { starts, hours, end }, now }: { model: DayModel; samples: Sample[]; slots: { starts: number[]; hours: number[]; end: number }; now: number }) {
   const { t: msg, format: { kwh, axisN } } = useI18n();
@@ -38,16 +38,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
   const yUse = (v: number) => base - (v / maxE) * (base - useTop);
   const nowX = now < end ? x(now) : null;
 
-  /* Charge line and area, broken where samples are missing. */
-  const runs: Sample[][] = [];
-  for (const s of samples) {
-    if (s.soc == null || s.ts < starts[0] || s.ts >= end) continue;
-    const r = runs[runs.length - 1];
-    if (r && s.ts - r[r.length - 1].ts <= GAP_S) r.push(s); else runs.push([s]);
-  }
-  const pts = (r: Sample[]) => r.map((s) => `${x(s.ts).toFixed(1)} ${ySoc(s.soc!).toFixed(1)}`).join("L");
-  const line = runs.map((r) => `M${pts(r)}`).join(" ");
-  const area = runs.filter((r) => r.length > 1).map((r) => `M${x(r[0].ts).toFixed(1)} ${ySoc(0)}L${pts(r)}L${x(r[r.length - 1].ts).toFixed(1)} ${ySoc(0)}Z`).join(" ");
+  const charge = chargePlot(samples, { from: starts[0], to: end, x, y: ySoc });
 
   /* Slots: one per hour up to now. */
   const range = (i: number) => {
@@ -98,8 +89,9 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
             ))}
             {ticks.filter((hr) => hours.includes(hr)).map((hr) => <text key={hr} className="axis" x={x(starts[hours.indexOf(hr)])} y={base + 17} text-anchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</text>)}
             <text className="axis" x={x1} y={base + 17} text-anchor="end">24:00</text>
-            {area && <path className="soc-area" d={area} />}
-            {line && <path className="soc-line" d={line} />}
+            {charge.area && <path className="soc-area" d={charge.area} />}
+            {charge.line && <path className="soc-line" d={charge.line} />}
+            {charge.isolated.map(({ x, y }) => <circle key={x} className="soc-point" cx={x} cy={y} r="1.5" />)}
             {past.map((o) => (
               <g key={o.h} className={`bar-group${o.h === sel ? " is-sel" : ""}`}>
                 <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} grid={o.grid} batt={o.batt} />
