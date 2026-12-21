@@ -1,74 +1,109 @@
-import { useI18n } from "../../i18n/Locale";
-/* Інвертор → Журнал: power lost / restored and inverter alarms over 7 days, by day. */
 import { useState } from "preact/hooks";
 import { getEvents } from "../../api/endpoints";
 import type { AlertItem } from "../../domain/alerts";
 import { dayOf, hhmm } from "../../domain/format";
+import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
 import { useLoad } from "../../ui/hooks";
 import { Icon, type IconName } from "../../ui/Icon";
-import { Empty, FailedCard, LoadingCard } from "../../ui/States";
+import { Empty, Failed, Skeleton } from "../../ui/States";
 
-type Filter = "all" | "alerts" | "events";
+export type LogFilter = "all" | "alerts" | "events";
 const FILTERS = [["all", "log.all"], ["alerts", "common.alerts"], ["events", "log.grid"]] as const;
 const EMPTY = { all: "log.noEvents", alerts: "log.noAlerts", events: "log.noOutages" } as const;
 
-interface Row { at: number; kind: "event" | "alert"; icon: IconName; tone: "ok" | "batt" | "low" | "stale"; code?: string; title: string; sub: string }
+interface LogEntry {
+  id: string;
+  at: number;
+  icon: IconName;
+  tone: "ok" | "batt" | "low" | "stale";
+  code?: string;
+  title: string;
+  detail: string;
+}
 
-export function LogTab({ active, ended, alarmsKnown }: { active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean }) {
+function groupByDay(entries: LogEntry[]) {
+  const days = new Map<string, LogEntry[]>();
+  for (const entry of entries.sort((a, b) => b.at - a.at)) {
+    const day = dayOf(entry.at);
+    const group = days.get(day);
+    if (group) group.push(entry);
+    else days.set(day, [entry]);
+  }
+  return days;
+}
+
+export function LogTab({ active, ended, alarmsKnown, initialFilter = "all" }: {
+  active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean; initialFilter?: LogFilter;
+}) {
   const { t: msg, format: { dur, relDay, dayLabel, whenText } } = useI18n();
-  const [filter, setFilter] = useState<Filter>("all");
-  const { data, error, reload } = useLoad(() => getEvents(7), "events", 5 * 60_000);
-  const showGrid = filter !== "alerts", showAlarms = filter !== "events";
+  const [filter, setFilter] = useState<LogFilter>(initialFilter);
+  const showGrid = filter !== "alerts";
+  const showAlarms = filter !== "events";
+  const { data, error, reload } = useLoad(showGrid ? () => getEvents(7) : null, "events", 5 * 60_000);
   const waitingForGrid = showGrid && !data;
   const unknownAlarms = showAlarms && !alarmsKnown;
 
-  const rows: Row[] = [
-    ...(showGrid ? data?.events ?? [] : []).map((e): Row => e.kind === "lost"
-      ? { at: e.at, kind: "event", icon: "pylonOff", tone: "batt", title: msg("log.outage"), sub: msg("log.onBattery", { charge: e.soc != null ? msg("log.chargeSuffix", { charge: Math.round(e.soc) }) : "" }) }
-      : { at: e.at, kind: "event", icon: "pylon", tone: "ok", title: msg("log.restored"), sub: [e.offMin != null ? msg("log.outageDuration", { duration: dur(e.offMin) }) : null, e.soc != null ? msg("log.charge", { charge: Math.round(e.soc) }) : null].filter(Boolean).join(" · ") || msg("log.backOnGrid") }),
-    ...(showAlarms ? active : []).flatMap((a): Row[] => a.source === "deye" && a.start != null ? [{
-      at: a.start, kind: "alert", icon: "alert", tone: a.sev === "fault" ? "low" : "batt", code: a.code, title: a.title,
-      sub: msg("log.ongoingAlarm", { type: a.sev === "fault" ? msg("alarm.fault") : msg("alarm.warning") }),
-    }] : []),
-    ...(showAlarms ? ended : []).flatMap((a): Row[] => a.start != null && a.end != null ? [{
-      at: a.end, kind: "alert", icon: "check", tone: "stale", code: a.code, title: a.title,
-      sub: msg("log.resolved", { start: whenText(a.start), duration: dur((a.end - a.start) / 60) }),
-    }] : []),
-  ].sort((a, b) => b.at - a.at);
-
-  const byDay = new Map<string, Row[]>();
-  for (const row of rows) {
-    const day = dayOf(row.at);
-    const list = byDay.get(day);
-    if (list) list.push(row);
-    else byDay.set(day, [row]);
+  const entries: LogEntry[] = [];
+  if (showGrid) {
+    for (const event of data?.events ?? []) {
+      const id = `${event.kind}-${event.at}`;
+      const charge = event.soc == null ? null : Math.round(event.soc);
+      if (event.kind === "lost") {
+        entries.push({ id, at: event.at, icon: "pylonOff", tone: "batt", title: msg("log.outage"),
+          detail: msg("log.onBattery", { charge: charge == null ? "" : msg("log.chargeSuffix", { charge }) }) });
+      } else {
+        const details = [
+          event.offMin == null ? null : msg("log.outageDuration", { duration: dur(event.offMin) }),
+          charge == null ? null : msg("log.charge", { charge }),
+        ];
+        entries.push({ id, at: event.at, icon: "pylon", tone: "ok", title: msg("log.restored"),
+          detail: details.filter(Boolean).join(" · ") || msg("log.backOnGrid") });
+      }
+    }
+  }
+  if (showAlarms) {
+    for (const alarm of active) {
+      if (alarm.source !== "deye" || alarm.start == null) continue;
+      const fault = alarm.sev === "fault";
+      entries.push({ id: `active-${alarm.id}`, at: alarm.start, icon: "alert", tone: fault ? "low" : "batt", code: alarm.code, title: alarm.title,
+        detail: msg("log.ongoingAlarm", { type: msg(fault ? "alarm.fault" : "alarm.warning") }) });
+    }
+    for (const alarm of ended) {
+      if (alarm.start == null || alarm.end == null) continue;
+      entries.push({ id: `resolved-${alarm.id}`, at: alarm.end, icon: "check", tone: "stale", code: alarm.code, title: alarm.title,
+        detail: msg("log.resolved", { start: whenText(alarm.start), duration: dur((alarm.end - alarm.start) / 60) }) });
+    }
   }
 
   return (
-    <>
-      <Segmented label={msg("log.filter")} options={FILTERS.map(([id, label]) => [id, msg(label)] as const)} value={filter} onChange={setFilter} />
-      {waitingForGrid && (error ? <FailedCard text={msg("log.loadFailed")} retry={reload} /> : <LoadingCard />)}
-      {unknownAlarms && <Card><Empty icon="offline">{msg("alarm.logUnavailable")}</Empty></Card>}
-      {!waitingForGrid && !unknownAlarms && !rows.length && <Card><Empty icon="check">{msg(EMPTY[filter])}</Empty></Card>}
-      {[...byDay].map(([d, list]) => {
-        const rel = relDay(d);
+    <Card title={msg("common.log")} className="log-card">
+      <Segmented label={msg("log.filter")} options={FILTERS.map(([id, label]) => [id, msg(label)] as const)} value={filter} onChange={setFilter} className="is-quiet" />
+      {waitingForGrid && (error ? <Failed text={msg("log.loadFailed")} retry={reload} /> : <Skeleton height={100} />)}
+      {unknownAlarms && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
+      {!waitingForGrid && !unknownAlarms && !entries.length && <Empty icon="check">{msg(EMPTY[filter])}</Empty>}
+      {[...groupByDay(entries)].map(([day, items]) => {
+        const label = relDay(day);
+        const date = dayLabel(day);
         return (
-          <Card key={d} title={rel} aside={rel !== dayLabel(d) ? dayLabel(d) : undefined}>
+          <section key={day} className="log-day">
+            <header className="log-day-head">
+              <h4>{label}</h4>{label !== date && <time dateTime={day}>{date}</time>}
+            </header>
             <ul className="log">
-              {list.map((x, i) => (
-                <li key={`${x.kind}-${x.at}-${i}`}>
-                  <span className="log-icon" data-tone={x.tone}><Icon name={x.icon} /></span>
-                  <span className="log-text"><b>{x.code && <span className="code">{x.code}</span>}{x.title}</b><span>{x.sub}</span></span>
-                  <time className="num" dateTime={new Date(x.at * 1000).toISOString()}>{hhmm(x.at)}</time>
+              {items.map(({ id, at, tone, icon, code, title, detail }) => (
+                <li key={id}>
+                  <span className="log-icon" data-tone={tone}><Icon name={icon} /></span>
+                  <span className="log-text"><b>{code && <span className="code">{code}</span>}{title}</b><span>{detail}</span></span>
+                  <time className="num" dateTime={new Date(at * 1000).toISOString()}>{hhmm(at)}</time>
                 </li>
               ))}
             </ul>
-          </Card>
+          </section>
         );
       })}
-      {showAlarms && <p className="hint">{msg("log.help")}</p>}
-    </>
+      {showAlarms && <p className="foot">{msg("log.help")}</p>}
+    </Card>
   );
 }

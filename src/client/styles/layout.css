@@ -115,7 +115,7 @@
 
 /* Screen grids: one column on phones. */
 .screen > *,
-.layout-now, .layout-now > .col, .layout-history, .history-bar, .history-content, .layout-inverter, .section-body,
+.layout-now, .layout-now > .col, .layout-history, .history-bar, .history-content, .layout-inverter, .inverter-panel, .section-body,
 .layout-now > .col > *, .history-content > *, .layout-inverter > *, .section-body > * { min-inline-size: 0; }
 .layout-now, .layout-now > .col, .layout-history, .history-content, .layout-inverter, .section-body { display: grid; align-content: start; gap: var(--s-3); }
 .section-body { animation: screen-in var(--t-base) var(--ease); }
@@ -185,11 +185,11 @@
   .history-content { align-items: start; }
   .history-content > :only-child { grid-column: 1 / -1; }
 
-  /* Inverter: peer cards side by side, vitals, lists and charts full width. */
-  .section-body.is-overview, .section-body.is-battery { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .section-body.is-overview { align-items: stretch; }
-  /* A filter above a list keeps the width it reads at. */
-  .section-body > .segmented { justify-self: start; inline-size: min(100%, 420px); }
-  .section-body.is-phases { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
-  .section-body > .span-all { grid-column: 1 / -1; }
+  .layout-inverter { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); align-items: start; }
+  .layout-inverter > .inverter-head { grid-column: 1 / -1; }
+  .layout-inverter > .inverter-nav {
+    position: sticky; inset-block-start: 88px;
+    --menu-columns: 1fr; --menu-item-columns: auto minmax(0, 1fr); --menu-item-align: start;
+    --menu-item-padding: var(--s-2); --menu-item-font: var(--text-md);
+  }
 }

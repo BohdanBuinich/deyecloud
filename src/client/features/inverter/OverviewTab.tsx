@@ -1,13 +1,12 @@
-import { useI18n } from "../../i18n/Locale";
-/* Інвертор → Огляд: alerts, four vitals, today's energy, the device and every
-   measure point, and "poll now". */
+/* Live readings, alerts, daily energy and detailed measurements. */
 import type { ComponentChildren } from "preact";
 import type { AlertItem } from "../../domain/alerts";
 import { battMode, heat, type InverterModel } from "../../domain/inverter";
-import { hhmm } from "../../domain/format";
+import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { Icon, type IconName } from "../../ui/Icon";
 import { KeyValues, Meter, Value } from "../../ui/Measure";
+import { Empty } from "../../ui/States";
 import { AlertsCard } from "./AlertList";
 
 const HEAT = { ok: ["ok", "inverter.normalTemperature"], warm: ["batt", "inverter.warm"], hot: ["low", "inverter.hot"] } as const;
@@ -15,76 +14,83 @@ const HEAT = { ok: ["ok", "inverter.normalTemperature"], warm: ["batt", "inverte
 /** A vital sign: label, one value, a visual, one line of context. */
 function Vital({ icon, label, value, visual, note }: { icon: IconName; label: string; value: ComponentChildren; visual?: ComponentChildren; note?: string }) {
   return (
-    <div className="vital">
-      <p className="vital-label"><Icon name={icon} />{label}</p>
-      <p className="vital-value">{value}</p>
-      {visual}
-      {note && <p className="vital-note">{note}</p>}
-    </div>
+    <dl className="vital">
+      <dt className="vital-label"><Icon name={icon} />{label}</dt>
+      <dd className="vital-value">{value}</dd>
+      {visual && <dd>{visual}</dd>}
+      {note && <dd className="vital-note">{note}</dd>}
+    </dl>
   );
 }
 
-function Vitals({ m }: { m: InverterModel }) {
+function Vitals({ model }: { model: InverterModel }) {
   const { t: msg, format: { axisN, k2, kw, k0 } } = useI18n();
-  if (!m.live) return <p className="vital-note">{msg("inverter.stale")}</p>;
-  const g = m.grid, b = m.battery, mode = battMode(b.w), t = m.inverterTempC;
-  const gridState = g.on == null ? msg("inverter.noGridReading") : g.on ? msg("inverter.gridVoltagePresent") : msg("inverter.gridUnavailable");
+  if (!model.live) return <Empty icon="offline">{msg("inverter.stale")}</Empty>;
+  const { grid, battery, inverterTempC: temperature } = model;
+  const mode = battMode(battery.w);
+  const temperatureState = temperature == null ? null : HEAT[heat(temperature)];
+  const gridState = grid.on == null ? msg("inverter.noGridReading") : grid.on ? msg("inverter.gridVoltagePresent") : msg("inverter.gridUnavailable");
   return (
     <div className="vitals">
-      <Vital icon={g.on === false ? "pylonOff" : "pylon"} label={msg("common.grid")}
+      <Vital icon={grid.on === false ? "pylonOff" : "pylon"} label={msg("common.grid")}
         value={<span className="grid-state">{gridState}</span>}
-        visual={g.on != null && <dl className="grid-voltages" aria-label={msg("inverter.voltageByPhase")}>
-          {g.phases.map(({ name, v }) => <div key={name}><dt>{name}</dt><dd className="num">{v == null ? "—" : msg("phase.voltageValue", { value: axisN.format(v) })}</dd></div>)}
+        visual={grid.on != null && <dl className="grid-voltages" aria-label={msg("inverter.voltageByPhase")}>
+          {grid.phases.map(({ name, v }) => <div key={name}><dt>{name}</dt><dd className="num">{v == null ? "—" : msg("phase.voltageValue", { value: axisN.format(v) })}</dd></div>)}
         </dl>}
-        note={g.on && g.hz != null && g.hz > 0 ? msg("phase.frequency", { value: k2.format(g.hz) }) : undefined} />
+        note={grid.on && grid.hz != null && grid.hz > 0 ? msg("phase.frequency", { value: k2.format(grid.hz) }) : undefined} />
       <Vital icon="building" label={msg("common.load")}
-        value={m.load.totalW == null ? "—" : <Value v={kw.format(m.load.totalW / 1000)} unit={msg("unit.kw")} />}
-        visual={<Meter value={m.load.loadShare} max={1} tone="accent" />}
-        note={m.load.loadShare != null && m.ratedW ? msg("inverter.loadShare", { share: Math.round(m.load.loadShare * 100), rated: k0.format(m.ratedW / 1000) }) : msg("inverter.unknownRating")} />
-      <Vital icon={b.soc != null && b.soc < 25 ? "batteryLow" : "battery"} label={msg("common.battery")}
-        value={b.soc == null ? "—" : <Value v={Math.round(b.soc)} unit="%" />}
-        visual={<Meter value={b.soc} max={100} tone={b.soc != null && b.soc < 25 ? "low" : "ok"} />}
-        note={[mode === "discharge" ? msg("inverter.discharging", { power: kw.format(b.w! / 1000) }) : mode === "charge" ? msg("inverter.charging", { power: kw.format(-b.w! / 1000) }) : mode === "idle" ? msg("inverter.standby") : msg("inverter.unknownPower"), b.tempC != null ? `${k0.format(b.tempC)}\u00a0°C` : null].filter(Boolean).join(" · ")} />
+        value={model.load.totalW == null ? "—" : <Value v={kw.format(model.load.totalW / 1000)} unit={msg("unit.kw")} />}
+        visual={<Meter value={model.load.loadShare} max={1} tone="accent" />}
+        note={model.load.loadShare != null && model.ratedW ? msg("inverter.loadShare", { share: Math.round(model.load.loadShare * 100), rated: k0.format(model.ratedW / 1000) }) : msg("inverter.unknownRating")} />
+      <Vital icon={battery.soc != null && battery.soc < 25 ? "batteryLow" : "battery"} label={msg("common.battery")}
+        value={battery.soc == null ? "—" : <Value v={Math.round(battery.soc)} unit="%" />}
+        visual={<Meter value={battery.soc} max={100} tone={battery.soc != null && battery.soc < 25 ? "low" : "ok"} />}
+        note={[mode === "discharge" ? msg("inverter.discharging", { power: kw.format(battery.w! / 1000) }) : mode === "charge" ? msg("inverter.charging", { power: kw.format(-battery.w! / 1000) }) : mode === "idle" ? msg("inverter.standby") : msg("inverter.unknownPower"), battery.tempC != null ? `${k0.format(battery.tempC)}\u00a0°C` : null].filter(Boolean).join(" · ")} />
       <Vital icon="temp" label={msg("common.inverter")}
-        value={t == null ? "—" : <Value v={k0.format(t)} unit="°C" />}
-        visual={<Meter value={t} max={80} tone={t == null ? "stale" : HEAT[heat(t)][0]} />}
-        note={t == null ? msg("chart.noDataLower") : msg(HEAT[heat(t)][1])} />
+        value={temperature == null ? "—" : <Value v={k0.format(temperature)} unit="°C" />}
+        visual={<Meter value={temperature} max={80} tone={temperatureState?.[0] ?? "stale"} />}
+        note={msg(temperatureState?.[1] ?? "chart.noDataLower")} />
     </div>
   );
 }
 
-export function OverviewTab({ m, alerts, ended, now, openLog }: { m: InverterModel; alerts: AlertItem[]; ended: number; now: number; openLog: () => void }) {
-  const { t: msg, format: { kwh, k0, measurement } } = useI18n();
+export function OverviewTab({ model, alerts, resolvedCount, now, openLog }: {
+  model: InverterModel; alerts: AlertItem[]; resolvedCount: number; now: number; openLog: () => void;
+}) {
+  const { t: msg, format: { kwh, measurement } } = useI18n();
   const energy = (value: number | null) => value == null ? "—" : kwh(value);
   return (
     <>
-      <AlertsCard live={m.live} alarmsKnown={m.alarmsKnown} alerts={alerts} ended={ended} now={now} openLog={openLog} />
+      <Card title={msg("common.now")} className="span-all"><Vitals model={model} /></Card>
+      <AlertsCard live={model.live} alarmsKnown={model.alarmsKnown} alerts={alerts} ended={resolvedCount} now={now} openLog={openLog} />
       <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")}>
         <KeyValues rows={[
-          { k: msg("common.used"), v: energy(m.load.today) },
-          { k: msg("common.gridImport"), v: energy(m.grid.importToday) },
-          { k: msg("inverter.batteryCharge"), v: energy(m.battery.chargeToday) },
-          { k: msg("inverter.batteryDischarge"), v: energy(m.battery.dischargeToday) },
+          { k: msg("common.used"), v: energy(model.load.today) },
+          { k: msg("common.gridImport"), v: energy(model.grid.importToday) },
+          { k: msg("inverter.batteryCharge"), v: energy(model.battery.chargeToday) },
+          { k: msg("inverter.batteryDischarge"), v: energy(model.battery.dischargeToday) },
         ]} />
       </Card>
-      <Card title={msg("common.now")} aside={msg("common.atTime", { time: hhmm(m.collectedAt) })} className="span-all"><Vitals m={m} /></Card>
-      <Card className="span-all">
-        <div className="device">
-          <span className="device-icon"><Icon name="inverter" /></span>
-          <div><b>{m.model}</b><span>{[m.ratedW ? msg("inverter.ratedPower", { power: k0.format(m.ratedW / 1000) }) : null, `SN ${m.sn}`].filter(Boolean).join(" · ")}</span></div>
-        </div>
-        <details className="all-points">
-          <summary>{msg("inverter.allReadings")}<Icon name="chevR" /></summary>
-          <div className="point-groups">
-            {m.groups.map((g) => (
-              <section key={g.id}>
-                <h4>{g.title}</h4>
-                <dl>{g.items.map((d, i) => <div key={d.key + i}><dt>{d.key}</dt><dd className="num">{measurement(d.value)}{d.unit ? <small> {d.unit}</small> : null}</dd></div>)}</dl>
-              </section>
-            ))}
-          </div>
-        </details>
-      </Card>
+      {model.groups.length > 0 && (
+        <Card className="span-all readings-card">
+          <details className="all-points">
+            <summary>{msg("inverter.allReadings")}<Icon name="chevR" /></summary>
+            <div className="point-groups">
+              {model.groups.map((group) => (
+                <section key={group.id}>
+                  <h3>{group.title}</h3>
+                  <dl>{group.items.map((reading, index) => (
+                    <div key={reading.key + index}>
+                      <dt>{reading.key}</dt>
+                      <dd className="num">{measurement(reading.value)}{reading.unit && <small> {reading.unit}</small>}</dd>
+                    </div>
+                  ))}</dl>
+                </section>
+              ))}
+            </div>
+          </details>
+        </Card>
+      )}
     </>
   );
 }

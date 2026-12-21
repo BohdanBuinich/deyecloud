@@ -12,12 +12,13 @@ export interface Geometry {
   cursor: [number, number][];  // vertical extents of the cursor line, one per plot
 }
 
-export function ScrubChart({ slots, initial, geo, label, readout, children }: {
+export function ScrubChart({ slots, initial, geo, label, readout, markers, children }: {
   slots: (Slot | null)[];      // null = no data there; the cursor skips it
   initial: number;
   geo: Geometry;
   label: string;
   readout: (i: number) => ComponentChildren;
+  markers?: (i: number) => ComponentChildren;
   children: (selected: number) => ComponentChildren;
 }) {
   const valid = slots.flatMap((s, i) => (s ? [i] : []));
@@ -77,6 +78,7 @@ export function ScrubChart({ slots, initial, geo, label, readout, children }: {
           <g className="cursor" transform={`translate(${cx.toFixed(1)} 0)`}>
             {geo.cursor.map(([y1, y2]) => <line key={y1} y1={y1} y2={y2} />)}
             {cur.dotY != null && <circle cy={cur.dotY} r={4.5} />}
+            {markers?.(sel)}
           </g>
         )}
       </svg>

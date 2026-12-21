@@ -66,8 +66,27 @@
 .soc-area { fill: color-mix(in srgb, var(--ink) 5%, transparent); }
 .soc-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .soc-point { fill: var(--ink); }
-.trend-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.trend-point { fill: var(--accent); }
+[data-phase="L1"] { --trend-color: light-dark(#2858c4, #91b7ff); }
+[data-phase="L2"] { --trend-color: light-dark(#a84a0b, #ffb66f); --trend-dash: 6 4; }
+[data-phase="L3"] { --trend-color: light-dark(#08796c, #60d7bf); --trend-dash: 1 5; }
+.trend-line, .phase-mark path { fill: none; stroke: var(--trend-color, var(--accent)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: var(--trend-dash, none); }
+.trend-point { fill: var(--trend-color, var(--accent)); }
+.cursor .trend-marker { stroke: var(--trend-color); }
+.phase-mark { inline-size: 24px; block-size: 12px; }
+.trend-phase-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); max-inline-size: 320px; }
+.trend-phase-controls button {
+  display: flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-block-size: var(--tap); padding-inline: var(--s-2);
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  color: var(--ink-2); background: var(--surface); font-weight: 650; font-size: var(--text-sm);
+}
+.trend-phase-controls button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.trend-phase-controls button[aria-pressed="false"] .phase-mark { opacity: .45; }
+.trend-phase-readings { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
+.trend-phase-readings div { min-inline-size: 52px; }
+.trend-phase-readings dt { color: var(--trend-color); font-weight: 700; font-size: var(--text-xs); }
+.trend-phase-readings dd { font-weight: 700; font-size: var(--text-lg); white-space: nowrap; }
+.trend-phase-readings small { color: var(--ink-2); font-size: var(--text-xs); }
 .trend-hatch { stroke: var(--stale-fill); stroke-width: 1px; }
 .trend-gap { opacity: .35; }
 .trend-readout { display: grid; gap: var(--s-1); }
@@ -75,7 +94,7 @@
   .trend-readout { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); }
   .trend-readout .readout-top { justify-content: start; }
 }
-.limit-line { stroke: var(--batt-fill); stroke-width: 1; stroke-dasharray: 4 4; }
+.limit-line { stroke: var(--ink-3); opacity: .6; stroke-width: 1; stroke-dasharray: 4 4; }
 .avg-line { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .now-line { stroke: var(--ink-3); stroke-width: 1; }
 

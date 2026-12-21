@@ -19,7 +19,7 @@ const ABOUT = "≈\u00a0";
 const LONG_H = 18;
 
 export function BatteryForecast({ status: s, now }: { status: NowState; now: number }) {
-  const { t: msg, format: { dur, kwText, whenText } } = useI18n();
+  const { t: msg, format: { dayLabel, dur, kwText, whenText } } = useI18n();
   const currentDay = dayOf(now);
   const f = s.forecast;
   if (f.empty) {
@@ -42,7 +42,11 @@ export function BatteryForecast({ status: s, now }: { status: NowState; now: num
         : msg("now.untilCutoffRange", { from: dur(from.hours * 60), to: dur(to.hours * 60), cutoff: s.cutoffSoc })} />;
   }
   const reserve = f.reserve && (f.reserve.beyond ? msg("now.moreThan", { duration: dur(f.reserve.hours * 60) }) : `${ABOUT}${dur(f.reserve.hours * 60)}`);
-  if (f.full) return <Fact icon="up" label={msg("now.fullAt")} value={ABOUT + whenText(f.full.at, currentDay)} note={reserve ? msg("now.reserveEstimate", { duration: reserve }) : undefined} />;
+  if (f.full) {
+    const fullDay = dayOf(f.full.at);
+    const note = [fullDay === currentDay ? null : dayLabel(fullDay), reserve ? msg("now.reserveEstimate", { duration: reserve }) : null];
+    return <Fact icon="up" label={msg("now.fullAt")} value={ABOUT + hhmm(f.full.at)} note={note.filter(Boolean).join(" · ")} />;
+  }
   if (reserve) return <Fact icon="battery" label={msg("now.reserve")} value={reserve} note={msg("now.atCurrentUsage")} />;
   if (s.battW != null && Math.abs(s.battW) > 30) return (
     <Fact icon="battery" label={msg(s.battW > 0 ? "flow.fromBattery" : "flow.toBattery")}

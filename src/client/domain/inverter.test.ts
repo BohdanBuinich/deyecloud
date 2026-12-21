@@ -33,7 +33,7 @@ describe("inverter phase readings", () => {
     expect(m.output.phases[1].w).toBe(-231);
     expect(m.load.phases[2].w).toBe(-75);
     expect(m.load.imbalancePct).toBeNull();
-    const html = renderToStaticMarkup(createElement(PhasesTab, { m }));
+    const html = renderToStaticMarkup(createElement(PhasesTab, { model: m }));
     expect(html).toContain("-0,23\u00a0кВт");
     expect(html).toContain("мінус — фаза віддає енергію в інвертор");
   });
@@ -46,7 +46,7 @@ describe("inverter phase readings", () => {
 
   it("shows individual readings, including zero and a missing phase, instead of an average", () => {
     const m = read({ GridVoltageL1: "218", GridVoltageL2: "0", GridFrequency: "50.04" });
-    const html = renderToStaticMarkup(createElement(OverviewTab, { m, alerts: [], ended: 0, now, openLog() {} }));
+    const html = renderToStaticMarkup(createElement(OverviewTab, { model: m, alerts: [], resolvedCount: 0, now, openLog() {} }));
     expect(html).toMatch(/<dt>L1<\/dt><dd[^>]*>218\u00a0В<\/dd>/);
     expect(html).toMatch(/<dt>L2<\/dt><dd[^>]*>0\u00a0В<\/dd>/);
     expect(html).toMatch(/<dt>L3<\/dt><dd[^>]*>—<\/dd>/);

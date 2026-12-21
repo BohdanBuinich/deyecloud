@@ -1,7 +1,6 @@
-import { useI18n } from "../../i18n/Locale";
 /* Inverter alerts: the overview card and one expandable row. */
 import { isActiveAlert, type AlertItem } from "../../domain/alerts";
-import { hhmm } from "../../domain/format";
+import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { Empty } from "../../ui/States";
@@ -10,8 +9,8 @@ const SEVERITY = { fault: "alarm.fault", warn: "alarm.warning", done: "alarm.end
 const TONE = { fault: "low", warn: "batt", info: "accent", done: "stale" } as const;
 
 function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean }) {
-  const { t: msg, format: { dur } } = useI18n();
-  const when = a.start == null ? null : msg("alarm.started", { time: hhmm(a.start), duration: dur((now - a.start) / 60) });
+  const { t: msg, format: { dur, whenText } } = useI18n();
+  const when = a.start == null ? null : msg("alarm.started", { time: whenText(a.start), duration: dur((now - a.start) / 60) });
   const row = <>
     <span className="alert-icon"><Icon name={a.sev === "info" ? "info" : a.sev === "done" ? "check" : "alert"} /></span>
     <span className="alert-text">

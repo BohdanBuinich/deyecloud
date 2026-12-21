@@ -59,7 +59,7 @@ function devicePoints(r) {
     p("BatteryVoltage", 52.4, "V"), p("BatteryCurrent", Math.round(r.batt / 52.4), "A"), p("BatteryRatedCapacity", 1170, "AH"),
     p("Temperature- Battery", 21, "℃"), p("AC Temperature", 38, "℃"), p("TotalSolarPower", 0, "W"),
     p("TotalConsumptionPower", r.use, "W"), p("TotalGridPower", r.grid, "W"), p("GridFrequency", r.volts ? 50 : 0, "Hz"),
-    ...[1, 2, 3].flatMap((i) => [p(`GridVoltageL${i}`, r.volts, "V"), p(`GridPowerL${i}`, phase(r.grid), "W"),
+    ...[1, 2, 3].flatMap((i) => [p(`GridVoltageL${i}`, r.volts ? r.volts + [0, -3, 3][i - 1] : 0, "V"), p(`GridPowerL${i}`, phase(r.grid), "W"),
       p(`LoadVoltageL${i}`, 230, "V"), p(`LoadPowerL${i}`, phase(r.use), "W"), p(`InverterOutputPowerL${i}`, phase(r.use), "W")]),
     p("DailyConsumption", 18.4, "kWh"), p("DailyEnergyPurchased", 14.1, "kWh"),
     p("DailyChargingEnergy", 6.2, "kWh"), p("DailyDischargingEnergy", 5.8, "kWh"),
