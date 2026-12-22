@@ -7,7 +7,7 @@
 import type { DeviceHistory, DeviceSnapshot, DeyeAlert, TrendPoint, TrendSeries } from "../../shared/contract/device";
 import { isObservationTime, STALE_AFTER_S } from "../../shared/freshness";
 import { GRID_ON_V } from "../../shared/power";
-import type { DeviceIdentity, DeviceReport } from "../deye/api";
+import type { DeviceIdentity, DeviceReport } from "../deye/live";
 import type { Sql } from "./storage/sql";
 
 const DAY = 86_400;

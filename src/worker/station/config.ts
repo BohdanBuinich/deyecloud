@@ -1,6 +1,7 @@
 /* The variables and secrets the station reads, and what they mean. */
 import { isPin, isSessionSecret, isStationId } from "../../shared/requirements";
 import { selectSiteTimeZone } from "../../shared/siteTime";
+import { relayKey } from "../crypto";
 import type { DeyeConfig } from "../deye/client";
 
 export interface StationEnv {
@@ -32,7 +33,8 @@ export const stationId = ({ DEYE_STATION_ID: id }: Pick<StationEnv, "DEYE_STATIO
 export const stationZone = (env: Pick<StationEnv, "SITE_TIME_ZONE">) => selectSiteTimeZone(env.SITE_TIME_ZONE);
 
 export function deyeConfig(env: StationEnv): DeyeConfig {
-  return { baseUrl: env.DEYE_BASE_URL, relayUrl: env.DEYE_RELAY_URL, appId: env.DEYE_APP_ID, appSecret: env.DEYE_APP_SECRET,
+  const relay = env.DEYE_RELAY_URL ? { url: env.DEYE_RELAY_URL, key: relayKey(env.DEYE_APP_SECRET) } : null;
+  return { baseUrl: env.DEYE_BASE_URL, relay, appId: env.DEYE_APP_ID, appSecret: env.DEYE_APP_SECRET,
     email: env.DEYE_EMAIL, password: env.DEYE_PASSWORD, companyId: env.DEYE_COMPANY_ID, stationId: Number(stationId(env)) };
 }
 

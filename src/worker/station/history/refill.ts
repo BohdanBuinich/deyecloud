@@ -1,8 +1,9 @@
 /* Days refilled from Deye's history: its five-minute frames become samples where none is
    stored, its totals complete the day. */
 import { addDays, dayBounds, daysBetween } from "../../../shared/siteTime";
-import { dayFrames, dayTotals, type Frame } from "../../deye/api";
-import { DeyeAuthHold, type Deye } from "../../deye/client";
+import type { Deye } from "../../deye/client";
+import { dayFrames, dayTotals, type Frame } from "../../deye/history";
+import { DeyeAuthHold } from "../../deye/login";
 import { errorText } from "../../errorText";
 import { replayGrid } from "../grid";
 import { mergeEnergy } from "../storage/daily";
@@ -45,7 +46,7 @@ export async function refillDays(sql: Sql, deye: Deye, from: string, to: string,
         return null; // the frames are worth storing without the totals
       })]);
       const added = sql.tx(() => {
-        if (totals) mergeEnergy(sql, { day, ...totals });
+        if (totals) mergeEnergy(sql, totals);
         return addFrames(sql, frames, dayBounds(day, zone));
       });
       earliest = Math.min(earliest, ...added);

@@ -55,7 +55,7 @@ export function maintenanceRoutes({ sql, env, zone, now, today, deye, changed, o
     .get("/api/_health", operator, (c) => {
       const { last_poll_ok, last_error, last_error_at, last_trend_at } = sql.one<{ last_poll_ok: number | null; last_error: string | null; last_error_at: number | null; last_trend_at: number | null }>(
         "SELECT last_poll_ok, last_error, last_error_at, last_trend_at FROM health")!;
-      const deyeLogin = deye.loginStatus();
+      const deyeLogin = deye.login.status();
       const found = problems(readFacts(sql, deyeLogin), now());
       return c.json({
         ok: !found.length, problems: found, deyeLogin, operatorReady: operatorSecrets(env) != null,

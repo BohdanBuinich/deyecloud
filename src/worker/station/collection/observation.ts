@@ -3,7 +3,8 @@
    The oldest contributing source bounds the reading's time. */
 import type { DeviceData, DeviceSnapshot, Reading } from "../../../shared/contract";
 import { isObservationTime, observedAtOf } from "../../../shared/freshness";
-import { pointValue, type StationLatest } from "../../deye/api";
+import type { StationLatest } from "../../deye/live";
+import { number } from "../../deye/values";
 
 const SOURCE_WINDOW_S = 5 * 60;
 
@@ -12,19 +13,19 @@ export type Observation = Omit<Reading, "observedAt"> & { observedAt: number | n
 /** What both sources can report. */
 const FIELDS = ["genPower", "usePower", "gridPower", "battPower", "soc"] as const;
 type Field = typeof FIELDS[number];
-type Values = Partial<Record<Field, number>>;
+type Values = Partial<Record<Field, number | null>>;
 
 /** Highest grid phase voltage the inverter reports, or null when it reports none. */
 function gridVoltage(points: DeviceData[]): number | null {
-  const volts = points.filter((p) => /^GridVoltage(L[1-3])?$/.test(p.key)).map((p) => pointValue(p.value))
+  const volts = points.filter((p) => /^GridVoltage(L[1-3])?$/.test(p.key)).map((p) => number(p.value))
     .filter((v): v is number => v != null && v >= 0 && v < 1000);
   return volts.length ? Math.max(...volts) : null;
 }
 
-const percent = (n?: number) => (n != null && n >= 0 && n <= 100 ? n : undefined);
+const percent = (n: number | null | undefined) => (n != null && n >= 0 && n <= 100 ? n : null);
 
 function inverterValues(points: DeviceData[]): Values {
-  const values = new Map(points.map(({ key, value }) => [key, pointValue(value)]));
+  const values = new Map(points.map(({ key, value }) => [key, number(value)]));
   return { genPower: values.get("TotalSolarPower"), usePower: values.get("TotalConsumptionPower"),
     gridPower: values.get("TotalGridPower"), battPower: values.get("BatteryPower"), soc: percent(values.get("SOC")) };
 }

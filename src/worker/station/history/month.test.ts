@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeDeye } from "../../../../test/support/deye";
 import { station as freshStation } from "../../../../test/support/sql";
-import type { CertifiedDay } from "../../deye/api";
+import type { CertifiedDay } from "../../deye/history";
 import { monthDiff, monthGaps, refreshMonth } from "./month";
 import { importRows } from "./transfer";
 

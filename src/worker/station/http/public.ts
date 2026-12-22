@@ -33,7 +33,7 @@ export function publicRoutes({ sql, env, zone, now, deye, view, hub, telegram }:
 
     /** For an outside uptime monitor: 200 while collection works, 503 with the problems' kinds otherwise. */
     .get("/api/ping", (c) => {
-      const found = problems(readFacts(sql, deye.loginStatus()), now());
+      const found = problems(readFacts(sql, deye.login.status()), now());
       return c.json({ ok: !found.length, problems: found.map((p) => p.kind) } satisfies Ping, found.length ? 503 : 200);
     })
 

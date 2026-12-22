@@ -19,6 +19,6 @@ export function fakeDeye(sql: Sql, routes: DeyeRoutes, clock: () => number = () 
     if (answer instanceof Error) throw answer;
     return Response.json(answer);
   }) as typeof fetch;
-  const deye = new Deye({ baseUrl: "https://deye.test/v1.0", appId: "a", appSecret: "s", email: "e", password: "p", stationId: 7 }, sql, fetchFn, clock);
+  const deye = new Deye({ baseUrl: "https://deye.test/v1.0", appId: "a", appSecret: "s", email: "e", password: "p", relay: null, stationId: 7 }, sql, { fetch: fetchFn, now: clock });
   return { deye, calls };
 }

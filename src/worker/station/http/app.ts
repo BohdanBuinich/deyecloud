@@ -5,7 +5,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { BUILD, BUILD_HEADER } from "../../../shared/build";
-import { DeyeNonJsonError } from "../../deye/client";
+import { DeyeNonJsonError } from "../../deye/envelope";
 import { authRoutes } from "./auth";
 import { apiContext, type ApiDeps, type ApiEnv } from "./context";
 import { maintenanceRoutes } from "./maintenance";

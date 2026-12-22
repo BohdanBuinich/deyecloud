@@ -2,7 +2,7 @@
    `jobs`; a job that throws records the error and is tried again in ten minutes, and
    never stops the others. */
 import type { BatteryHealth } from "../../../shared/contract";
-import type { BatteryConfig } from "../../deye/api";
+import type { BatteryConfig } from "../../deye/live";
 import { errorText } from "../../errorText";
 import { batteryJob } from "./battery";
 import { batteryConfigJob } from "./batteryConfig";

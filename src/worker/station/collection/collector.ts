@@ -126,7 +126,7 @@ export class Collector {
       reading: applied ? readReading(sql) : null,
       activeAlarms: readDevice(sql, now)?.alarms?.active,
       pollStartedAt: now,
-      problems: problems(readFacts(sql, deye.loginStatus()), now),
+      problems: problems(readFacts(sql, deye.login.status()), now),
       lowSoc: readSettings(sql).lowSoc,
     }, to, now);
     await deliverAlerts(sql, telegram, to, now);

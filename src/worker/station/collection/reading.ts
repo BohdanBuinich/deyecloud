@@ -7,11 +7,12 @@
 import type { DeviceSnapshot, DeyeAlert, Reading } from "../../../shared/contract";
 import { freshness, isObservationTime } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
-import {
-  dayTotals, deviceInventory, deviceLatest, stationAlerts, stationLatest,
-  type DayEnergy, type DeviceIdentity, type DeviceReport, type StationLatest,
-} from "../../deye/api";
 import type { Deye } from "../../deye/client";
+import { dayTotals, type DayEnergy } from "../../deye/history";
+import {
+  deviceInventory, deviceLatest, stationAlerts, stationLatest,
+  type DeviceIdentity, type DeviceReport, type StationLatest,
+} from "../../deye/live";
 import { buildSnapshot, deviceChannels, monitoredDevices, storeSnapshot, storeTrends } from "../device";
 import { mergeEnergy } from "../storage/daily";
 import { mergeSample, newestSampleAt, sampleMinute } from "../storage/samples";
@@ -77,10 +78,8 @@ export async function fetchReading(deye: Deye, sql: Sql, now: number, zone: stri
   const [station, device, energy] = await Promise.all([
     stationLatest(deye).then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error })),
     fetchDevice(deye, sql, h, now, nominal).catch(() => ({ snapshot: null, reports: [] as DeviceReport[] })),
-    due(h.energy_at, ENERGY_TTL_S, now) ? dayTotals(deye, day).then((totals) => {
-      sql.run("UPDATE health SET energy_at = ?", now);
-      return totals && { day, ...totals };
-    }, () => null) : null,
+    due(h.energy_at, ENERGY_TTL_S, now) ? dayTotals(deye, day).catch(() => null)
+      .finally(() => { sql.run("UPDATE health SET energy_at = ?", now); }) : null,
   ]);
   return { station: station.data, stationError: station.error, device: device.snapshot, trendReports: device.reports, energy };
 }

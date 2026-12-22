@@ -1,6 +1,6 @@
 /* Station-local days: Deye's energy totals and the minutes without mains. Kept for ever. */
 import type { DayTotals } from "../../../shared/contract";
-import { ENERGY_FIELDS, type DayEnergy } from "../../deye/api";
+import { ENERGY_FIELDS, type DayEnergy } from "../../deye/history";
 import type { Sql } from "./sql";
 import { upsert } from "./upsert";
 
