@@ -10,7 +10,7 @@ export type LoginResult = { ok: true } | { ok: false; error: LoginError; retryAf
 /* ── Settings ── */
 
 /** The range each setting accepts; the form and the station check the same one. */
-export const SETTING_RANGES = {
+const SETTING_RANGES = {
   capKwh: { min: 1, max: 200 },
   lowSoc: { min: 5, max: 60 },
   cutoffSoc: { min: 0, max: 50 },

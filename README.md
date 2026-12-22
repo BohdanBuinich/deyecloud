@@ -25,7 +25,7 @@ The dashboard opens in Ukrainian by default. Choose **Українська** or 
 
 ## Run it
 
-Use Node.js 22.19 or newer and a Deye Cloud developer application with Station Monitoring and Device Monitoring access. Follow the [local setup](DEPLOY.md#run-locally) before [deploying](DEPLOY.md#deploy-to-cloudflare).
+Use Node.js 24.2 or newer and a Deye Cloud developer application with Station Monitoring and Device Monitoring access. Follow the [local setup](DEPLOY.md#run-locally) before [deploying](DEPLOY.md#deploy-to-cloudflare).
 
 ```mermaid
 flowchart LR

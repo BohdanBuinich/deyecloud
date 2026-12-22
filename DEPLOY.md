@@ -4,7 +4,7 @@
 
 ## Run locally
 
-1. Install Node.js 22.19 or newer. Install dependencies and create the local configuration if it does not exist.
+1. Install Node.js 24.2 or newer. Install dependencies and create the local configuration if it does not exist.
 
    ```sh
    npm ci
@@ -37,7 +37,7 @@ Use `npm run tail` for logs. The deploy command updates the supplied secrets and
 
 ### Roll back
 
-Storage migrations only add tables and columns, so the previous build still runs on upgraded storage.
+A release may change the storage, and an older build then finds tables and columns missing. The latest change is migration 6 in [`schema.ts`](src/worker/station/storage/schema.ts), which replaces the table of wrong PINs and drops four unused columns. A build from before it still collects and serves residents on the upgraded storage, but the operator cannot sign in. Fix forward when you can; roll back to restore the public screens.
 
 1. `npx cf workers deployments list --worker deyecloud-building` lists recent deployments and their version ids.
 2. `npx cf workers deployments create --worker deyecloud-building --strategy percentage --versions '[{"version_id":"<previous id>","percentage":100}]'` sends all traffic back to that version.
@@ -54,7 +54,7 @@ One station fits the Workers Free plan: 100,000 requests, 5 million rows read an
 | Work | Rows read | Rows written | A day |
 | --- | --- | --- | --- |
 | One collection, mains on / off | 79 / 123 | 11 | 1,440 alarms: about 130,000 read and 17,000 written with the alarm itself |
-| A page connecting with today saved | 9 | 0 | most connects |
+| A page connecting with today saved | 5 | 0 | most connects |
 | A page connecting with nothing saved | about 1,200 at 20 h of samples | 0 | first visits |
 | Battery analysis | about 29,000 | 0 | once |
 
@@ -78,12 +78,12 @@ All of these need the operator session cookie from `POST /api/login`.
 | `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
 | `POST /api/_purge?from=&to=` | Counts samples and inverter history in a window of Unix seconds (up to 31 days); add `confirm=1` to delete them. Day totals are kept. |
 | `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
-| `POST /api/_import?table=` | Stores NDJSON rows from an export, at most 16 MB a request. Existing samples are kept; only their empty fields are filled. |
+| `POST /api/_import?table=` | Stores NDJSON rows from an export, at most 16 MB a request. Existing samples are kept; only their empty fields are filled. A malformed row is named in a 400 answer and nothing of its request is stored. |
 | `POST /api/_logout_all` | Signs every device out. |
 
 `GET /api/ping` needs no session: it answers 200 while collection works and 503 with the problems' kinds (`collection`, `frozen`, `stalled`) when it does not. Point a free outside uptime monitor at it every 5 minutes; it is the only check that notices a station whose alarm stopped, and it costs about 300 requests a day.
 
-If Deye answers with a non-JSON CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control ([`scripts/deye-relay.mjs`](scripts/deye-relay.mjs)). Do not use a third-party relay.
+If Deye answers with a non-JSON CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control ([`scripts/relay.ts`](scripts/relay.ts)). It forwards only the calls the Worker makes, never a control command. Do not use a third-party relay.
 
 ## Optional Telegram bot
 

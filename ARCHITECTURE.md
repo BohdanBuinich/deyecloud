@@ -73,21 +73,21 @@ All tables live in the object's SQLite database and are created by ordered migra
 | `device_samples`, `device` | Inverter history (180 days), the latest snapshot, battery channels seen, battery settings. |
 | `reading`, `health`, `live_status` | The latest building reading; collection health and caches; the status pages are sent. |
 | `jobs` | Periodic work. |
-| `deye_auth`, `auth`, `pin_guard`, `settings` | Deye token and sign-in backoff; session epoch; wrong PINs per hashed client; operator settings. |
+| `deye_auth`, `auth`, `pin_failures`, `settings` | Deye token and sign-in backoff; session epoch; wrong PINs, each with its time and hashed client; operator settings. |
 | `alert_state`, `alert_outbox` | Alert baselines and the collection problems already reported; pending and recent Telegram deliveries (kept 180 days). |
 
 The database is bound to its station and time zone; a mismatch fails every request. Imports fill gaps without replacing stored readings and rebuild grid state from the earliest imported sample.
 
 ## Live data
 
-The wire format lives in [`src/shared/contract/`](src/shared/contract/) and is version 2. Every message from the station is one shape, a `sync`: the server's build and time, the status, and optionally a day patch. A patch carries today's samples from a given second on (`since`), or the whole day (`since: null`), as columns with one time base, plus today's grid spans and totals.
+The wire format lives in [`src/shared/contract/`](src/shared/contract/) and is version 3. Every message from the station is one shape, a `sync`: the server's build and time, the status, and optionally a day patch. A patch carries today's samples from a given second on (`since`), or the whole day (`since: null`), as columns with one time base, plus today's grid spans and totals.
 
-- **Connect.** `GET /api/live?v=2&date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, pages of the old protocol 426 (they reload), and past 300 open sockets 503 with `Retry-After`.
+- **Connect.** `GET /api/live?v=3&date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, pages of the old protocol 426 (they reload), and past 300 open sockets 503 with `Retry-After`.
 - **Collection.** After each collection every socket gets one `sync` with the samples since the newest one the station held before; after a day change or an import, the whole day.
 - **Resync.** A page that cannot apply a patch (another day, a gap) sends `resync` with what it holds. A second resync within 10 s gets the status only; more than 30 messages a minute closes the socket with 1008.
 - **Status row.** The status is cached in memory and in the `live_status` row, so a connect after hibernation reads one row instead of rebuilding it.
 
-It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status?v=2&date=…&after=…` returns the same `sync` over plain HTTP.
+It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status?v=3&date=…&after=…` returns the same `sync` over plain HTTP.
 
 The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)) keeps the status and today in signals and needs no session:
 - **First paint.** It shows the data saved on the device at once.
@@ -99,7 +99,7 @@ The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)
 ## Deploys and outdated pages
 
 - **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station sends it in `X-App-Build` on every `/api` answer and in every `sync`. A page that sees another build reloads once per server build; the guard is in `sessionStorage`, so it cannot loop.
-- **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the precached shell only when the network fails or takes over 3 s. An online launch therefore always runs the current app.
+- **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the precached shell only when the network fails, answers with a server error or takes over 3 s. An online launch therefore always runs the current app.
 - **Unknown API paths** answer 404 before the session check, so an outdated page never takes a removed endpoint for a lost session.
 
 ## Browser reports
@@ -117,8 +117,8 @@ In Workers Observability they are the events whose `source` has a `client` field
 ## Access
 
 - **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`, `GET /api/ping`, and `POST /api/_client` for browser reports. Anyone with the dashboard URL can read building data.
-- **Operator:** a signed session (PIN) for inverter reads, settings, events, health, manual polling, imports, exports and purges. Unknown API paths answer 404 to everyone.
-- **PIN guard.** Wrong PINs are counted per client (an HMAC of its address, never the address) in `pin_guard`: three are free, then each waits 5 s, doubling to 15 minutes, forgotten an hour after the last. Over 100 wrong PINs in 15 minutes from all clients hold everyone briefly.
+- **Operator:** a signed session cookie, given for the PIN and valid for a year, for inverter reads, settings, events, health, manual polling, imports, exports and purges. Its key includes the PIN, so a new PIN signs everyone out. The session is checked route by route, and unknown API paths answer 404 to everyone.
+- **PIN guard.** Wrong PINs are counted per client (an HMAC of its address, never the address) in `pin_failures`: three are free, then each waits 5 s, doubling to 15 minutes. Each counts for an hour, or until that client enters the right PIN. After 100 wrong PINs within 15 minutes from all clients together, everyone waits until the oldest of them is 15 minutes old.
 - **Telegram:** the Worker checks the webhook's secret before it wakes the station; a request without it gets 404. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
 - **Monitoring:** `GET /api/ping` is public and answers 200, or 503 with the kinds of the current problems, for an outside uptime monitor. It reveals no readings.
 
@@ -128,11 +128,12 @@ In Workers Observability they are the events whose `source` has a `client` field
 | --- | --- |
 | [`src/worker/index.ts`](src/worker/index.ts) | Worker: routing, cron watchdog, exports `Station`. |
 | [`src/worker/station/Station.ts`](src/worker/station/Station.ts) | The Durable Object shell: storage, alarm, WebSockets. |
-| [`src/worker/station/tick.ts`](src/worker/station/tick.ts), [`collect.ts`](src/worker/station/collect.ts), [`observe.ts`](src/worker/station/observe.ts) | One collection cycle. |
+| [`src/worker/station/collection/`](src/worker/station/collection/) | One collection cycle (`collector.ts`): reading Deye and storing the answer (`reading.ts`), combining its sources (`observation.ts`). |
+| [`src/worker/station/storage/`](src/worker/station/storage/) | The SQL interface, the schema and its migrations, and the only writers of `samples` and `daily`. |
 | [`src/worker/station/grid.ts`](src/worker/station/grid.ts) | Grid spans, outage minutes per day, events. |
 | [`src/worker/station/jobs/`](src/worker/station/jobs/) | The job runner and each job. |
-| [`src/worker/station/history.ts`](src/worker/station/history.ts) | Day, month and year reads; imports; export and import of tables; purge. |
-| [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono), access policy, sessions, PIN guard. |
+| [`src/worker/station/history/`](src/worker/station/history/) | Day, month and year reads (`read.ts`); refills from Deye (`refill.ts`, `month.ts`); export and import of tables (`transfer.ts`); purge. |
+| [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono): one module each for the public, sign-in, operator and maintenance routes; request validation, sessions, PIN guard. |
 | [`src/worker/station/live/`](src/worker/station/live/) | The status and day patches (`view.ts`); the sockets (`hub.ts`). |
 | [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`) and Telegram alerts (`alerts.ts`). |
 | [`src/worker/deye/`](src/worker/deye/) | Deye client (auth, relay, timeouts) and API calls. |
@@ -141,13 +142,14 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/client/`](src/client/) | Screen models, charts, UI, build check, browser reports. |
 | [`src/worker/clientReport.ts`](src/worker/clientReport.ts) | Browser loading reports, logged by the Worker. |
 | [`src/sw.ts`](src/sw.ts) | Service worker: pages from the network, precache offline. |
-| [`src/shared/contract/`](src/shared/contract/) | The wire format between the station and pages, with valibot schemas. |
-| [`src/shared/`](src/shared/) | Power calculations, freshness, calendar, locale catalogs. |
+| [`src/shared/contract/`](src/shared/contract/) | Everything the station and pages exchange: types, and valibot schemas for what is validated. |
+| [`src/shared/`](src/shared/) | What both the station and the page use: power calculations, freshness, calendar, configuration rules, common locale catalogs. |
+| [`scripts/`](scripts/) | Deploy, backup, Telegram setup and the Deye relay, on the Worker's own rules and names. |
 | [`mock/`](mock/) | A mock Deye API for development and tests. |
 
 ## Forecast
 
-The status carries the battery capacity, the charge the inverter shuts down at (`cutoffSoc`) and where that came from: Deye's battery settings when the account may read them (this one may not: Deye answers `2101042`), else the operator's setting, else 10 %. The page ([`src/shared/forecast.ts`](src/shared/forecast.ts)) counts down to the cutoff, never to 0 %. Off mains it shows a range: sooner at the high draw of the last hour (the 90th percentile of discharging samples, `highBattW`), later at the 15-minute average. Past 18 hours it gives hours instead of a clock time.
+The status carries the battery capacity, the charge the inverter shuts down at (`cutoffSoc`) and where that came from: Deye's battery settings when the account may read them (this one may not: Deye answers `2101042`), else the operator's setting, else 10 %. The page ([`src/client/domain/forecast.ts`](src/client/domain/forecast.ts)) counts down to the cutoff, never to 0 %. Off mains it shows a range: sooner at the high draw of the last hour (the 90th percentile of discharging samples, `highBattW`), later at the 15-minute average. Past 18 hours it gives hours instead of a clock time.
 
 ## Collection health
 
@@ -156,7 +158,7 @@ The status carries the battery capacity, the charge the inverter shuts down at (
 - **frozen**: Deye answers, but the newest reading is older than 12 minutes;
 - **stalled**: no collection was even tried for 5 minutes, so the alarm is not running. Only a request can see this; the cron watchdog restarts the alarm within 30 minutes.
 
-`GET /api/_health` lists them for the operator and `GET /api/ping` for an outside monitor. Each tick tells the alert recipients about a collection or frozen problem once it has lasted 15 minutes, and once more when it ends. With no recipients configured nothing is evaluated or stored.
+`GET /api/_health` lists them for the operator and `GET /api/ping` for an outside monitor. Each collection tells the alert recipients about a collection or frozen problem once it has lasted 15 minutes, and once more when it ends. With no recipients configured nothing is evaluated or stored.
 
 ## Tests
 
@@ -165,7 +167,7 @@ The status carries the battery capacity, the charge the inverter shuts down at (
 - **ui** (`*.ui.test.tsx`): components in happy-dom with Testing Library, answering `fetch` with fixtures.
 - **worker** (`*.worker.test.ts`): the real Worker and station object in the Workers runtime ([`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/)), with every outbound request answered by the mock Deye. They cover the sockets, the HTTP API, sessions, the PIN guard and the Telegram webhook.
 
-`npm run e2e` runs [Playwright](https://playwright.dev) in the installed Chrome against `npm run dev` and the mock Deye ([`e2e/`](e2e/)): the live socket and its HTTP fallback, a returning page asking only for what it lacks, History, the PIN screen without the operator chunk, and the language switch.
+`npm run e2e` runs [Playwright](https://playwright.dev) in the installed Chrome ([`e2e/`](e2e/)). The dev server with the mock Deye and an empty in-memory station covers the live socket and its HTTP fallback, a returning page asking only for what it lacks, History, operator sign-in, the settings dialog and the language switch. The built app covers the service worker: pages from the network, and the saved app without one.
 
 ## Page delivery
 

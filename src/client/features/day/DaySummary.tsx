@@ -1,9 +1,9 @@
 /* A day in two tiles (time without mains, energy used) and the list of its outages.
    Shared by "Зараз" (today) and "Історія" (any day). */
-import { useI18n } from "../../i18n/Locale";
-import { outageMinutes, type DayModel } from "../../../shared/power";
 import type { DayTotals } from "../../../shared/contract";
+import { outageMinutes, type DayModel } from "../../../shared/power";
 import { hhmm } from "../../domain/format";
+import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { Delta, Duration, KeyValues, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";

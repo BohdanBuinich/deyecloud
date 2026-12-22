@@ -9,11 +9,6 @@ import { NetworkOnly } from "workbox-strategies";
 
 declare const self: { __WB_MANIFEST: (string | PrecacheEntry)[]; skipWaiting(): Promise<void> };
 
-precacheAndRoute(self.__WB_MANIFEST);
-cleanupOutdatedCaches();
-void self.skipWaiting();
-clientsClaim();
-
 const refuseServerErrors = {
   fetchDidSucceed: async ({ response }: { response: Response }) => {
     if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
@@ -25,3 +20,9 @@ registerRoute(new NavigationRoute(
   new NetworkOnly({ networkTimeoutSeconds: 3, plugins: [refuseServerErrors, new PrecacheFallbackPlugin({ fallbackURL: "index.html" })] }),
   { denylist: [/^\/api\//] },
 ));
+
+// After the page route: the first match answers, and the precache would answer "/" with its own index.html.
+precacheAndRoute(self.__WB_MANIFEST);
+cleanupOutdatedCaches();
+void self.skipWaiting();
+clientsClaim();

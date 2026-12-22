@@ -1,17 +1,17 @@
 /* Choose a metric and time range. Grid voltage compares three phases. */
-import { useI18n } from "../../i18n/Locale";
 import { useState } from "preact/hooks";
+import { GRID_ON_V } from "../../../shared/power";
 import { getDeviceHistory } from "../../api/endpoints";
+import { PhaseMark, TrendChart, type TrendTrace } from "../../charts/TrendChart";
 import { hhmm } from "../../domain/format";
 import { GRID_PHASES, summarizeTrends, voltageKey, type GridPhase } from "../../domain/trends";
+import { useI18n } from "../../i18n/Locale";
 import type { MessageId } from "../../i18n/catalog";
-import { PhaseMark, TrendChart, type TrendTrace } from "../../charts/TrendChart";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
-import { useLoad } from "../../ui/hooks";
 import { KeyValues } from "../../ui/Measure";
 import { Empty, Failed, Skeleton } from "../../ui/States";
-import { GRID_ON_V } from "../../../shared/power";
+import { useLoad } from "../../ui/hooks";
 
 type Metric = {
   chip: MessageId; wide?: MessageId; name: MessageId; unit: "volts" | "%" | "°C";

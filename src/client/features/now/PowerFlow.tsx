@@ -2,9 +2,9 @@
    inverter into the building. A moving dash shows each live flow; its speed follows
    the power. Each number appears once: a source's power on its wire, the building's
    load under the building. Every number is also said in text for screen readers. */
-import { useI18n } from "../../i18n/Locale";
 import { FLOW_W } from "../../../shared/power";
 import type { NowState } from "../../domain/now";
+import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { SvgIcon, type IconName } from "../../ui/Icon";
 

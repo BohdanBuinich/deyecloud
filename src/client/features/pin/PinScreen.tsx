@@ -1,14 +1,14 @@
 /* Operator sign-in. The dots sit over a real password field (paste, password
    managers and a hardware keyboard all work); the keypad is for touch. The wait after
    wrong PINs comes from the server's retryAfter. */
-import { useI18n } from "../../i18n/Locale";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { LoginError } from "../../../shared/contract";
 import { PIN_LENGTH } from "../../../shared/requirements";
 import { postLogin } from "../../api/endpoints";
+import { useI18n } from "../../i18n/Locale";
 import type { MessageId } from "../../i18n/catalog";
-import { useCountdown } from "../../ui/hooks";
 import { Icon } from "../../ui/Icon";
+import { useCountdown } from "../../ui/hooks";
 
 const { min: MIN, max: MAX } = PIN_LENGTH;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];

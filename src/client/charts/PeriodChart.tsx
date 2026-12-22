@@ -1,11 +1,11 @@
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
-import { useI18n } from "../i18n/Locale";
 import type { PeriodItem } from "../domain/period";
-import { useWidth } from "../ui/hooks";
+import { useI18n } from "../i18n/Locale";
 import { Empty } from "../ui/States";
-import { DataTable, EnergyReadout, Legend, OutagePill } from "./parts";
+import { useWidth } from "../ui/hooks";
 import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
+import { DataTable, EnergyReadout, Legend, OutagePill } from "./parts";
 
 function hasEnergy(o: PeriodItem | null): o is PeriodItem & { total: number } {
   return o?.total != null;

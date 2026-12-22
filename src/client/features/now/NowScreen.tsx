@@ -1,8 +1,8 @@
 /* "Зараз": the state of power, where it comes from, and today so far. */
-import { useI18n } from "../../i18n/Locale";
 import type { Day } from "../../../shared/contract";
-import type { NowState } from "../../domain/now";
 import { dayOf } from "../../domain/format";
+import type { NowState } from "../../domain/now";
+import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { LoadingCard, Skeleton, Notice } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";

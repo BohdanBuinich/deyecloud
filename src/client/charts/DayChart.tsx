@@ -1,14 +1,14 @@
 /* One day: charge (%) on top, hourly use by source below, on one time axis. Time
    without mains is shaded, missing data hatched, the future greyed, "now" marked. */
-import { useI18n } from "../i18n/Locale";
 import { useId } from "preact/hooks";
 import type { DayModel, Sample } from "../../shared/power";
 import { hhmm } from "../domain/format";
-import { useWidth } from "../ui/hooks";
+import { useI18n } from "../i18n/Locale";
 import { Empty } from "../ui/States";
+import { useWidth } from "../ui/hooks";
+import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 import { chargePlot } from "./chargePlot";
 import { DataTable, EnergyReadout, Legend, SocPill } from "./parts";
-import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
