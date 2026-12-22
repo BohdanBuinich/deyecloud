@@ -1,4 +1,4 @@
-import type { Day } from "../../api/endpoints";
+import type { Day } from "../../../shared/contract";
 import { DayChart } from "../../charts/DayChart";
 import { hourSlotsOf } from "../../domain/format";
 import { useI18n } from "../../i18n/Locale";

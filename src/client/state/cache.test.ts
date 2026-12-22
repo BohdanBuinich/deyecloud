@@ -4,7 +4,7 @@ import { loadSaved, save, type StorageLike } from "./cache";
 
 const T = 1_797_789_000;
 const status: Status = {
-  reading: { observedAt: T, soc: 60, socKnown: true, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
+  reading: { observedAt: T, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
   power: { at: T, on: false, since: null, sinceSoc: null, avgBattW: null, highBattW: null, fault: false, alerts: 0 },
   battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: "Будинок", address: null },
 };

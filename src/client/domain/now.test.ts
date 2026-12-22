@@ -7,7 +7,7 @@ import { nowState } from "./now";
 
 const now = Date.parse("2026-12-19T15:00:00Z") / 1000;
 const base = (reading: Partial<NonNullable<Status["reading"]>> = {}, power: Partial<Status["power"]> = {}, battery: Partial<Status["battery"]> = {}): Status => ({
-  reading: { observedAt: now - 120, soc: 60, socKnown: true, battPower: 1500, usePower: 1500, gridPower: 0, gridV: 0, ...reading },
+  reading: { observedAt: now - 120, soc: 60, battPower: 1500, usePower: 1500, gridPower: 0, gridV: 0, ...reading },
   power: { at: now, on: false, since: now - 3600, sinceSoc: 80, avgBattW: 1500, highBattW: 1500, fault: false, alerts: 0, ...power },
   battery: { capKwh: 10, cutoffSoc: 10, cutoffFrom: "default", ...battery },
   lowSoc: 20,

@@ -1,6 +1,6 @@
-import { useI18n } from "../i18n/Locale";
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
+import { useI18n } from "../i18n/Locale";
 import type { PeriodItem } from "../domain/period";
 import { useWidth } from "../ui/hooks";
 import { Empty } from "../ui/States";

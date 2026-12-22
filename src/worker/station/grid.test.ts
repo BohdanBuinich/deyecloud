@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { outageMinutes, spans, type Sample } from "../../shared/power";
 import { dayBounds } from "../../shared/siteTime";
 import { dayGrid, gridEvents, powerSummary, replayGrid } from "./grid";
-import type { Sql } from "./sql";
+import type { Sql } from "./storage/sql";
 import { station as freshStation } from "../../../test/support/sql";
 
 const ZONE = "Europe/Kyiv";

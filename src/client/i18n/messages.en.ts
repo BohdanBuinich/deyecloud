@@ -100,7 +100,6 @@ export const en: Record<keyof typeof uk, string> = {
   "common.cancel": "Cancel",
   "common.charge": "Charge",
   "common.close": "Close",
-  "common.closeDialog": "Close: {title}",
   "common.current": "Current",
   "common.fromBattery": "From battery",
   "common.grid": "Grid",

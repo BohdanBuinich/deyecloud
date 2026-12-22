@@ -4,7 +4,7 @@
    PIN counts for an hour, or until the client enters the right one. Against many addresses
    guessing together, GLOBAL_FAILS wrong PINs within 15 minutes hold every client until the
    oldest of them is 15 minutes old. */
-import type { Sql } from "../sql";
+import type { Sql } from "../storage/sql";
 
 const FREE_FAILS = 3;
 const HOLD_BASE_S = 5, HOLD_MAX_S = 15 * 60;

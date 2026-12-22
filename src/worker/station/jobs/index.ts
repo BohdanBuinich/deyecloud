@@ -1,13 +1,16 @@
 /* Periodic work, run after each collection. Every job keeps its state and next run in
    `jobs`; a job that throws records the error and is tried again in ten minutes, and
    never stops the others. */
-import type { Sql } from "../sql";
-import { batteryJob, type BatteryAnalysis } from "./battery";
+import type { BatteryHealth } from "../../../shared/contract";
+import type { BatteryConfig } from "../../deye/api";
+import { errorText } from "../../errorText";
+import { batteryJob } from "./battery";
 import { batteryConfigJob } from "./batteryConfig";
 import { GAP_GIVE_UP_S, gapJob, type PendingGap } from "./gap";
 import { monthJob } from "./month";
 import { pruneJob } from "./prune";
 import { settleJob } from "./settle";
+import type { Sql } from "../storage/sql";
 import type { Job, JobContext } from "./types";
 
 export type { Job, JobContext } from "./types";
@@ -40,7 +43,7 @@ export async function runDueJobs(ctx: JobContext, jobs: Job<any>[] = JOBS): Prom
       const out = await job.run(ctx, state);
       save(ctx.sql, job.name, out.next, out.state, ctx.now, null);
     } catch (error) {
-      save(ctx.sql, job.name, ctx.now + RETRY_AFTER_ERROR_S, state, ctx.now, (error instanceof Error ? error.message : String(error)).slice(0, 300));
+      save(ctx.sql, job.name, ctx.now + RETRY_AFTER_ERROR_S, state, ctx.now, errorText(error));
     }
   }
   return ran;
@@ -48,17 +51,15 @@ export async function runDueJobs(ctx: JobContext, jobs: Job<any>[] = JOBS): Prom
 
 /** Records a hole in the samples between `from` and `to` and makes the gap job due now. */
 export function noteGap(sql: Sql, from: number, to: number, now: number): void {
-  const pending = readJob(sql, "gap")?.state as PendingGap;
-  const until = now + GAP_GIVE_UP_S;
-  const gap = pending ? { from: Math.min(pending.from, from), to: Math.max(pending.to, to), at: 0, until } : { from, to, at: 0, until };
-  save(sql, "gap", now, gap, readJob(sql, "gap")?.last_run ?? now, null);
+  const job = readJob(sql, gapJob.name);
+  const pending = job?.state as PendingGap | undefined;
+  const gap: PendingGap = { from: Math.min(pending?.from ?? from, from), to: Math.max(pending?.to ?? to, to), at: 0, until: now + GAP_GIVE_UP_S };
+  save(sql, gapJob.name, now, gap, job?.last_run ?? now, null);
 }
 
-export function readBatteryHealth(sql: Sql): BatteryAnalysis {
-  return (readJob(sql, "battery")?.state as { data: BatteryAnalysis } | null)?.data ?? null;
-}
+export const readBatteryHealth = (sql: Sql): BatteryHealth | null => readJob(sql, batteryJob.name)?.state ?? null;
 
-export function readBatteryConfig(sql: Sql): { shutdown: number | null; low: number | null } | null {
-  const row = sql.one<{ config: string | null }>("SELECT config FROM device WHERE config IS NOT NULL ORDER BY config_at DESC LIMIT 1");
-  try { return row?.config ? JSON.parse(row.config) : null; } catch { return null; }
+export function readBatteryConfig(sql: Sql): BatteryConfig | null {
+  const row = sql.one<{ config: string }>("SELECT config FROM device WHERE config IS NOT NULL ORDER BY config_at DESC LIMIT 1");
+  return row && JSON.parse(row.config) as BatteryConfig;
 }

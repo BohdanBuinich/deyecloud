@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MonthRow, YearRow } from "../api/endpoints";
+import type { MonthRow, YearRow } from "../../shared/contract";
 import { longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary } from "./period";
 
 const day = (day: string, values: Partial<MonthRow> = {}): MonthRow =>

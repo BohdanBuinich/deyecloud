@@ -26,7 +26,7 @@ export const gapJob: Job<PendingGap> = {
     const want = Math.max(1, Math.floor((gap.to - gap.from) / FRAME_S) - 1);
     const have = sql.one<{ n: number }>("SELECT COUNT(*) AS n FROM samples WHERE ts > ? AND ts < ?", gap.from, gap.to)!.n;
     if (have >= want * FILLED) return { state: null, next: now + 86_400 };
-    await history.importDays(dayAt(gap.from, zone), dayAt(gap.to, zone)).catch((e) => console.warn("Gap refill failed", e));
+    await history.refillDays(dayAt(gap.from, zone), dayAt(gap.to, zone)).catch((e) => console.warn("Gap refill failed", e));
     return { state: { ...gap, at: now }, next: now + GAP_RETRY_S };
   },
 };

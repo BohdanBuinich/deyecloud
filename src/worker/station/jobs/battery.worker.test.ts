@@ -2,7 +2,7 @@ import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { stationStub } from "../../../../test/support/worker";
 import type { Station } from "../Station";
-import type { Sql } from "../sql";
+import type { Sql } from "../storage/sql";
 import { analyseBattery } from "./battery";
 
 const DAY = 86_400;
@@ -25,16 +25,16 @@ it("measures the battery analysis on a full station", async () => {
         ...Array.from({ length: 58 }, (_, i) => ({ key: `Point${i}`, value: "1" })),
       ]);
       for (let t = now - 30 * DAY; t < now; t += 900) sql.run("INSERT OR IGNORE INTO device_samples (sn, ts, data) VALUES (?, ?, ?)", sn, t, points(50));
-      sql.run("UPDATE device SET mid_v = 51.23 WHERE sn = ?", sn);
+      sql.run("UPDATE device SET mid_v = 51.23, channels = '{\"1\":1}' WHERE sn = ?", sn);
     });
     const before = sql.usage();
     const analysis = analyseBattery(sql, now, "Europe/Kyiv");
     const after = sql.usage();
-    return { read: after.rowsRead - before.rowsRead, written: after.rowsWritten - before.rowsWritten, nominalV: analysis?.nominalV };
+    return { read: after.rowsRead - before.rowsRead, written: after.rowsWritten - before.rowsWritten, ratedKwh: analysis?.ratedKwh };
   });
   console.log(JSON.stringify({ batteryAnalysis: cost }));
   // 28,800 samples in 60 days; before: 254,087 rows, four times a day.
   expect(cost.read).toBeLessThan(30_000);
   expect(cost.written).toBe(0);
-  expect(cost.nominalV).toBe(51.2);
+  expect(cost.ratedKwh).toBe(59.9); // 1170 Ah at 51.23 V
 });

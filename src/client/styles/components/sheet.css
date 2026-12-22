@@ -1,22 +1,22 @@
 /* Dialog: a bottom sheet on phones, a centred dialog on wide screens. */
-.sheet-layer { position: fixed; inset: 0; z-index: var(--z-sheet); display: grid; align-items: end; justify-items: center; }
-.sheet-scrim { position: absolute; inset: 0; border: 0; background: var(--scrim); cursor: default; animation: fade var(--t-base) var(--ease); }
 .sheet {
-  position: relative;
   inline-size: 100%; max-inline-size: var(--column-max);
-  max-block-size: 92dvh; overflow-y: auto; overscroll-behavior: contain;
-  padding: var(--s-5) var(--s-5) calc(var(--s-6) + env(safe-area-inset-bottom));
+  max-block-size: 92dvh; margin: auto auto 0; padding: 0; border: 0;
+  overflow-y: auto; overscroll-behavior: contain;
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  background: var(--surface);
+  background: var(--surface); color: inherit;
   box-shadow: var(--shadow-lg);
   animation: rise var(--t-base) var(--ease);
 }
+.sheet::backdrop { background: var(--scrim); animation: fade var(--t-base) var(--ease); }
+.sheet-body { padding: var(--s-5) var(--s-5) calc(var(--s-6) + env(safe-area-inset-bottom)); }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-block-end: var(--s-4); }
 .sheet-head h2 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; }
+html:has(.sheet[open]) { overflow: hidden; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 
 @media (min-width: 768px) {
-  .sheet-layer { align-items: center; padding: var(--s-6); }
-  .sheet { max-inline-size: 480px; padding: var(--s-6); border-radius: var(--r-xl); }
+  .sheet { max-inline-size: 480px; margin: auto; border-radius: var(--r-xl); }
+  .sheet-body { padding: var(--s-6); }
 }

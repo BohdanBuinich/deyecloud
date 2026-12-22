@@ -41,7 +41,6 @@ table { border-collapse: collapse; }
 /* Visible to screen readers only. */
 .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.muted { color: var(--ink-3); font-weight: 600; }
 
 /* The power-flow dash keeps moving (slower, see flow.css): it shows the direction of power. */
 @media (prefers-reduced-motion: reduce) {

@@ -7,7 +7,7 @@ import { StationLink, type LinkDeps, type Saved, type SocketEvents, type SocketL
 const T = 1_797_789_000;
 const BUILD = "b1";
 const status = (soc: number, observedAt = T): Status => ({
-  reading: { observedAt, soc, socKnown: true, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
+  reading: { observedAt, soc, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
   power: { at: observedAt, on: false, since: T - 3600, sinceSoc: 90, avgBattW: 500, highBattW: null, fault: false, alerts: 0 },
   battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: null, address: null },
 });
@@ -52,10 +52,8 @@ describe("StationLink: first data", () => {
   it("shows saved data at once, then the station's", () => {
     const { link, last } = setup({ status: status(50), day: day(T - 180) });
     expect(link.status.value?.reading?.soc).toBe(50);
-    expect(link.source.value).toBe("cache");
     last().receive(sync(status(60)));
     expect(link.status.value?.reading?.soc).toBe(60);
-    expect(link.source.value).toBe("server");
     expect(link.conn.value).toBe("live");
   });
 

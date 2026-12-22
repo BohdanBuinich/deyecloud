@@ -6,9 +6,7 @@
      Only a request can see this (the cron watchdog restarts the alarm within 30 minutes).
    A problem is worth telling the operator once it has lasted ALERT_AFTER_S. */
 import type { Problem } from "../../../shared/contract";
-import type { Sql } from "../sql";
-
-export type { Problem, ProblemKind } from "../../../shared/contract";
+import type { Sql } from "../storage/sql";
 
 export const ALERT_AFTER_S = 15 * 60;
 /** One failed minute between successes is noise, not a problem. */
@@ -24,7 +22,6 @@ export interface HealthFacts {
   frozenSince: number | null;
   login: { holdUntil: number | null; msg: string | null };
 }
-
 
 export function problems(f: HealthFacts, now: number): Problem[] {
   const out: Problem[] = [];

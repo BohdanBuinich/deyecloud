@@ -1,7 +1,8 @@
 /* Drops samples past 90 days, inverter history past 180 and old alert deliveries, once a station day. */
 import { addDays, dayAt, dayBounds, siteHourStart } from "../../../shared/siteTime";
-import { DEVICE_RETENTION_DAYS, SAMPLES_RETENTION_DAYS } from "../constants";
+import { DEVICE_RETENTION_DAYS } from "../device";
 import { pruneAlerts } from "../monitor/alerts";
+import { SAMPLES_RETENTION_DAYS } from "../storage/samples";
 import type { Job } from "./types";
 
 export const pruneJob: Job<null> = {

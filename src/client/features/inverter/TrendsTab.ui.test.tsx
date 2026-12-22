@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { expect, it, vi } from "vitest";
-import { getDeviceHistory, type TrendSeries } from "../../api/endpoints";
+import { getDeviceHistory } from "../../api/endpoints";
+import type { TrendSeries } from "../../../shared/contract";
 import { TrendsTab } from "./TrendsTab";
 
 vi.mock("../../api/endpoints", () => ({ getDeviceHistory: vi.fn<typeof getDeviceHistory>() }));

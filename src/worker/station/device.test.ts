@@ -56,7 +56,7 @@ describe("readTrends", () => {
       JSON.stringify([{ key: "BatteryVoltage", value: v, unit: "V" }, { key: "Other", value: "1", unit: "" }]));
     const start = Math.floor((NOW - 3 * 3600) / 900) * 900;
     row(start, "50"); row(start + 60, "52"); row(start + 900, "n/a");
-    const t = readTrends(sql, "SN1", 1, ["BatteryVoltage"], NOW);
+    const t = readTrends(sql, "SN1", ["BatteryVoltage"], 1, NOW);
     expect(t.bucketSeconds).toBe(900);
     expect(t.series.BatteryVoltage).toEqual({ unit: "V", points: [{ t: start, avg: 51, min: 50, max: 52 }] });
   });
@@ -71,7 +71,7 @@ describe("readTrends", () => {
     row(start + 900, 0);
     row(NOW + 60, 170);
 
-    const trends = readTrends(sql, "SN1", 1, ["GridVoltageL2"], NOW);
+    const trends = readTrends(sql, "SN1", ["GridVoltageL2"], 1, NOW);
     expect(trends.series.GridVoltageL2.points).toEqual([
       { t: start, avg: 107.5, min: 0, max: 215, minOn: 215 },
       { t: start + 900, avg: 0, min: 0, max: 0, minOn: null },

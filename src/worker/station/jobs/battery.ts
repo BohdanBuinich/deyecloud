@@ -1,48 +1,41 @@
-/* Battery health from stored samples, once a day. The model (shared/battery.ts)
-   works on five-minute readings, so the first sample of each five minutes is used.
-   Rated capacity comes from the primary inverter's BMS (Ah) and the battery voltage
-   at mid charge, which `storeTrends` keeps as reports arrive. A state of health is claimed only when exactly one
-   inverter has shown battery current and it is the one rated: samples describe the
-   station, so on a multi-inverter site a per-pack figure would be fiction. */
-import { batteryHealth, sohIdentity } from "../../../shared/battery";
+/* Battery wear, once a day, from the last 60 days of samples.
+
+   The rating comes from the inverter's BMS (Ah) and the battery voltage at mid charge.
+   Samples describe the station, not one pack, so the pack is rated only when this
+   inverter is the only one that has ever shown battery current. */
+import type { BatteryHealth } from "../../../shared/contract";
+import { batteryHealth, type BatteryPoint } from "../batteryHealth";
 import { batterySerials, midChargeVoltage, readDevice } from "../device";
-import type { Sql } from "../sql";
+import type { Sql } from "../storage/sql";
 import type { Job } from "./types";
 
 const DAYS = 60;
-const DAY = 86_400;
+const DAY_S = 86_400, BUCKET_S = 300;
 
-export function analyseBattery(sql: Sql, now: number, zone: string) {
-  // Picked here rather than with GROUP BY, whose temporary b-tree reads every row again.
-  const points: { ts: number; p: number; soc: number | null }[] = [];
+/** The first sample of every five minutes. Picked here rather than with GROUP BY, whose
+ *  temporary b-tree reads every row again. */
+function thinnedPoints(sql: Sql, from: number): BatteryPoint[] {
   let bucket = -1;
-  for (const r of sql.all<{ ts: number; p: number | null; soc: number | null }>(
-    "SELECT ts, batt_power AS p, soc FROM samples WHERE ts >= ? ORDER BY ts", now - DAYS * DAY)) {
-    if (Math.floor(r.ts / 300) === bucket) continue;
-    bucket = Math.floor(r.ts / 300);
-    points.push({ ts: r.ts, p: r.p ?? 0, soc: r.soc });
-  }
-  const snapshot = readDevice(sql, now);
-  const sn = snapshot?.sn ?? null;
-  const ah = Number(snapshot?.dataList.find((x) => x.key === "BatteryRatedCapacity")?.value);
-  const ratedAh = Number.isFinite(ah) && ah > 0 ? ah : null;
-  const v = sn ? midChargeVoltage(sql, sn) : null;
-  const nominalV = v ? Math.round(v * 10) / 10 : null;
-  const ratedKwh = ratedAh && nominalV ? Math.round(ratedAh * nominalV / 100) / 10 : null;
-  const known = batterySerials(sql);
-  const id = sohIdentity(sn, known);
-  const h = batteryHealth(points, id.ok ? ratedKwh : null, DAYS, zone);
-  return h && { ...h, soh: id.ok ? h.soh : null, ambiguous: !id.ok, identity: id.ok ? "ok" : id.reason, inverters: known.length,
-    ratedAh, nominalV, sn, lastEstimateDay: h.trend.length ? h.trend[h.trend.length - 1].day : null };
+  return sql.all<BatteryPoint>("SELECT ts, COALESCE(batt_power, 0) AS p, soc FROM samples WHERE ts >= ? ORDER BY ts", from).filter(({ ts }) => {
+    const first = Math.floor(ts / BUCKET_S) !== bucket;
+    bucket = Math.floor(ts / BUCKET_S);
+    return first;
+  });
 }
 
-export type BatteryAnalysis = ReturnType<typeof analyseBattery>;
-type State = { data: BatteryAnalysis; at: number } | null;
+function ratedCapacity(sql: Sql, now: number): number | null {
+  const inverter = readDevice(sql, now);
+  if (!inverter || batterySerials(sql).join() !== inverter.sn) return null;
+  const ah = Number(inverter.dataList.find((p) => p.key === "BatteryRatedCapacity")?.value);
+  const volts = midChargeVoltage(sql, inverter.sn);
+  return ah > 0 && volts ? Math.round(ah * volts / 100) / 10 : null;
+}
 
-export const batteryJob: Job<State> = {
+export const analyseBattery = (sql: Sql, now: number, zone: string): BatteryHealth | null =>
+  batteryHealth(thinnedPoints(sql, now - DAYS * DAY_S), ratedCapacity(sql, now), DAYS, zone);
+
+export const batteryJob: Job<BatteryHealth | null> = {
   name: "battery",
   initial: null,
-  async run({ sql, now, zone }) {
-    return { state: { data: analyseBattery(sql, now, zone), at: now }, next: now + DAY };
-  },
+  run: async ({ sql, now, zone }) => ({ state: analyseBattery(sql, now, zone), next: now + DAY_S }),
 };

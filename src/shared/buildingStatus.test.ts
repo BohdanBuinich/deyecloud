@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatBuildingTime, getBuildingStatus } from "./buildingStatus";
+import { getBuildingStatus } from "./buildingStatus";
 import { selectLocale } from "./locales/config";
 import { shellCatalog } from "./locales/shell";
 
 const now = Date.parse("2026-12-19T16:30:00Z") / 1000;
-const reading = { soc: 42, socKnown: true, battPower: 350, usePower: 1200, observedAt: now - 60 };
+const reading = { soc: 42, battPower: 350, usePower: 1200, gridPower: null, gridV: null, observedAt: now - 60 };
 
 describe("building status", () => {
   it("shows the observed battery and load while the source reading is current", () => {
@@ -13,10 +13,9 @@ describe("building status", () => {
     });
   });
 
-  it("shows a real zero but rejects missing, legacy, or out-of-range SOC", () => {
+  it("shows a real zero but no missing or impossible charge", () => {
     expect(getBuildingStatus({ ...reading, soc: 0 }, now).charge).toBe(0);
-    expect(getBuildingStatus({ ...reading, socKnown: false, soc: 0 }, now).charge).toBeNull();
-    expect(getBuildingStatus({ ...reading, socKnown: undefined }, now).charge).toBeNull();
+    expect(getBuildingStatus({ ...reading, soc: null }, now).charge).toBeNull();
     expect(getBuildingStatus({ ...reading, soc: 101 }, now).charge).toBeNull();
   });
 
@@ -27,7 +26,7 @@ describe("building status", () => {
   });
 
   it("rejects readings without a usable source timestamp", () => {
-    for (const observedAt of [undefined, null, 0, now + 600]) {
+    for (const observedAt of [0, now + 600]) {
       expect(getBuildingStatus({ ...reading, observedAt }, now)).toEqual({
         freshness: "unavailable", observedAt: null, charge: null, flow: null, loadW: null,
       });
@@ -38,11 +37,6 @@ describe("building status", () => {
   it("describes clear charging direction and leaves idle direction unspecified", () => {
     expect(getBuildingStatus({ ...reading, battPower: -300 }, now).flow).toBe("charging");
     expect(getBuildingStatus({ ...reading, battPower: 0 }, now).flow).toBeNull();
-  });
-
-  it("uses Kyiv time for the actual Deye observation in winter and summer", () => {
-    expect(formatBuildingTime(now)).toContain("18:30");
-    expect(formatBuildingTime(Date.parse("2026-07-19T16:30:00Z") / 1000)).toContain("19:30");
   });
 });
 

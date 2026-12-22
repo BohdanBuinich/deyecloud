@@ -4,13 +4,14 @@
    A `BatteryCurrentN` point that has never carried current is a placeholder of the
    inverter model; one that has is a real channel. A channel, once known, stays known,
    and only a fresh reading from an online inverter can teach one. */
-import type { DeviceHistory, DeviceSnapshot, DeyeAlert, TrendPoint, TrendSeries } from "../../shared/deviceTypes";
+import type { DeviceHistory, DeviceSnapshot, DeyeAlert, TrendPoint, TrendSeries } from "../../shared/contract/device";
 import { isObservationTime, STALE_AFTER_S } from "../../shared/freshness";
 import { GRID_ON_V } from "../../shared/power";
 import type { DeviceIdentity, DeviceReport } from "../deye/api";
-import type { Sql } from "./sql";
+import type { Sql } from "./storage/sql";
 
 const DAY = 86_400;
+export const DEVICE_RETENTION_DAYS = 180;
 const OFFLINE = 3;
 const CHANNEL_LIVE_A = 1;
 /** Weight of one mid-charge report in the running voltage: about two days of them at 15 minutes. */
@@ -56,11 +57,29 @@ export function buildSnapshot(device: DeviceIdentity, report: DeviceReport, alar
   };
 }
 
-/** Channels seen carrying current, as {channel: last seen}, for one inverter. */
-function seenChannels(sql: Sql, sn: string): Record<string, number> {
+/** Channels seen carrying current, by number, with the time each was last seen. */
+type Channels = Record<string, number>;
+
+function seenChannels(sql: Sql, sn: string): Channels {
   const row = sql.one<{ channels: string }>("SELECT channels FROM device WHERE sn = ?", sn);
-  try { return row ? JSON.parse(row.channels) : {}; } catch { return {}; }
+  return row ? JSON.parse(row.channels) as Channels : {};
 }
+
+/** Adds channels to those the inverter has shown; false when they were all known as recently. */
+export function learnChannels(sql: Sql, sn: string, seen: Channels): boolean {
+  const known = seenChannels(sql, sn);
+  const newer = Object.entries(seen).filter(([n, at]) => at > (known[n] ?? 0));
+  if (!newer.length) return false;
+  sql.run("INSERT INTO device (sn, channels) VALUES (?, ?) ON CONFLICT(sn) DO UPDATE SET channels = excluded.channels",
+    sn, JSON.stringify({ ...known, ...Object.fromEntries(newer) }));
+  return true;
+}
+
+/** The channels a report shows carrying current. */
+const liveChannels = (points: DeviceReport["points"], at: number): Channels => Object.fromEntries(points.flatMap(({ key, value }) => {
+  const channel = /^BatteryCurrent(\d+)$/.exec(key)?.[1];
+  return channel && Math.abs(Number(value)) >= CHANNEL_LIVE_A ? [[channel, at]] : [];
+}));
 
 export const deviceChannels = (sql: Sql, sn: string): number[] =>
   Object.keys(seenChannels(sql, sn)).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
@@ -87,14 +106,7 @@ export function storeTrends(sql: Sql, reports: DeviceReport[], now: number): num
     const v = added ? midChargeV(points) : null;
     if (v != null) sql.run(`INSERT INTO device (sn, mid_v) VALUES (?, ?)
       ON CONFLICT(sn) DO UPDATE SET mid_v = COALESCE(device.mid_v + (excluded.mid_v - device.mid_v) * ?, excluded.mid_v)`, sn, v, MID_V_WEIGHT);
-    const seen = seenChannels(sql, sn);
-    let learned = false;
-    for (const p of points) {
-      const m = /^BatteryCurrent(\d+)$/.exec(p.key);
-      if (m && Math.abs(Number(p.value)) >= CHANNEL_LIVE_A && (seen[m[1]] ?? 0) < at) { seen[m[1]] = at; learned = true; }
-    }
-    if (learned) sql.run(`INSERT INTO device (sn, channels) VALUES (?, ?) ON CONFLICT(sn) DO UPDATE SET channels = excluded.channels`,
-      sn, JSON.stringify(seen));
+    learnChannels(sql, sn, liveChannels(points, at));
   }
   return stored;
 }
@@ -111,7 +123,7 @@ export function readDevice(sql: Sql, now: number): DeviceSnapshot | null {
 const TARGET_POINTS = 240;
 
 /** Inverter history of `keys` over `days`, averaged per bucket (15 min or wider for ~240 points). */
-export function readTrends(sql: Sql, sn: string, days: number, keys: string[], now: number): DeviceHistory {
+export function readTrends(sql: Sql, sn: string, keys: string[], days: number, now: number): DeviceHistory {
   const from = now - days * DAY;
   const bucket = Math.max(900, Math.ceil(days * DAY / TARGET_POINTS / 900) * 900);
   // Every k-th 15-minute row, so json_each never walks more than about 30 days of rows.

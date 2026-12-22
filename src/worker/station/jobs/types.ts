@@ -1,8 +1,5 @@
 import type { Deye } from "../../deye/client";
-import type { Sql } from "../sql";
-
-/** What a history import did: the days that received samples or totals. */
-export interface ImportResult { days: string[]; totalsDays: string[]; samplesWritten: number }
+import type { Sql } from "../storage/sql";
 
 export interface JobContext {
   sql: Sql;
@@ -16,8 +13,10 @@ export interface JobContext {
 
 /** History calls a job may make, bound to this station. */
 export interface HistoryOps {
-  importDays: (from: string, to: string) => Promise<ImportResult>;
-  refreshMonth: (ym: string) => Promise<{ wrote: number; gaps: number }>;
+  /** Refills days from Deye's history; `totalsDays` are those Deye had totals for. */
+  refillDays(from: string, to: string): Promise<{ totalsDays: string[] }>;
+  /** Stores Deye's certified figures of a month; `gaps` are the days it has none for. */
+  refreshMonth(month: string): Promise<{ gaps: string[] }>;
 }
 
 /** Periodic work. `run` returns the job's new state and when it should run next. */

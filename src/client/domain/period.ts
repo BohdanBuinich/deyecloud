@@ -1,6 +1,6 @@
 /* History periods: moving through days / months / years, and the month and year
    roll-ups the History screen shows. Pure: tested. */
-import type { MonthRow, YearRow } from "../api/endpoints";
+import type { MonthRow, YearRow } from "../../shared/contract";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 import { formatFor, daysInMonth, shiftDay } from "./format";
 

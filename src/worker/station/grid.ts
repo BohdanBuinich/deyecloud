@@ -11,20 +11,19 @@
    replay of the whole history while reading only a few rows in the live case. It
    then rolls the spans up into `daily.outage_min` / `known_min` for the days it
    touched. */
-import { socAt, spans, type PowerEvent, type Sample } from "../../shared/power";
+import type { GridSpan, Power } from "../../shared/contract";
+import { FLOW_W, socAt, spans, type PowerEvent, type Sample } from "../../shared/power";
 import { addDays, dayAt, dayBounds } from "../../shared/siteTime";
-import type { Power } from "../../shared/contract";
-import type { Sql } from "./sql";
+import { replaceGridMinutes } from "./storage/daily";
+import { SAMPLE_COLUMNS } from "./storage/samples";
+import type { Sql } from "./storage/sql";
 
-export interface GridSpan { from: number; to: number; on: boolean }
 interface Row { start: number; end: number; on_grid: number }
 
 /** A stretch broken by an unknown gap longer than this starts again ("since" when). */
 const SINCE_BRIDGE_S = 30 * 60;
 const AVG_WINDOW_S = 15 * 60;
 const HIGH_WINDOW_S = 60 * 60;
-const FLOW_W = 30;
-const SAMPLE_COLS = "ts, use_power, grid_power, batt_power, soc, grid_v";
 /** SQL form of "gridOn() is not null". */
 const DECISIVE = `(grid_v IS NOT NULL OR ABS(grid_power) > ${FLOW_W} OR batt_power > ${FLOW_W} OR batt_power < -${FLOW_W})`;
 
@@ -41,7 +40,7 @@ export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string):
   return sql.tx(() => {
     const anchor = sql.one<{ ts: number }>(`SELECT ts FROM samples WHERE ts < ? AND ${DECISIVE} ORDER BY ts DESC LIMIT 1`, fromTs);
     const cut = anchor?.ts ?? fromTs;
-    const rows = sql.all<Sample>(`SELECT ${SAMPLE_COLS} FROM samples WHERE ts >= ? ORDER BY ts`, cut);
+    const rows = sql.all<Sample>(`SELECT ${SAMPLE_COLUMNS} FROM samples WHERE ts >= ? ORDER BY ts`, cut);
     const fresh: GridSpan[] = spans(rows, now).filter((s): s is GridSpan => s.on != null);
 
     let deleteFrom = cut;
@@ -71,9 +70,7 @@ function rollUp(sql: Sql, day: string, zone: string) {
     known += s.to - s.from;
     if (!s.on) out += s.to - s.from;
   }
-  sql.run(`INSERT INTO daily (day, outage_min, known_min) VALUES (?, ?, ?)
-    ON CONFLICT(day) DO UPDATE SET outage_min = excluded.outage_min, known_min = excluded.known_min`,
-  day, Math.round(out / 60), Math.round(known / 60));
+  replaceGridMinutes(sql, { day, outage_min: Math.round(out / 60), known_min: Math.round(known / 60) });
 }
 
 function clipped(sql: Sql, from: number, to: number): GridSpan[] {
@@ -88,11 +85,9 @@ export function dayGrid(sql: Sql, day: string, zone: string): GridSpan[] {
 
 /** Charge at time `t`, from the samples around it. */
 function socNear(sql: Sql, t: number): number | null {
-  return socAt(sql.all<Sample>(`SELECT ${SAMPLE_COLS} FROM samples WHERE ts BETWEEN ? AND ? AND soc IS NOT NULL ORDER BY ts`,
+  return socAt(sql.all<Sample>(`SELECT ${SAMPLE_COLUMNS} FROM samples WHERE ts BETWEEN ? AND ? AND soc IS NOT NULL ORDER BY ts`,
     t - 1200, t + 1200), t);
 }
-
-export type BuildingPower = Power;
 
 /** Where the newest run of one grid state began: spans of the same state with gaps
  *  under SINCE_BRIDGE_S between them count as one. Reads 20 spans, more only if needed. */
@@ -127,7 +122,7 @@ function batteryDraw(sql: Sql, now: number, offMains: boolean): { avg: number | 
   return { avg, high };
 }
 
-export function powerSummary(sql: Sql, now: number, alarms: { level: number }[]): BuildingPower {
+export function powerSummary(sql: Sql, now: number, alarms: { level: number }[]): Power {
   const run = runStart(sql);
   const draw = batteryDraw(sql, now, run?.on === false);
   return {

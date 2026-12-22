@@ -17,7 +17,7 @@ export const settleJob: Job<SettleState> = {
     const midnight = dayBounds(local.day, zone)[1] + 300;
     const finalAt = siteHourStart(local.day, SETTLE_FINAL_HOUR, zone);
     if (state?.day === day && state.done) return { state, next: midnight };
-    const got = await history.importDays(day, day).then((r) => r.totalsDays.includes(day), () => false);
+    const got = await history.refillDays(day, day).then((r) => r.totalsDays.includes(day), () => false);
     const done = got && local.hour >= SETTLE_FINAL_HOUR;
     return { state: { day, at: now, got, done }, next: done ? midnight : got && now < finalAt ? finalAt : now + 3600 };
   },

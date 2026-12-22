@@ -1,4 +1,4 @@
-import type { BatteryHealth } from "../../api/endpoints";
+import type { BatteryHealth } from "../../../shared/contract";
 import { share } from "../../domain/format";
 import { battMode, type InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/Locale";

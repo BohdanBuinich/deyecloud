@@ -1,6 +1,6 @@
-import { useI18n } from "../../i18n/Locale";
 /* "Зараз": the state of power, where it comes from, and today so far. */
-import type { Day } from "../../api/endpoints";
+import { useI18n } from "../../i18n/Locale";
+import type { Day } from "../../../shared/contract";
 import type { NowState } from "../../domain/now";
 import { dayOf } from "../../domain/format";
 import { Card } from "../../ui/Card";

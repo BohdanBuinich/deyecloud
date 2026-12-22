@@ -1,24 +1,22 @@
-/* Every station endpoint the app calls, with the shape it answers. */
+/* Every station endpoint the app calls. What they carry is shared/contract. */
 import * as v from "valibot";
-import { applyPatch, DayPatch, type Day } from "../../shared/contract";
-import type { DeviceHistory, DeviceSnapshot } from "../../shared/deviceTypes";
-import type { LoginError } from "../../shared/auth";
-import type { PowerEvent } from "../../shared/power";
-import { SIGNED_OUT, get, post } from "./http";
+import {
+  applyPatch, DayPatch,
+  type BatteryHealth, type Day, type DeviceHistory, type DeviceSnapshot, type GridEvents, type LoginResult,
+  type MonthHistory, type PollResult, type Settings, type YearHistory,
+} from "../../shared/contract";
+import { get, post, SIGNED_OUT } from "./http";
 
 /* ── Session ── */
-export interface Session { role: "operator" | "public" }
-export type LoginResult = { ok: true; session: Session } | { ok: false; error?: LoginError; retryAfter?: number };
 
 export const postLogin = (pin: string) => post<LoginResult>("/api/login", { pin });
+
 export async function postLogout(): Promise<void> {
-  const r = await post<{ ok: boolean } | null>("/api/logout");
-  if (!r?.ok) throw new Error("logout failed");
+  await post("/api/logout");
   window.dispatchEvent(new Event(SIGNED_OUT));
 }
 
 /* ── Building (public; today arrives over the station link) ── */
-export type { Day, DayTotals, Status } from "../../shared/contract";
 
 /** A stored day, whole. */
 export async function getDay(date: string): Promise<Day> {
@@ -27,36 +25,16 @@ export async function getDay(date: string): Promise<Day> {
   return day;
 }
 
-export interface MonthRow { day: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; outage_min: number | null; known_min: number | null }
-export interface YearRow { month: string; use: number | null; buy: number | null; charge: number | null; discharge: number | null; days: number; outage_min: number | null; known_min: number | null }
-
-export const getMonth = (date: string) => get<{ date: string; points: MonthRow[] }>(`/api/history?range=month&date=${date}`);
-export const getYear = (date: string) => get<{ date: string; points: YearRow[] }>(`/api/history?range=year&date=${date}`);
+export const getMonth = (date: string) => get<MonthHistory>(`/api/history?range=month&date=${date}`);
+export const getYear = (date: string) => get<YearHistory>(`/api/history?range=year&date=${date}`);
 
 /* ── Operator ── */
-export type Device = DeviceSnapshot;
-export const getDevice = () => get<Device | null>("/api/device");
 
-export type { DeviceHistory, TrendSeries } from "../../shared/deviceTypes";
+export const getDevice = () => get<DeviceSnapshot | null>("/api/device");
 export const getDeviceHistory = (sn: string, days: number, keys: string[]) =>
-  get<DeviceHistory>(`/api/device/history?sn=${encodeURIComponent(sn)}&days=${days}&keys=${encodeURIComponent(keys.join(","))}`);
-
-export interface BatteryHealth {
-  days: number;
-  ratedKwh: number | null;
-  capKwh: number | null;
-  soh: number | null;
-  cycles: number | null;
-  dod: { avg: number | null; minSoc: number | null; lowDays: number };
-}
+  get<DeviceHistory>(`/api/device/history?${new URLSearchParams({ sn, days: String(days), keys: keys.join(",") })}`);
 export const getBatteryHealth = () => get<BatteryHealth | null>("/api/battery/health");
-
-export const getEvents = (days = 7) => get<{ days: number; events: PowerEvent[] }>(`/api/events?days=${days}`);
-
-export interface Settings { capKwh: number | null; lowSoc: number; cutoffSoc: number | null; rate: number | null }
+export const getEvents = (days: number) => get<GridEvents>(`/api/events?days=${days}`);
 export const getSettings = () => get<Settings>("/api/settings");
-export const saveSettings = (s: Settings) => post<{ ok: true; settings: Settings }>("/api/settings", s);
-
-export type PollResult = { ok: true; observedAt: number | null } | { ok: false; retryAfter: number };
+export const saveSettings = (settings: Settings) => post<Settings>("/api/settings", settings);
 export const postPoll = () => post<PollResult>("/api/_poll");
-

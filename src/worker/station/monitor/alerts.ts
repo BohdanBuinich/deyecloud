@@ -11,14 +11,13 @@
    retries with backoff and gives up two hours after the alert was queued. `alert_state`
    is written only when something changed. */
 import { getBuildingStatus } from "../../../shared/buildingStatus";
-import type { Reading } from "../../../shared/contract";
-import { deyeAlarmLabel } from "../../../shared/device";
-import type { DeyeAlert } from "../../../shared/deviceTypes";
-import { freshness, isObservationTime } from "../../../shared/freshness";
+import type { DeyeAlert, Problem, ProblemKind, Reading } from "../../../shared/contract";
+import { isObservationTime } from "../../../shared/freshness";
+import { deyeAlarmLabel } from "../../../shared/locales/alarms";
 import { TelegramError, type TelegramCall } from "../../telegram/api";
 import { collectionAlert, faultAlert, frozenAlert, lowBatteryAlert, markdown, recoveredAlert } from "../../telegram/messages";
-import type { Sql } from "../sql";
-import { ALERT_AFTER_S, type Problem, type ProblemKind } from "./problems";
+import type { Sql } from "../storage/sql";
+import { ALERT_AFTER_S } from "./problems";
 
 const REARM_MARGIN = 3;
 const DELIVERY_WINDOW_S = 2 * 3600;
@@ -48,8 +47,8 @@ export function recipients(value?: string): string[] {
 }
 
 function battery(state: State, reading: Reading | null, lowSoc: number, now: number): { alerts: Alert[]; low?: 0 | 1 } {
-  const { observedAt, charge } = getBuildingStatus(reading, now);
-  if (charge == null || observedAt == null || freshness(observedAt, now) !== "current") return { alerts: [] };
+  const { freshness, observedAt, charge } = getBuildingStatus(reading, now);
+  if (freshness !== "current" || observedAt == null || charge == null) return { alerts: [] };
   const wasLow = state.battery_low == null ? null : state.battery_low === 1;
   const low = charge < lowSoc || (wasLow === true && charge < lowSoc + REARM_MARGIN);
   const alerts = low && wasLow === false ? [{ id: `battery:${observedAt}`, text: lowBatteryAlert(charge, lowSoc, observedAt) }] : [];

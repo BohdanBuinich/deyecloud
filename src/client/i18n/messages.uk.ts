@@ -98,7 +98,6 @@ export const uk = {
   "common.cancel": "Скасувати",
   "common.charge": "Заряд",
   "common.close": "Закрити",
-  "common.closeDialog": "Закрити: {title}",
   "common.current": "Струм",
   "common.fromBattery": "З батареї",
   "common.grid": "Мережа",

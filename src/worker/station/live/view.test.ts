@@ -3,8 +3,9 @@ import { decodeSamples } from "../../../shared/contract";
 import { dayBounds } from "../../../shared/siteTime";
 import { station } from "../../../../test/support/sql";
 import type { StationEnv } from "../config";
-import { importRows } from "../history";
-import { readPatch, StationView } from "./view";
+import { readPatch } from "../history/read";
+import { importRows } from "../history/transfer";
+import { StationView } from "./view";
 
 const ZONE = "Europe/Kyiv";
 const [START, END] = dayBounds("2026-12-10", ZONE);
@@ -20,13 +21,13 @@ function withSamples(...ts: number[]) {
 
 describe("readPatch", () => {
   it("sends the whole day when the page holds nothing", () => {
-    const patch = readPatch(withSamples(START - 60, START, START + 180, END), ZONE, "2026-12-10", null);
+    const patch = readPatch(withSamples(START - 60, START, START + 180, END), "2026-12-10", ZONE);
     expect(decodeSamples(patch.samples).map((s) => s.ts)).toEqual([START, START + 180]);
     expect(patch).toMatchObject({ date: "2026-12-10", since: null, grid: [{ from: START, on: true }] });
   });
 
   it("sends the samples from the page's newest one on", () => {
-    const patch = readPatch(withSamples(START, START + 180, START + 360), ZONE, "2026-12-10", START + 180);
+    const patch = readPatch(withSamples(START, START + 180, START + 360), "2026-12-10", ZONE, START + 180);
     expect(patch.since).toBe(START + 180);
     expect(decodeSamples(patch.samples).map((s) => s.ts)).toEqual([START + 180, START + 360]);
   });

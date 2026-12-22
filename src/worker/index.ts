@@ -6,32 +6,29 @@ import { CLIENT_REPORT_PATH, clientReport } from "./clientReport";
 import { sameSecret } from "./crypto";
 import type { Env } from "./env";
 import { stationId } from "./station/config";
-import { TELEGRAM_PATH, TELEGRAM_SECRET_HEADER } from "./telegram/webhook";
+import { WEBHOOK_PATH, WEBHOOK_SECRET_HEADER } from "./telegram/endpoint";
 
 export { Station } from "./station/Station";
 
-const json = (body: unknown, status: number) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const refuse = (error: string, status: number) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 function station(env: Env, ctx: ExecutionContext) {
   const id = stationId(env);
   return id ? ctx.exports.Station.getByName(id) : null;
 }
 
+const fromTelegram = (request: Request, secret: string | undefined) =>
+  !!secret && sameSecret(request.headers.get(WEBHOOK_SECRET_HEADER) ?? "", secret);
+
 export default {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    if (url.pathname === CLIENT_REPORT_PATH) return clientReport(request, { limiter: env.CLIENT_REPORTS });
-    if (url.pathname === TELEGRAM_PATH) {
-      const secret = env.TELEGRAM_BUILDING_WEBHOOK_SECRET;
-      if (!secret || !sameSecret(request.headers.get(TELEGRAM_SECRET_HEADER) ?? "", secret)) return json({ error: "not found" }, 404);
-    }
-    const stub = station(env, ctx);
-    if (!stub) return json({ error: "DEYE_STATION_ID is not configured" }, 503);
-    return stub.fetch(request);
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (pathname === CLIENT_REPORT_PATH) return clientReport(request, { limiter: env.CLIENT_REPORTS });
+    if (pathname === WEBHOOK_PATH && !fromTelegram(request, env.TELEGRAM_BUILDING_WEBHOOK_SECRET)) return refuse("not found", 404);
+    return station(env, ctx)?.fetch(request) ?? refuse("DEYE_STATION_ID is not configured", 503);
   },
   async scheduled(_event, env, ctx) {
-    const stub = station(env, ctx);
-    if (stub && await stub.ensureAlarm()) console.warn("Station alarm was missing; restarted");
+    if (await station(env, ctx)?.ensureAlarm()) console.warn("Station alarm was missing; restarted");
   },
 } satisfies ExportedHandler<Env>;

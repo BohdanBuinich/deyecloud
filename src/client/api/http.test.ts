@@ -1,9 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { loginError } from "../../shared/auth";
 
 describe("client: an open app returns to the PIN screen", () => {
   it("shows the operator login configuration error instead of a generic network error", async () => {
-    const error = loginError.notConfigured;
+    const error = "operator_not_configured";
     vi.stubGlobal("fetch", async () => Response.json({ ok: false, error }, { status: 503 }));
     try {
       const { postLogin } = await import("./endpoints");

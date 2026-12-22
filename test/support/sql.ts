@@ -2,8 +2,8 @@
    modules run their real SQL without the Workers runtime. Like Durable Object storage,
    it refuses PRAGMA and transaction statements. */
 import { DatabaseSync } from "node:sqlite";
-import { migrate } from "../../src/worker/station/schema";
-import type { Sql, SqlValue } from "../../src/worker/station/sql";
+import { migrate } from "../../src/worker/station/storage/schema";
+import type { Sql, SqlValue } from "../../src/worker/station/storage/sql";
 
 const REFUSED = /^\s*(PRAGMA|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|ATTACH|VACUUM)\b/im;
 

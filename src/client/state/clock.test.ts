@@ -26,7 +26,7 @@ describe("ServerClock", () => {
 
   it("keeps a reading 90 s old current on a phone whose clock is off", () => {
     const status: Status = {
-      reading: { observedAt: SERVER - 90, soc: 60, socKnown: true, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
+      reading: { observedAt: SERVER - 90, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
       power: { at: SERVER - 90, on: false, since: SERVER - 3600, sinceSoc: 80, avgBattW: 500, highBattW: null, fault: false, alerts: 0 },
       battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: null, address: null },
     };

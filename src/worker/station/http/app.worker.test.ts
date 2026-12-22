@@ -4,7 +4,7 @@ import { dayAt } from "../../../shared/siteTime";
 import { BUILD_HEADER } from "../../../shared/build";
 import { call, PIN, signIn, stationStub } from "../../../../test/support/worker";
 import type { Station } from "../Station";
-import type { Sql } from "../sql";
+import type { Sql } from "../storage/sql";
 
 const login = (pin: string, address: string) =>
   call("/api/login", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": address }, body: JSON.stringify({ pin }) });
@@ -12,7 +12,7 @@ const login = (pin: string, address: string) =>
 describe("public API", () => {
   it("answers status with the part of today the page lacks", async () => {
     const date = dayAt(Date.now() / 1000, "Europe/Kyiv"), after = Math.floor(Date.now() / 1000);
-    const res = await call(`/api/status?v=2&date=${date}&after=${after}`);
+    const res = await call(`/api/status?v=3&date=${date}&after=${after}`);
     expect(res.headers.get(BUILD_HEADER)).toBe("test");
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(await res.json()).toMatchObject({ t: "sync", day: { date, since: after } });
@@ -38,7 +38,7 @@ describe("public API", () => {
 describe("operator session", () => {
   it("signs in with the PIN and reads operator data", async () => {
     const cookie = await signIn();
-    expect(cookie).toMatch(/^deye_auth=\d+\.\d+\.[0-9a-f]{64}$/);
+    expect(cookie).toMatch(/^deye_auth=\d+\.\d+\.[\w%]+$/);
     expect((await call("/api/settings", { headers: { Cookie: cookie } })).status).toBe(200);
   });
 
@@ -50,9 +50,40 @@ describe("operator session", () => {
     expect((await login(PIN, "203.0.113.9")).status).toBe(200);
   });
 
+  it("refuses a changed or foreign cookie", async () => {
+    const cookie = await signIn();
+    const status = (value: string) => call("/api/settings", { headers: { Cookie: value } }).then((r) => r.status);
+    expect(await status(cookie.replace(/=(\d+)\.(\d+)/, (_, epoch, issued) => `=${epoch}.${Number(issued) + 1}`))).toBe(401);
+    expect(await status("deye_auth=0.1")).toBe(401);
+  });
+
+  it("saves settings only when every one is in range", async () => {
+    const headers = { Cookie: await signIn(), "Content-Type": "application/json" };
+    const save = (body: string) => call("/api/settings", { method: "POST", headers, body });
+    const settings = { capKwh: null, lowSoc: 25, cutoffSoc: 15, rate: 4.3 };
+    expect(await (await save(JSON.stringify(settings))).json()).toEqual(settings);
+    const wrong = await save(JSON.stringify({ ...settings, cutoffSoc: 70 }));
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toEqual({ error: expect.stringContaining("cutoffSoc") });
+    expect((await save("{")).status).toBe(400);
+    expect(await (await call("/api/settings", { headers })).json()).toEqual(settings);
+  });
+
+  it("exports a table that imports again, and names what is wrong with a row", async () => {
+    const Cookie = await signIn();
+    const send = (body: string) => call("/api/_import?table=daily", { method: "POST", headers: { Cookie }, body });
+    expect(await (await send('{"day":"2026-01-05","use":30}\n')).json()).toEqual({ inserted: 1 });
+    const out = await call("/api/_export?table=daily", { headers: { Cookie } });
+    expect((await out.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l))).toContainEqual(expect.objectContaining({ day: "2026-01-05", use: 30 }));
+    const wrong = await send('{"day":"2026-02-30"}');
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toEqual({ error: expect.stringContaining("0.day") });
+    expect((await call("/api/_export?table=auth", { headers: { Cookie } })).status).toBe(400);
+  });
+
   it("asks for inverter history only by a real serial", async () => {
     const cookie = await signIn();
-    const history = (sn: string) => call(`/api/device/history?sn=${encodeURIComponent(sn)}&keys=BatteryVoltage`, { headers: { Cookie: cookie } }).then((r) => r.status);
+    const history = (sn: string) => call(`/api/device/history?sn=${encodeURIComponent(sn)}&days=7&keys=BatteryVoltage`, { headers: { Cookie: cookie } }).then((r) => r.status);
     expect(await history("MOCK000001")).toBe(200);
     expect(await history("../../x")).toBe(400);
     expect(await history("A".repeat(65))).toBe(400);

@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "preact/hooks";
-import { getBatteryHealth, getDevice, type Settings } from "../../api/endpoints";
+import { getBatteryHealth, getDevice } from "../../api/endpoints";
+import type { Settings } from "../../../shared/contract";
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
 import { readInverter } from "../../domain/inverter";
 import { useI18n } from "../../i18n/Locale";

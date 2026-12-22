@@ -56,8 +56,6 @@ export class StationLink {
   /** live: socket healthy · polling: HTTP answered while the socket is down ·
    *  offline: the last attempt failed · connecting: no answer yet. */
   readonly conn = signal<Conn>("connecting");
-  /** Where the shown data came from: saved on this device, or this session's server. */
-  readonly source = signal<"cache" | "server" | null>(null);
 
   private socket: SocketLike | null = null;
   private socketLive = false;
@@ -88,7 +86,7 @@ export class StationLink {
     const saved = this.deps.load();
     if (saved) {
       this.hadCache = true;
-      batch(() => { this.status.value = saved.status; this.day.value = saved.day; this.source.value = "cache"; });
+      batch(() => { this.status.value = saved.status; this.day.value = saved.day; });
     }
     this.connect();
   }
@@ -215,7 +213,6 @@ export class StationLink {
     batch(() => {
       this.status.value = msg.status;
       if (next !== "resync") this.day.value = next;
-      this.source.value = "server";
     });
     this.deps.save({ status: msg.status, day: this.day.value });
     if (!this.reportedFirst) {

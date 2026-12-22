@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dayAt } from "../../../shared/siteTime";
 import { call, openSocket, stationStub } from "../../../../test/support/worker";
 import type { Station } from "../Station";
-import type { Sql } from "../sql";
+import type { Sql } from "../storage/sql";
 
 const usage = () => runInDurableObject(stationStub(), (s: Station) => (s as unknown as { sql: Sql }).sql.usage());
 
@@ -32,8 +32,8 @@ describe("Free-plan cost of pages", () => {
     const results = {
       collection: await cost(() => runDurableObjectAlarm(stationStub())),
       connectWhole: await cost(async () => { const s = await openSocket(); await s.next(); s.ws.close(); }),
-      connectHolding: await cost(async () => { const s = await openSocket(`?v=2&date=${date}&after=${after}`); await s.next(); s.ws.close(); }),
-      statusHolding: await cost(() => call(`/api/status?v=2&date=${date}&after=${after}`).then((r) => r.text())),
+      connectHolding: await cost(async () => { const s = await openSocket(`?v=3&date=${date}&after=${after}`); await s.next(); s.ws.close(); }),
+      statusHolding: await cost(() => call(`/api/status?v=3&date=${date}&after=${after}`).then((r) => r.text())),
     };
     console.log(JSON.stringify(results));
     expect(results.connectHolding.read).toBeLessThan(50);

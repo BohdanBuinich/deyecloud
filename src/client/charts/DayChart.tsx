@@ -1,6 +1,6 @@
-import { useI18n } from "../i18n/Locale";
 /* One day: charge (%) on top, hourly use by source below, on one time axis. Time
    without mains is shaded, missing data hatched, the future greyed, "now" marked. */
+import { useI18n } from "../i18n/Locale";
 import { useId } from "preact/hooks";
 import type { DayModel, Sample } from "../../shared/power";
 import { hhmm } from "../domain/format";

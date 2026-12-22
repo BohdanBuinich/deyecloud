@@ -1,13 +1,12 @@
-import { useI18n } from "../../i18n/Locale";
 /* Where the power comes from right now: mains and battery into the inverter, the
    inverter into the building. A moving dash shows each live flow; its speed follows
    the power. Each number appears once: a source's power on its wire, the building's
    load under the building. Every number is also said in text for screen readers. */
+import { useI18n } from "../../i18n/Locale";
+import { FLOW_W } from "../../../shared/power";
 import type { NowState } from "../../domain/now";
 import { Card } from "../../ui/Card";
 import { SvgIcon, type IconName } from "../../ui/Icon";
-
-const FLOW_W = 30; // below this a flow is noise
 
 type FlowTone = "ok" | "batt" | "low";
 const speed = (w: number) => `${Math.max(0.45, 1.5 - (Math.abs(w) / 1000) * 0.22).toFixed(2)}s`;

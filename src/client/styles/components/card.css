@@ -15,7 +15,6 @@
 .card-aside { flex: none; font-size: var(--text-sm); color: var(--ink-3); }
 
 .foot { margin-block-start: var(--s-3); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
-.hint { font-size: var(--text-sm); color: var(--ink-3); text-align: center; }
 
 @container (max-width: 300px) {
   .card-head { flex-wrap: wrap; }

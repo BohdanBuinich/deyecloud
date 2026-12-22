@@ -1,4 +1,5 @@
 /* The variables and secrets the station reads, and what they mean. */
+import { isPin, isSessionSecret, isStationId } from "../../shared/requirements";
 import { selectSiteTimeZone } from "../../shared/siteTime";
 import type { DeyeConfig } from "../deye/client";
 
@@ -26,10 +27,7 @@ export interface StationEnv {
 }
 
 /** The configured station ID, or null when it is not a positive integer. */
-export function stationId(env: Pick<StationEnv, "DEYE_STATION_ID">): string | null {
-  const id = env.DEYE_STATION_ID;
-  return id && /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) ? id : null;
-}
+export const stationId = ({ DEYE_STATION_ID: id }: Pick<StationEnv, "DEYE_STATION_ID">): string | null => (isStationId(id) ? id : null);
 
 export const stationZone = (env: Pick<StationEnv, "SITE_TIME_ZONE">) => selectSiteTimeZone(env.SITE_TIME_ZONE);
 
@@ -46,7 +44,8 @@ function range(raw: string | undefined, min: number, max: number) {
 /** Nominal grid voltage and frequency for diagnostics, when configured. */
 export const gridNominal = (env: StationEnv) => ({ v: range(env.GRID_NOMINAL_V, 50, 1000), hz: range(env.GRID_NOMINAL_HZ, 40, 70) });
 
-/** Operator sign-in needs a station, a secret of at least 32 characters and a 6–8 digit PIN. */
-export function operatorReady(env: StationEnv): env is StationEnv & { APP_PIN: string; SESSION_SECRET: string } {
-  return stationId(env) != null && (env.SESSION_SECRET?.length ?? 0) >= 32 && /^[0-9]{6,8}$/.test(env.APP_PIN ?? "");
-}
+export interface OperatorSecrets { APP_PIN: string; SESSION_SECRET: string }
+
+/** The PIN and session secret when both are fit for use; null turns operator sign-in off. */
+export const operatorSecrets = ({ APP_PIN, SESSION_SECRET }: StationEnv): OperatorSecrets | null =>
+  isPin(APP_PIN) && isSessionSecret(SESSION_SECRET) ? { APP_PIN, SESSION_SECRET } : null;

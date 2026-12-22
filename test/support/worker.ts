@@ -14,7 +14,7 @@ export const stationStub = () => (env as unknown as { STATION: DurableObjectName
 export interface Socket { ws: WebSocket; next(): Promise<Sync>; closed: Promise<number> }
 
 /** Opens the live socket like a page does and collects what it receives. */
-export async function openSocket(query = "?v=2", headers: Record<string, string> = {}): Promise<Socket> {
+export async function openSocket(query = "?v=3", headers: Record<string, string> = {}): Promise<Socket> {
   const res = await call(`/api/live${query}`, { headers: { Upgrade: "websocket", Origin: ORIGIN, ...headers } });
   const ws = res.webSocket;
   if (!ws) throw new Error(`no socket: ${res.status} ${await res.text()}`);

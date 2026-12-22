@@ -3,6 +3,7 @@
    refusal is kept as the job's state, so the operator's health answer can say why the
    cutoff comes from elsewhere, and the call is not retried before the next day. */
 import { batteryConfig } from "../../deye/api";
+import { errorText } from "../../errorText";
 import type { Job } from "./types";
 
 export interface BatteryConfigState { error: string }
@@ -18,7 +19,7 @@ export const batteryConfigJob: Job<BatteryConfigState | null> = {
         sn, JSON.stringify(config), now);
       return { state: null, next: now + 86_400 };
     } catch (error) {
-      const message = (error instanceof Error ? error.message : String(error)).slice(0, 200);
+      const message = errorText(error);
       console.warn("Battery settings unavailable", message);
       return { state: { error: message }, next: now + 86_400 };
     }

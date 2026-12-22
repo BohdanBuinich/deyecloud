@@ -1,6 +1,6 @@
 /* The Deye calls the station makes, and how their answers are read. Deye answers
    HTTP 200 for many failures, so every envelope is checked for `success`. */
-import type { DeviceData, DeyeAlert } from "../../shared/deviceTypes";
+import type { DeviceData, DeyeAlert } from "../../shared/contract/device";
 import { addDays, calendarDayMs, monthBounds } from "../../shared/siteTime";
 import type { Deye } from "./client";
 
@@ -113,7 +113,10 @@ export async function stationAlerts(d: Deye, from: number, to: number): Promise<
   return alarms;
 }
 
-export async function batteryConfig(d: Deye, sn: string): Promise<{ shutdown: number | null; low: number | null }> {
+/** Charge levels (%) the inverter is set to: where it shuts down, where it warns. */
+export interface BatteryConfig { shutdown: number | null; low: number | null }
+
+export async function batteryConfig(d: Deye, sn: string): Promise<BatteryConfig> {
   const path = "/config/battery";
   const x = requireSuccess(await d.post(path, { deviceSn: sn }), path);
   const pct = (v: unknown) => { const n = pointValue(v); return n != null && n >= 0 && n <= 100 ? n : null; };
@@ -122,7 +125,18 @@ export async function batteryConfig(d: Deye, sn: string): Promise<{ shutdown: nu
 
 /* ── History ── */
 
-export interface DayTotals { gen: number | null; use: number | null; buy: number | null; sell: number | null; charge: number | null; discharge: number | null }
+/** Deye's energy figures (kWh) by the name the station stores them under. */
+const ENERGY = { gen: "generationValue", use: "consumptionValue", buy: "purchaseValue", sell: "gridValue", charge: "chargeValue", discharge: "dischargeValue" } as const;
+type EnergyField = keyof typeof ENERGY;
+export const ENERGY_FIELDS = Object.keys(ENERGY) as EnergyField[];
+
+export type EnergyTotals = Record<EnergyField, number | null>;
+export type DayEnergy = { day: string } & EnergyTotals;
+/** A day of Deye's month list, with every figure. */
+export type CertifiedDay = { day: string } & Record<EnergyField, number>;
+
+const energyOf = <T>(read: (key: string) => T) =>
+  Object.fromEntries(ENERGY_FIELDS.map((field) => [field, read(ENERGY[field])])) as Record<EnergyField, T>;
 
 /** Deye wants a two-day range; the day and the next one, or the previous one on a month's last day. */
 export function dayRange(day: string): [string, string] {
@@ -134,20 +148,18 @@ const p2 = (n: unknown) => String(n).padStart(2, "0");
 const itemDay = (x: Obj) => `${String(x.year).padStart(4, "0")}-${p2(x.month)}-${p2(x.day)}`;
 
 /** The day totals of `day` in a granularity-2 answer, or null when Deye has no item for it. */
-export function dayEnergy(raw: unknown, day: string): DayTotals | null {
+export function dayEnergy(raw: unknown, day: string): EnergyTotals | null {
   if (deyeFailed(raw) || object(raw).success !== true) return null;
   const items = object(raw).stationDataItems;
   const row = Array.isArray(items) ? items.map(object).find((x) => itemDay(x) === day) : undefined;
   if (!row) return null;
-  const v = (k: string) => pointValue(row[k]) ?? null;
-  const totals = { gen: v("generationValue"), use: v("consumptionValue"), buy: v("purchaseValue"), sell: v("gridValue"),
-    charge: v("chargeValue"), discharge: v("dischargeValue") };
+  const totals = energyOf((key) => pointValue(row[key]) ?? null);
   return Object.values(totals).some((x) => x != null) ? totals : null;
 }
 
-export async function dayTotals(d: Deye, day: string): Promise<{ raw: any; totals: DayTotals | null }> {
-  const raw = await d.post("/station/history", { stationId: d.cfg.stationId, granularity: 2, startAt: dayRange(day)[0], endAt: dayRange(day)[1] });
-  return { raw, totals: dayEnergy(raw, day) };
+export async function dayTotals(d: Deye, day: string): Promise<EnergyTotals | null> {
+  const [startAt, endAt] = dayRange(day);
+  return dayEnergy(await d.post("/station/history", { stationId: d.cfg.stationId, granularity: 2, startAt, endAt }), day);
 }
 
 export interface Frame { ts: number; gen: number | null; use: number | null; grid: number | null; batt: number | null; soc: number | null }
@@ -156,7 +168,7 @@ export interface Frame { ts: number; gen: number | null; use: number | null; gri
 export async function dayFrames(d: Deye, day: string): Promise<Frame[]> {
   const raw = await d.post("/station/history", { stationId: d.cfg.stationId, granularity: 1, startAt: day, endAt: day });
   const why = deyeFailed(raw);
-  if (why) throw Object.assign(new Error(`frames: ${why}`), { envelope: raw });
+  if (why) throw new Error(`frames: ${why}`);
   const items = object(raw).stationDataItems;
   return (Array.isArray(items) ? items.map(object) : []).flatMap((x) => {
     const ts = toSec(x.timeStamp);
@@ -166,29 +178,25 @@ export async function dayFrames(d: Deye, day: string): Promise<Frame[]> {
   });
 }
 
-export type MonthDay = { day: string; gen: number; use: number; buy: number; sell: number; charge: number; discharge: number };
-
 /** Deye's month list read strictly: every item a real date of `ym`; an item missing a figure is
  *  left out; a duplicate or foreign date makes the whole answer unusable. */
-export function parseMonth(res: any, ym: string): MonthDay[] {
+export function parseMonth(res: any, ym: string): CertifiedDay[] {
   if (!res || res.success !== true || !Array.isArray(res.stationDataItems)) throw new Error("deye month answer not understood");
-  const keys = { gen: "generationValue", use: "consumptionValue", buy: "purchaseValue", sell: "gridValue", charge: "chargeValue", discharge: "dischargeValue" } as const;
-  const out: MonthDay[] = [], seen = new Set<string>();
+  const out: CertifiedDay[] = [], seen = new Set<string>();
   for (const x of res.stationDataItems.map(object)) {
     if (![x.year, x.month, x.day].every((v) => Number.isInteger(v) && (v as number) > 0)) throw new Error("deye item without a full date");
     const day = itemDay(x);
     if (calendarDayMs(day) == null || !day.startsWith(ym + "-")) throw new Error(`deye item ${day} is not a day of ${ym}`);
     if (seen.has(day)) throw new Error(`deye returned ${day} twice`);
     seen.add(day);
-    const values = Object.values(keys).map((k) => x[k]);
-    if (!values.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0)) continue;
-    const [gen, use, buy, sell, charge, discharge] = values as number[];
-    out.push({ day, gen, use, buy, sell, charge, discharge });
+    const totals = energyOf((key) => x[key]);
+    if (!Object.values(totals).every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0)) continue;
+    out.push({ day, ...totals as Record<EnergyField, number> });
   }
   return out;
 }
 
-export async function monthTotals(d: Deye, ym: string): Promise<MonthDay[]> {
+export async function monthTotals(d: Deye, ym: string): Promise<CertifiedDay[]> {
   const [start, end] = monthBounds(ym);
   const raw = await d.post("/station/history", { stationId: d.cfg.stationId, granularity: 2, startAt: start, endAt: addDays(end, -1) });
   const why = deyeFailed(raw);

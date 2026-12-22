@@ -8,19 +8,19 @@ import { dayAt } from "../../shared/siteTime";
 import { Deye } from "../deye/client";
 import type { Env } from "../env";
 import { telegram } from "../telegram/api";
+import { Collector, type LiveOut } from "./collection/collector";
 import { deyeConfig, stationId, stationZone } from "./config";
 import { LiveHub } from "./live/hub";
 import { StationView } from "./live/view";
 import { buildApp } from "./http/app";
-import { migrate } from "./schema";
-import { fromStorage, type Sql } from "./sql";
-import { collectNow, runTick, type LiveOut, type TickDeps } from "./tick";
+import { migrate } from "./storage/schema";
+import { fromStorage, type Sql } from "./storage/sql";
 
 const now = () => Math.floor(Date.now() / 1000);
 
 export class Station extends DurableObject<Env> {
   private readonly sql: Sql;
-  private readonly deps: Omit<TickDeps, "rearm">;
+  private readonly collector: Collector;
   private readonly hub: LiveHub;
   private readonly app: ReturnType<typeof buildApp>;
 
@@ -49,12 +49,13 @@ export class Station extends DurableObject<Env> {
         this.hub.broadcast(view.sync(t, null));
       },
     };
-    this.deps = {
-      sql: this.sql, env, zone, now, live,
+    const parts = {
+      sql: this.sql, env, zone, now,
       deye: new Deye(deyeConfig(env), this.sql),
       telegram: env.TELEGRAM_BUILDING_BOT_TOKEN ? telegram(env.TELEGRAM_BUILDING_BOT_TOKEN) : null,
     };
-    this.app = buildApp({ ...this.deps, view, hub: this.hub, collectNow: () => collectNow(this.deps) });
+    this.collector = new Collector({ ...parts, live });
+    this.app = buildApp({ ...parts, view, hub: this.hub, collectNow: () => this.collector.collectNow() });
   }
 
   override fetch(request: Request): Promise<Response> | Response {
@@ -63,7 +64,7 @@ export class Station extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     const before = this.sql.usage(), started = Date.now();
-    const { outcome } = await runTick({ ...this.deps, rearm: (at) => void this.ctx.storage.setAlarm(at * 1000) });
+    const outcome = await this.collector.run((at) => void this.ctx.storage.setAlarm(at * 1000));
     const after = this.sql.usage();
     // One line per collection: what it found, storage use against the Free plan's daily row
     // limits, open pages, and wall time (Deye's latency, mostly).

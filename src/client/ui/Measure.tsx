@@ -1,6 +1,6 @@
-import { useI18n } from "../i18n/Locale";
 /* Small read-only pieces for numbers: a value with its unit, bars, key/value lists,
    pills. Every bar takes a 0…1 share and clamps it, so no value can draw outside. */
+import { useI18n } from "../i18n/Locale";
 import type { ComponentChildren } from "preact";
 import { share } from "../domain/format";
 import { Icon, type IconName } from "./Icon";

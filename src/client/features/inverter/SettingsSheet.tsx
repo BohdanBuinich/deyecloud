@@ -1,7 +1,8 @@
 /* Settings for the battery forecast, alerts and the cost estimate in History. */
 import { useState } from "preact/hooks";
-import { DEFAULT_CUTOFF_SOC } from "../../../shared/contract";
-import { getSettings, saveSettings, type Settings } from "../../api/endpoints";
+import * as v from "valibot";
+import { DEFAULT_CUTOFF_SOC, Settings } from "../../../shared/contract";
+import { getSettings, saveSettings } from "../../api/endpoints";
 import { ApiError } from "../../api/http";
 import type { MessageId } from "../../i18n/catalog";
 import { useI18n } from "../../i18n/Locale";
@@ -20,31 +21,19 @@ interface Field {
   inputMode: "numeric" | "decimal";
   help: MessageId;
   error: MessageId;
-  valid: (value: string) => boolean;
-}
-
-function parseNumber(value: string) {
-  return Number(value.replace(/\s/g, "").replace(",", "."));
-}
-
-function inRange(value: string, min: number, max: number) {
-  const parsed = parseNumber(value);
-  return Number.isFinite(parsed) && parsed >= min && parsed <= max;
 }
 
 const BATTERY_FIELDS: Field[] = [
-  { key: "capKwh", label: "settings.capacity", unit: "unit.kwh", inputMode: "decimal", help: "settings.capacityHelp",
-    error: "settings.capacityError", valid: (value) => !value || inRange(value, 1, 200) },
-  { key: "lowSoc", label: "settings.lowCharge", unit: "%", inputMode: "numeric", help: "settings.lowChargeHelp",
-    error: "settings.lowChargeError", valid: (value) => inRange(value, 5, 60) && Number.isInteger(parseNumber(value)) },
-  { key: "cutoffSoc", label: "settings.cutoff", unit: "%", inputMode: "numeric", help: "settings.cutoffHelp",
-    error: "settings.cutoffError", valid: (value) => !value || (inRange(value, 0, 50) && Number.isInteger(parseNumber(value))) },
+  { key: "capKwh", label: "settings.capacity", unit: "unit.kwh", inputMode: "decimal", help: "settings.capacityHelp", error: "settings.capacityError" },
+  { key: "lowSoc", label: "settings.lowCharge", unit: "%", inputMode: "numeric", help: "settings.lowChargeHelp", error: "settings.lowChargeError" },
+  { key: "cutoffSoc", label: "settings.cutoff", unit: "%", inputMode: "numeric", help: "settings.cutoffHelp", error: "settings.cutoffError" },
 ];
-const TARIFF_FIELD: Field = {
-  key: "rate", label: "settings.rate", unit: "settings.rateUnit", inputMode: "decimal", help: "settings.rateHelp",
-  error: "settings.rateError", valid: (value) => !value || inRange(value, 0, 100),
-};
+const TARIFF_FIELD: Field = { key: "rate", label: "settings.rate", unit: "settings.rateUnit", inputMode: "decimal", help: "settings.rateHelp", error: "settings.rateError" };
 const FIELDS = [...BATTERY_FIELDS, TARIFF_FIELD];
+
+/** A typed number, with a decimal comma or point; an empty field is null. */
+const parseField = (text: string) => (text.trim() ? Number(text.replace(/\s/g, "").replace(",", ".")) : null);
+const parseForm = (form: Form) => Object.fromEntries(FIELDS.map(({ key }) => [key, parseField(form[key])])) as Record<FieldKey, number | null>;
 
 interface SettingsActions { measuredCap: number | null; onClose: () => void; onSaved: (settings: Settings) => void }
 
@@ -70,22 +59,16 @@ function SettingsForm({ initial, measuredCap, onClose, onSaved }: SettingsAction
   const [form, setForm] = useState(original);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [saving, setSaving] = useState(false);
-  const errors = FIELDS.filter(({ key, valid }) => !valid(form[key].trim()));
+  const checked = v.safeParse(Settings, parseForm(form));
+  const invalid = new Set(checked.issues?.map((issue) => issue.path?.[0].key));
   const dirty = FIELDS.some(({ key }) => form[key].trim() !== original[key]);
 
   async function submit() {
     setTouched({ capKwh: true, lowSoc: true, cutoffSoc: true, rate: true });
-    if (errors.length || !dirty || saving) return;
+    if (!checked.success || !dirty || saving) return;
     setSaving(true);
     try {
-      const optional = (value: string) => value.trim() ? parseNumber(value) : null;
-      const result = await saveSettings({
-        capKwh: optional(form.capKwh),
-        lowSoc: parseNumber(form.lowSoc),
-        cutoffSoc: optional(form.cutoffSoc),
-        rate: optional(form.rate),
-      });
-      onSaved(result.settings);
+      onSaved(await saveSettings(checked.output));
       toast("settings.saved");
       onClose();
     } catch (error) {
@@ -95,8 +78,8 @@ function SettingsForm({ initial, measuredCap, onClose, onSaved }: SettingsAction
     }
   }
 
-  function renderField({ key, label, unit, inputMode, help }: Field) {
-    const error = touched[key] ? errors.find((field) => field.key === key)?.error : undefined;
+  function renderField({ key, label, unit, inputMode, help, error: errorText }: Field) {
+    const error = touched[key] && invalid.has(key) ? errorText : undefined;
     const id = `setting-${key}`;
     const measured = measuredCap == null ? "" : msg("settings.capacityExample", { capacity: k1.format(measuredCap) });
     const placeholder = key === "cutoffSoc" ? String(DEFAULT_CUTOFF_SOC)

@@ -1,10 +1,9 @@
 /* One typed picture of the inverter from Deye's raw measure points. The screens read
    this model and never a Deye key: the key names, their fallbacks and their signs
    live here, in one tested place. */
-import type { Device } from "../api/endpoints";
-import type { DeviceData } from "../../shared/deviceTypes";
-import { batteryChannels, groupDevice, inverterType, type DGroup } from "../../shared/device";
-import { GRID_ON_V } from "../../shared/power";
+import type { DeviceData, DeviceSnapshot } from "../../shared/contract";
+import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
+import { FLOW_W, GRID_ON_V } from "../../shared/power";
 import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
@@ -56,7 +55,7 @@ const ABC = ["A", "B", "C"];
 const OUT_V = ["ACVoltageRUA", "ACVoltageSVB", "ACVoltageTWC"];
 const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];
 
-export function readInverter(dev: Device, now: number, locale: AppLocale = APP_LOCALE): InverterModel {
+export function readInverter(dev: DeviceSnapshot, now: number, locale: AppLocale = APP_LOCALE): InverterModel {
   const r = reader(dev.dataList);
   const gridPhases = PH.map((i): Phase => ({ name: name(i), v: r(`GridVoltageL${i}`), a: r(`GridCurrentL${i}`), w: pick(r, `GridPowerL${i}`, `ExternalCT${i}Power`) }));
   const volts = gridPhases.map((p) => p.v).filter((v): v is number => v != null);
@@ -112,9 +111,9 @@ export function readInverter(dev: Device, now: number, locale: AppLocale = APP_L
   };
 }
 
-/** Battery power in words: "розряд", "заряд" or "очікування" (below 30 W). */
+/** Battery power in words: "розряд", "заряд" or "очікування" (noise). */
 export const battMode = (w: number | null): "discharge" | "charge" | "idle" | null =>
-  w == null ? null : w > 30 ? "discharge" : w < -30 ? "charge" : "idle";
+  w == null ? null : w > FLOW_W ? "discharge" : w < -FLOW_W ? "charge" : "idle";
 
 /** Inverter heat band. */
 export const heat = (c: number): "ok" | "warm" | "hot" => (c >= 60 ? "hot" : c >= 45 ? "warm" : "ok");

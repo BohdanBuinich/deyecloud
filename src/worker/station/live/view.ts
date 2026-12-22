@@ -2,19 +2,16 @@
    and kept in memory and in one row: a page that connects reads that row, not the
    hundred rows the status is made of. A page gets only the part of today it lacks. */
 import { BUILD } from "../../../shared/build";
-import { dayPatch, type DayPatch, type Holding, type Status, type Sync } from "../../../shared/contract";
-import type { Sample } from "../../../shared/power";
-import { dayAt, dayBounds } from "../../../shared/siteTime";
-import { readReading } from "../collect";
+import type { Holding, Status, Sync } from "../../../shared/contract";
+import { dayAt } from "../../../shared/siteTime";
+import { readReading } from "../collection/reading";
 import type { StationEnv } from "../config";
 import { readDevice } from "../device";
-import { dayGrid, powerSummary } from "../grid";
-import { readTotals } from "../history";
+import { powerSummary } from "../grid";
+import { readPatch } from "../history/read";
 import { readBatteryConfig, readBatteryHealth } from "../jobs";
 import { cutoff, readSettings } from "../settings";
-import type { Sql } from "../sql";
-
-const SAMPLE_COLS = "ts, use_power, grid_power, batt_power, soc, grid_v";
+import type { Sql } from "../storage/sql";
 
 function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
   const settings = readSettings(sql);
@@ -23,17 +20,10 @@ function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
   return {
     reading: readReading(sql),
     power: powerSummary(sql, now, readDevice(sql, now)?.alarms?.active ?? []),
-    battery: { capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? null, ...cutoff(config?.shutdown, settings.cutoffSoc) },
+    battery: { capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? null, ...cutoff(config?.shutdown ?? null, settings.cutoffSoc) },
     lowSoc: settings.lowSoc,
     station: { name: env.BUILDING_NAME || null, address: env.BUILDING_ADDRESS || null },
   };
-}
-
-/** Samples of `date` from `since` on (all of it when null), with its grid and totals. */
-export function readPatch(sql: Sql, zone: string, date: string, since: number | null): DayPatch {
-  const [from, to] = dayBounds(date, zone);
-  const points = sql.all<Sample>(`SELECT ${SAMPLE_COLS} FROM samples WHERE ts >= ? AND ts < ? ORDER BY ts`, Math.max(from, since ?? from), to);
-  return dayPatch({ date, points, grid: dayGrid(sql, date, zone), totals: readTotals(sql, date) }, since);
 }
 
 export class StationView {
@@ -58,9 +48,8 @@ export class StationView {
 
   /** A sync with today from `since` on; the whole of today when `since` is null. */
   sync(now: number, since: number | null, withDay = true): Sync {
-    const today = dayAt(now, this.zone);
     const msg: Sync = { t: "sync", build: BUILD, serverTime: now, status: this.current(now) };
-    if (withDay) msg.day = readPatch(this.sql, this.zone, today, since);
+    if (withDay) msg.day = readPatch(this.sql, dayAt(now, this.zone), this.zone, since);
     return msg;
   }
 

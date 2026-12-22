@@ -2,12 +2,12 @@
 import type { ComponentChildren } from "preact";
 import { Icon } from "./Icon";
 
-/** One of a few options, all visible. `fill` stretches options to equal width. */
-export function Segmented<T extends string | number>({ label, options, value, onChange, fill = true, className = "" }: {
-  label: string; options: readonly (readonly [T, ComponentChildren])[]; value: T; onChange: (v: T) => void; fill?: boolean; className?: string;
+/** One of a few options, all visible, of equal width. */
+export function Segmented<T extends string | number>({ label, options, value, onChange, className = "" }: {
+  label: string; options: readonly (readonly [T, ComponentChildren])[]; value: T; onChange: (v: T) => void; className?: string;
 }) {
   return (
-    <div className={`segmented ${fill ? "is-fill" : ""} ${className}`} role="group" aria-label={label}>
+    <div className={`segmented ${className}`} role="group" aria-label={label}>
       {options.map(([k, text]) => (
         <button key={String(k)} type="button" aria-pressed={value === k} onClick={() => onChange(k)}>{text}</button>
       ))}

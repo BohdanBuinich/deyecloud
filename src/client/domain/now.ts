@@ -1,9 +1,8 @@
 /* What the "Зараз" screen says, derived from the live status. Pure: tested. */
-import type { Status } from "../api/endpoints";
+import { DEFAULT_CUTOFF_SOC, type Status } from "../../shared/contract";
 import { getBuildingStatus } from "../../shared/buildingStatus";
-import { forecast, type Forecast } from "../../shared/forecast";
+import { forecast, type Forecast } from "./forecast";
 import { gridOn } from "../../shared/power";
-import { DEFAULT_CUTOFF_SOC } from "../../shared/contract";
 
 /** Colour family of the state. Never the only signal: icons and words carry it too. */
 type Tone = "ok" | "batt" | "low" | "stale";

@@ -20,15 +20,15 @@ describe("live socket", () => {
 
   it("sends a page only the part of today it lacks", async () => {
     const after = Math.floor(Date.now() / 1000) - 60;
-    const s = await openSocket(`?v=2&date=${today()}&after=${after}`);
+    const s = await openSocket(`?v=3&date=${today()}&after=${after}`);
     expect((await s.next()).day).toMatchObject({ since: after });
     s.ws.close();
   });
 
   it("refuses pages of the old protocol and of other sites", async () => {
     expect((await upgrade("")).status).toBe(426);
-    expect((await upgrade("?v=2", "https://elsewhere.test")).status).toBe(403);
-    expect((await call("/api/live?v=2")).status).toBe(426);
+    expect((await upgrade("?v=3", "https://elsewhere.test")).status).toBe(403);
+    expect((await call("/api/live?v=3")).status).toBe(426);
   });
 
   it("answers a second resync within 10 s with the status only", async () => {
@@ -52,7 +52,7 @@ describe("live socket", () => {
     await s.next();
     expect(await runDurableObjectAlarm(stationStub())).toBe(true);
     const sync = await s.next();
-    expect(sync.status.reading?.socKnown).toBe(true);
+    expect(sync.status.reading?.soc).toBeGreaterThan(0);
     expect(decodeSamples(sync.day!.samples).length).toBeGreaterThan(0);
     s.ws.close();
   });
@@ -62,7 +62,7 @@ describe("LiveHub limits", () => {
   it("turns a page away when MAX_SOCKETS are open", () => {
     const ctx = { getWebSockets: () => Array.from({ length: MAX_SOCKETS }), acceptWebSocket: () => {} } as unknown as DurableObjectState;
     const hub = new LiveHub(ctx, {} as StationView, () => 0);
-    const res = hub.accept(new Request(`${ORIGIN}/api/live?v=2`, { headers: { Upgrade: "websocket" } }));
+    const res = hub.accept(new Request(`${ORIGIN}/api/live?v=3`, { headers: { Upgrade: "websocket" } }));
     expect(res.status).toBe(503);
     expect(res.headers.get("Retry-After")).toBe("60");
   });

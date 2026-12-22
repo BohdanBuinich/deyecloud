@@ -8,8 +8,7 @@ export const DEFAULT_CUTOFF_SOC = 10;
 
 export const Reading = v.object({
   observedAt: v.number(),    // the inverter's own measurement time (unix s)
-  soc: v.number(),           // 0 when unknown, see socKnown
-  socKnown: v.boolean(),
+  soc: num,                  // battery charge, %
   battPower: num,            // W, + discharge / − charge
   usePower: num,             // W, building load
   gridPower: num,            // W, + import / − export

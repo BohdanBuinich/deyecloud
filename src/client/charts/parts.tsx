@@ -1,5 +1,5 @@
-import { useI18n } from "../i18n/Locale";
 /* Pieces around the plots: the energy readout, the legend, the data table toggle. */
+import { useI18n } from "../i18n/Locale";
 import type { ComponentChildren } from "preact";
 import { Icon } from "../ui/Icon";
 import { Delta, Pill, SplitBar } from "../ui/Measure";

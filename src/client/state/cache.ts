@@ -12,7 +12,7 @@ export interface StorageLike {
 }
 
 const KEY = "deye:station";
-const Stored = v.object({ v: v.literal(2), status: Status, day: v.nullable(DayPatch) });
+const Stored = v.object({ v: v.literal(3), status: Status, day: v.nullable(DayPatch) });
 
 export function loadSaved(storage: StorageLike | null, today: string): Saved | null {
   try {
@@ -33,6 +33,6 @@ export function loadSaved(storage: StorageLike | null, today: string): Saved | n
 
 export function save(storage: StorageLike | null, { status, day }: Saved): void {
   try {
-    storage?.setItem(KEY, JSON.stringify({ v: 2, status, day: day && dayPatch(day, null) }));
+    storage?.setItem(KEY, JSON.stringify({ v: 3, status, day: day && dayPatch(day, null) }));
   } catch { /* full or disabled storage: the next launch simply starts empty */ }
 }

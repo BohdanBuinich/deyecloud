@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import { getDay, type Day } from "../../api/endpoints";
+import { getDay } from "../../api/endpoints";
+import type { Day } from "../../../shared/contract";
 import { dayOf } from "../../domain/format";
 import { periodKey, shiftPeriod, type Period } from "../../domain/period";
 import { useI18n } from "../../i18n/Locale";

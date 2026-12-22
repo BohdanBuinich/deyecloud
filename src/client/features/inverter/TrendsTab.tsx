@@ -1,5 +1,5 @@
-import { useI18n } from "../../i18n/Locale";
 /* Choose a metric and time range. Grid voltage compares three phases. */
+import { useI18n } from "../../i18n/Locale";
 import { useState } from "preact/hooks";
 import { getDeviceHistory } from "../../api/endpoints";
 import { hhmm } from "../../domain/format";

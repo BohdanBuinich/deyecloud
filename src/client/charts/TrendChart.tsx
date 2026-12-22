@@ -1,6 +1,6 @@
 /* Inverter readings share a time axis. Each trace breaks where its readings are missing. */
 import { useId } from "preact/hooks";
-import type { TrendSeries } from "../api/endpoints";
+import type { TrendSeries } from "../../shared/contract";
 import { dayOf, hhmm } from "../domain/format";
 import { GRID_PHASES, trendTimeline, type GridPhase, type TrendWindow } from "../domain/trends";
 import { useI18n } from "../i18n/Locale";

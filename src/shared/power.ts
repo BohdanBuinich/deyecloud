@@ -15,7 +15,8 @@ export interface Sample {
 export const GRID_ON_V = 150;
 /** One sample stands for the time until the next one, but never longer than this. */
 const SAMPLE_SPAN_S = 10 * 60;
-const FLOW_W = 30;
+/** Power below this (W) is noise, not a flow. */
+export const FLOW_W = 30;
 
 /** Is mains present at this sample? null = the sample cannot tell. */
 export function gridOn(s: Pick<Sample, "grid_power" | "batt_power" | "grid_v">): boolean | null {

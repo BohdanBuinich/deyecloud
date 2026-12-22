@@ -1,5 +1,4 @@
-import type { DeviceHistory, TrendPoint, TrendSeries } from "../../shared/deviceTypes";
-import { GRID_ON_V } from "../../shared/power";
+import type { DeviceHistory, TrendPoint, TrendSeries } from "../../shared/contract";
 
 export const GRID_PHASES = ["L1", "L2", "L3"] as const;
 export type GridPhase = typeof GRID_PHASES[number];
@@ -29,10 +28,7 @@ function extreme(series: TrendSeries | undefined, kind: "min" | "max", valueOf: 
 
 export function summarizeTrends(series: DeviceHistory["series"]) {
   const gridMin = GRID_PHASES.flatMap((phase) => {
-    const minimum = extreme(series[voltageKey(phase)], "min", ({ min, minOn }) => {
-      // Older responses lack minOn. Their raw minimum is usable if already above the threshold.
-      return minOn === undefined ? (min >= GRID_ON_V ? min : null) : minOn;
-    });
+    const minimum = extreme(series[voltageKey(phase)], "min", ({ minOn }) => minOn ?? null);
     return minimum ? [{ ...minimum, phase }] : [];
   }).sort((a, b) => a.value - b.value)[0];
   return {

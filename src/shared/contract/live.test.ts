@@ -15,8 +15,8 @@ describe("holding query", () => {
   });
 
   it("drops a malformed day or sample time", () => {
-    expect(parse("?v=2&date=2026-1-1&after=5")).toEqual({ date: null, after: null });
-    expect(parse("?v=2&date=2026-12-20&after=abc")).toEqual({ date: "2026-12-20", after: null });
-    expect(parse("?v=2&date=2026-12-20")).toEqual({ date: "2026-12-20", after: null });
+    expect(parse("?v=3&date=2026-1-1&after=5")).toEqual({ date: null, after: null });
+    expect(parse("?v=3&date=2026-12-20&after=abc")).toEqual({ date: "2026-12-20", after: null });
+    expect(parse("?v=3&date=2026-12-20")).toEqual({ date: "2026-12-20", after: null });
   });
 });

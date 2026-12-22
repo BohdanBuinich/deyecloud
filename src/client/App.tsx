@@ -1,13 +1,13 @@
-import { useI18n } from "./i18n/Locale";
-import { shellCatalog } from "../shared/locales/shell";
 /* App shell: the bar (building, freshness, theme), the navigation, the screen. The
    navigation is one element: a bottom tab bar on phones, a segmented control in the
    bar on wide screens (CSS decides). */
 import { useEffect, useState } from "preact/hooks";
-import { getSettings, type Settings } from "./api/endpoints";
+import type { Settings } from "../shared/contract";
+import { shellCatalog } from "../shared/locales/shell";
+import { getSettings, postLogout } from "./api/endpoints";
 import { TABS, useRoute, type Tab } from "./app/router";
-import { postLogout } from "./api/endpoints";
 import { nowState } from "./domain/now";
+import { useI18n } from "./i18n/Locale";
 import { role, setRole } from "./state/session";
 import { startStation, station } from "./state/station";
 import { useNow } from "./ui/hooks";

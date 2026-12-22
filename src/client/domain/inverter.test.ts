@@ -1,7 +1,7 @@
 import { createElement } from "preact";
 import { renderToString as renderToStaticMarkup } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import type { Device } from "../api/endpoints";
+import type { DeviceSnapshot } from "../../shared/contract";
 import { OverviewTab } from "../features/inverter/OverviewTab";
 import { PhasesTab } from "../features/inverter/PhasesTab";
 import { readInverter } from "./inverter";
@@ -9,7 +9,7 @@ import { formatFor } from "./format";
 import { activeAlerts, splitAlarm } from "./alerts";
 
 const now = 1_797_700_000;
-const device = (points: Record<string, string>): Device => ({
+const device = (points: Record<string, string>): DeviceSnapshot => ({
   sn: "test", type: "INVERTER", online: true, collectionTime: now - 60,
   dataList: Object.entries(points).map(([key, value]) => ({ key, value, unit: "" })),
 });

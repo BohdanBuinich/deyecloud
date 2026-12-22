@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { station } from "../../../../test/support/sql";
-import type { DeyeAlert } from "../../../shared/deviceTypes";
+import type { DeyeAlert, Problem } from "../../../shared/contract";
 import { TelegramError, type TelegramCall } from "../../telegram/api";
 import { deliverAlerts, pruneAlerts, queueAlerts, recipients } from "./alerts";
-import { ALERT_AFTER_S, type Problem } from "./problems";
+import { ALERT_AFTER_S } from "./problems";
 
 const NOW = 1_800_000_000;
 const TO = ["101", "202"];
@@ -11,9 +11,9 @@ const fault = (id: string, start: number): DeyeAlert => ({ alertId: id, deviceSn
 
 function fixture() {
   const sql = station(NOW - 86_400);
-  const tick = (elapsed: number, o: { soc?: number; known?: boolean; measuredAt?: number; alarms?: DeyeAlert[]; failed?: boolean; problems?: Problem[] } = {}) => {
+  const tick = (elapsed: number, o: { soc?: number | null; measuredAt?: number; alarms?: DeyeAlert[]; failed?: boolean; problems?: Problem[] } = {}) => {
     const at = NOW + elapsed;
-    const reading = o.failed ? null : { soc: o.soc ?? 90, socKnown: o.known ?? true, observedAt: o.measuredAt ?? at, battPower: 100, usePower: 100, gridPower: 0, gridV: 230 };
+    const reading = o.failed ? null : { soc: o.soc === undefined ? 90 : o.soc, observedAt: o.measuredAt ?? at, battPower: 100, usePower: 100, gridPower: 0, gridV: 230 };
     return queueAlerts(sql, { reading, activeAlarms: o.alarms, pollStartedAt: at, problems: o.problems ?? [], lowSoc: 20 }, TO, at);
   };
   const outbox = () => sql.all<{ event_id: string; chat_id: string; text: string; attempts: number; finished_at: number | null }>(
@@ -34,7 +34,7 @@ describe("battery", () => {
     const { tick, ids, outbox } = fixture();
     tick(0, { soc: 18 });                                 // silent baseline
     tick(300, { soc: 23 });
-    tick(600, { soc: 0, known: false });
+    tick(600, { soc: null });
     tick(900, { soc: 0, measuredAt: NOW });               // stale
     expect(ids()).toEqual([]);
     tick(1500, { soc: 18 });

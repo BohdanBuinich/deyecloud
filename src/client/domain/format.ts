@@ -1,9 +1,9 @@
 import { serverClock } from "../state/clock";
-import { SITE_TIME_ZONE } from "../../shared/format";
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
-import { addDays, dayAt, hourSlots, siteParts } from "../../shared/siteTime";
+import { addDays, dayAt, hourSlots, selectSiteTimeZone, siteParts } from "../../shared/siteTime";
 
-const TZ = SITE_TIME_ZONE;
+/** The station calendar (Europe/Kyiv unless the build says otherwise). */
+const TZ = selectSiteTimeZone(import.meta.env?.VITE_SITE_TIME_ZONE);
 const NBSP = "\u00a0";
 
 const formatters = new Map<AppLocale, ReturnType<typeof createFormat>>();
