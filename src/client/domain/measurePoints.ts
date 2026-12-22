@@ -1,10 +1,11 @@
+/* Every measure point under a readable name, in groups, for the operator's full list. */
 import { deviceCatalog, deviceUnits, type DeviceLabel } from "../i18n/device";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 import type { DeviceData } from "../../shared/contract";
 
 export interface DGroup { id: string; title: string; items: DeviceData[]; }
 
-// Use the raw Deye key when no localized measure-point label is defined.
+/** A point without a label here is shown under its Deye key. */
 const LABEL: Partial<Record<string, DeviceLabel>> = {
   RatedPower: "ratedPower",
   DCVoltagePV1: "pv1Voltage", DCVoltagePV2: "pv2Voltage", DCVoltagePV3: "pv3Voltage", DCVoltagePV4: "pv4Voltage",
@@ -50,14 +51,8 @@ const GROUPS: { id: string; title: DeviceLabel; test: RegExp }[] = [
   { id: "other", title: "other", test: /.*/ },
 ];
 
-// Index-suffixed keys (BatteryCurrent1, BatteryCurrent2, …). Label them from the
-// index in the key rather than enumerating a fixed set, so a model that reports a
-// third channel labels itself with no code change.
-//
-// These are the inverter's battery *channels* (DC input ports), NOT a count of
-// physical packs — one channel can feed several packs wired in parallel, and Deye
-// reason; claiming a pack count (or splitting rated capacity between channels)
-// would be inventing a number the API never gave us.
+/** Points numbered by battery channel, labelled by the number in the key, so a model with a
+ *  third channel needs no change. A channel is a DC input, which can feed several packs. */
 const INDEXED: [RegExp, DeviceLabel][] = [
   [/^BatteryCurrent(\d+)$/, "channelCurrent"],
   [/^BatteryVoltage(\d+)$/, "channelVoltage"],
@@ -74,12 +69,11 @@ function dynLabel(key: string, locale: AppLocale): string | undefined {
   return undefined;
 }
 
-// Which battery channels this inverter reports, as sorted channel numbers.
-// Driven entirely by the measure points Deye returns — never a hardcoded count.
+/** The battery channels this inverter reports, sorted. */
 export function batteryChannels(dataList: DeviceData[]): number[] {
   const ns = new Set<number>();
-  for (const d of dataList || []) {
-    const m = (d.key || "").match(/^BatteryCurrent(\d+)$/);
+  for (const d of dataList) {
+    const m = d.key.match(/^BatteryCurrent(\d+)$/);
     if (m) ns.add(Number(m[1]));
   }
   return [...ns].sort((a, b) => a - b);
@@ -88,11 +82,11 @@ export function batteryChannels(dataList: DeviceData[]): number[] {
 export function groupDevice(dataList: DeviceData[], locale = APP_LOCALE): DGroup[] {
   const copy = deviceCatalog[locale];
   const groups: DGroup[] = GROUPS.map((g) => ({ id: g.id, title: copy[g.title], items: [] }));
-  for (const d of dataList || []) {
+  for (const d of dataList) {
     const label = Object.hasOwn(LABEL, d.key) ? LABEL[d.key] : undefined;
     const unit = d.unit && Object.hasOwn(deviceUnits[locale], d.unit) ? deviceUnits[locale][d.unit] : d.unit;
     const item: DeviceData = { ...d, key: label ? copy[label] : dynLabel(d.key, locale) ?? d.key, unit };
-    const g = GROUPS.find((x) => x.test.test(d.key)) || GROUPS[GROUPS.length - 1];
+    const g = GROUPS.find((x) => x.test.test(d.key))!;
     groups.find((x) => x.id === g.id)!.items.push(item);
   }
   return groups.filter((g) => g.items.length > 0);

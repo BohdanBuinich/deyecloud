@@ -1,7 +1,7 @@
 /* Inverter alerts in one shape: Deye's own alarm log plus our diagnostics. */
 import type { DeviceSnapshot, DeyeAlert } from "../../shared/contract";
 import { deyeAlarmLabel } from "../../shared/locales/alarms";
-import { analyzeDevice } from "./diagnostics";
+import { diagnose } from "./diagnostics";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
 type Severity = "fault" | "warn" | "info" | "done";
@@ -33,12 +33,9 @@ const fromDeye = (a: DeyeAlert, sev: Severity, locale: AppLocale): AlertItem => 
 export function activeAlerts(dev: DeviceSnapshot, locale = APP_LOCALE): AlertItem[] {
   const deye = (dev.alarms?.active ?? []).map((a) => fromDeye(a, a.level >= 2 ? "fault" : "warn", locale));
   deye.sort((a, b) => (a.sev === b.sev ? (b.start ?? 0) - (a.start ?? 0) : a.sev === "fault" ? -1 : 1));
-  const diag = analyzeDevice(dev.dataList, dev.gridNominal ?? {}, { activeBatteryChannels: dev.battChannelsActive }, locale)
-    .flatMap((i, k): AlertItem[] => i.tone === "warn" || i.tone === "info" ? [{
-      id: `d${k}`, sev: i.tone, source: "diagnostics", title: i.title,
-      start: null, end: null, detail: [i.detail, ...(i.sub ?? [])].filter(Boolean).join(" "),
-    }] : []);
-  return [...deye, ...diag];
+  const ours = diagnose(dev, locale).map(({ tone, title, detail }, i): AlertItem =>
+    ({ id: `d${i}`, sev: tone, source: "diagnostics", title, detail, start: null, end: null }));
+  return [...deye, ...ours];
 }
 
 /** Alarms of the last 7 days that have ended. */

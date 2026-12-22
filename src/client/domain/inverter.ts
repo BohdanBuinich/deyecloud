@@ -1,26 +1,15 @@
 /* One typed picture of the inverter from Deye's raw measure points. The screens read
    this model and never a Deye key: the key names, their fallbacks and their signs
    live here, in one tested place. */
-import type { DeviceData, DeviceSnapshot } from "../../shared/contract";
+import type { DeviceSnapshot } from "../../shared/contract";
 import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
+import { readMeasures, type Measures } from "./measures";
 import { GRID_ON_V } from "../../shared/power";
 import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
-type Reader = (key: string) => number | null;
-
-function reader(list: DeviceData[]): Reader {
-  const m = new Map(list.map((d) => [d.key, d.value]));
-  return (key) => {
-    const v = m.get(key);
-    if (v == null || String(v).trim() === "") return null;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  };
-}
-
 /** The first of several keys that this inverter model reports. */
-const pick = (r: Reader, ...keys: string[]) => {
+const pick = (r: Measures, ...keys: string[]) => {
   for (const k of keys) { const v = r(k); if (v != null) return v; }
   return null;
 };
@@ -56,7 +45,7 @@ const OUT_V = ["ACVoltageRUA", "ACVoltageSVB", "ACVoltageTWC"];
 const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];
 
 export function readInverter(dev: DeviceSnapshot, now: number, locale: AppLocale = APP_LOCALE): InverterModel {
-  const r = reader(dev.dataList);
+  const r = readMeasures(dev.dataList);
   const gridPhases = PH.map((i): Phase => ({ name: name(i), v: r(`GridVoltageL${i}`), a: r(`GridCurrentL${i}`), w: pick(r, `GridPowerL${i}`, `ExternalCT${i}Power`) }));
   const volts = gridPhases.map((p) => p.v).filter((v): v is number => v != null);
   const loadPhases = PH.map((i, k): Phase => ({ name: name(i), v: r(`LoadVoltageL${i}`), a: null, w: pick(r, `LoadPowerL${i}`, `LoadPhasePower${ABC[k]}`) }));
