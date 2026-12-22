@@ -130,16 +130,20 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/station/Station.ts`](src/worker/station/Station.ts) | The Durable Object shell: storage, alarm, WebSockets. |
 | [`src/worker/station/collection/`](src/worker/station/collection/) | One collection cycle (`collector.ts`): reading Deye and storing the answer (`reading.ts`), combining its sources (`observation.ts`). |
 | [`src/worker/station/storage/`](src/worker/station/storage/) | The SQL interface, the schema and its migrations, and the only writers of `samples` and `daily`. |
-| [`src/worker/station/grid.ts`](src/worker/station/grid.ts) | Grid spans, outage minutes per day, events. |
+| [`src/worker/station/grid/`](src/worker/station/grid/) | Whether mains is there: stored spans and outage minutes (`spans.ts`), the state now (`power.ts`), losses and returns (`events.ts`). |
+| [`src/worker/station/device/`](src/worker/station/device/) | The inverter: latest snapshot, trends, battery channels, voltage at mid charge, battery settings. |
 | [`src/worker/station/jobs/`](src/worker/station/jobs/) | The job runner and each job. |
 | [`src/worker/station/history/`](src/worker/station/history/) | Day, month and year reads (`read.ts`); refills from Deye (`refill.ts`, `month.ts`); export and import of tables (`transfer.ts`); purge. |
 | [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono): one module each for the public, sign-in, operator and maintenance routes; request validation, sessions, PIN guard. |
 | [`src/worker/station/live/`](src/worker/station/live/) | The status and day patches (`view.ts`); the sockets (`hub.ts`). |
-| [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`) and Telegram alerts (`alerts.ts`). |
-| [`src/worker/deye/`](src/worker/deye/) | Deye client (auth, relay, timeouts) and API calls. |
+| [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`), when to alert about them (`alerts.ts`) and Telegram delivery (`outbox.ts`). |
+| [`src/worker/deye/`](src/worker/deye/) | Deye client: transport and relay, login, and what each answer means. A call answers or throws. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
 | [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, the server's clock, the operator role. |
-| [`src/client/`](src/client/) | Screen models, charts, UI, build check, browser reports. |
+| [`src/client/app/`](src/client/app/) | The page itself: routes, device storage, page events, service worker, build check, browser reports. |
+| [`src/client/domain/`](src/client/domain/) | Screen models without UI: now, a day, forecast, inverter, diagnostics. |
+| [`src/client/features/`](src/client/features/) | One folder per screen, and the bar around them (`shell/`). |
+| [`src/client/charts/`](src/client/charts/), [`ui/`](src/client/ui/), [`hooks/`](src/client/hooks/) | Charts on one shared frame, common components, hooks. |
 | [`src/worker/clientReport.ts`](src/worker/clientReport.ts) | Browser loading reports, logged by the Worker. |
 | [`src/sw.ts`](src/sw.ts) | Service worker: pages from the network, precache offline. |
 | [`src/shared/contract/`](src/shared/contract/) | Everything the station and pages exchange: types, and valibot schemas for what is validated. |

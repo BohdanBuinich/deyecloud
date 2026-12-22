@@ -4,6 +4,7 @@ import { batteryFlow } from "../../../shared/power";
 import type { AlertItem } from "../../domain/alerts";
 import { heat, type InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
+import { batteryIcon, looksLow } from "../../ui/battery";
 import { Card } from "../../ui/Card";
 import { Icon, type IconName } from "../../ui/Icon";
 import { KeyValues, Meter, Value } from "../../ui/Measure";
@@ -43,9 +44,9 @@ function Vitals({ model }: { model: InverterModel }) {
         value={model.load.totalW == null ? "—" : <Value v={kw.format(model.load.totalW / 1000)} unit={msg("unit.kw")} />}
         visual={<Meter value={model.load.loadShare} max={1} tone="accent" />}
         note={model.load.loadShare != null && model.ratedW ? msg("inverter.loadShare", { share: Math.round(model.load.loadShare * 100), rated: k0.format(model.ratedW / 1000) }) : msg("inverter.unknownRating")} />
-      <Vital icon={battery.soc != null && battery.soc < 25 ? "batteryLow" : "battery"} label={msg("common.battery")}
+      <Vital icon={batteryIcon(battery.soc)} label={msg("common.battery")}
         value={battery.soc == null ? "—" : <Value v={Math.round(battery.soc)} unit="%" />}
-        visual={<Meter value={battery.soc} max={100} tone={battery.soc != null && battery.soc < 25 ? "low" : "ok"} />}
+        visual={<Meter value={battery.soc} max={100} tone={looksLow(battery.soc) ? "low" : "ok"} />}
         note={[mode === "discharging" ? msg("inverter.discharging", { power: kw.format(battery.w! / 1000) }) : mode === "charging" ? msg("inverter.charging", { power: kw.format(-battery.w! / 1000) }) : mode === "idle" ? msg("inverter.standby") : msg("inverter.unknownPower"), battery.tempC != null ? `${k0.format(battery.tempC)}\u00a0°C` : null].filter(Boolean).join(" · ")} />
       <Vital icon="temp" label={msg("common.inverter")}
         value={temperature == null ? "—" : <Value v={k0.format(temperature)} unit="°C" />}

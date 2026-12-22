@@ -18,7 +18,7 @@ export default defineConfig({
   retries: 0,
   use: { baseURL: `http://127.0.0.1:${PORT}`, channel: "chrome", ...devices["Pixel 7"], locale: "uk-UA", timezoneId: "Europe/Kyiv" },
   webServer: [
-    server(`node mock/dev.mjs --port ${PORT}`, `http://127.0.0.1:${PORT}/`),
+    server(`node mock/dev.ts --port ${PORT}`, `http://127.0.0.1:${PORT}/`),
     server(`npm run build && npm run preview -- --port ${PREVIEW_PORT}`, PREVIEW_URL),
   ],
 });

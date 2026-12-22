@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Live building backup-power monitor for a Deye station — Vite + Preact + a Cloudflare Durable Object",
   "scripts": {
-    "dev": "node mock/dev.mjs",
+    "dev": "node mock/dev.ts",
     "build": "cf build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
@@ -18,7 +18,6 @@
     "tail": "cf observability tail --worker deyecloud-building",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings",
-    "mock": "node mock/server.mjs",
     "e2e": "playwright test",
     "backup": "node scripts/backup.ts"
   },

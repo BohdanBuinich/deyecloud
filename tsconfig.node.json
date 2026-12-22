@@ -8,14 +8,12 @@
       "vite/client",
       "node"
     ],
-    "allowImportingTsExtensions": true,
-    "allowJs": true
+    "allowImportingTsExtensions": true
   },
   "include": [
     "vite.config.ts",
     "vitest.config.ts",
     "cloudflare.config.ts",
-    
     "tools",
     "mock",
     "scripts"

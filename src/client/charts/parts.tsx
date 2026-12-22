@@ -1,6 +1,7 @@
 /* Pieces around the plots: the energy readout, the legend, the data table toggle. */
 import type { ComponentChildren } from "preact";
 import { useI18n } from "../i18n/useI18n";
+import { batteryIcon } from "../ui/battery";
 import { Icon } from "../ui/Icon";
 import { Delta, Pill, SplitBar } from "../ui/Measure";
 
@@ -27,7 +28,7 @@ export function EnergyReadout({ title, aside, grid, batt, none, fmt }: {
 /** Charge at the end of the slot, and how it moved during the slot. */
 export function SocPill({ from, to }: { from: number | null; to: number | null }) {
   if (to == null) return null;
-  return <Pill icon={to < 25 ? "batteryLow" : "battery"}><b className="num">{Math.round(to)}%</b><Delta n={Math.round(to) - Math.round(from ?? to)} /></Pill>;
+  return <Pill icon={batteryIcon(to)}><b className="num">{Math.round(to)}%</b><Delta n={Math.round(to) - Math.round(from ?? to)} /></Pill>;
 }
 
 /** Hours without mains in the slot. */

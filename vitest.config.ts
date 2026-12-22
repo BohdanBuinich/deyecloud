@@ -3,10 +3,14 @@
    ui     — components in happy-dom with Testing Library.
    worker — the Worker and the station object in the Workers runtime, against the mock Deye. */
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { defineConfig } from "vitest/config";
 import { clientReportLimit, runtime } from "./cloudflare.config.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
+/** The mock runs inside the Workers runtime, which takes JavaScript. */
+const mockDeye = stripTypeScriptTypes(readFileSync("mock/deye.ts", "utf8"));
 const define = { __APP_BUILD__: JSON.stringify("test") };
 const client = { plugins: [precompiledMessages(MESSAGE_TABLES)], oxc: { jsx: { runtime: "automatic" as const, importSource: "preact" } } };
 
@@ -52,7 +56,7 @@ export default defineConfig({
               TELEGRAM_BUILDING_WEBHOOK_SECRET: "hook-secret",
             },
             outboundService: "deye",
-            workers: [{ name: "deye", modulesRoot: "./mock", modules: [{ type: "ESModule", path: "./mock/worker.mjs" }, { type: "ESModule", path: "./mock/deye.mjs" }] }],
+            workers: [{ name: "deye", modules: [{ type: "ESModule", path: "deye.mjs", contents: mockDeye }] }],
           },
         })],
         test: {

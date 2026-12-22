@@ -2,7 +2,11 @@
    the browser tests. It answers the calls the station makes with one made-up building:
    a three-phase hybrid inverter, a 60 kWh battery, mains off 06:00–08:00 and 18:00–22:00
    Kyiv time (MOCK_OUTAGES changes that), readings published every 3 minutes. Everything
-   is a function of time, so any two answers agree. Plain JavaScript: it runs as a Worker and under Node. */
+   is a function of time, so any two answers agree.
+   It runs under Node and, with its types stripped, as a Worker. */
+
+interface Reading { at: number; soc: number; use: number; batt: number; grid: number; volts: number }
+type Body = Record<string, string | number | undefined>;
 
 const STEP_S = 180;
 const CAP_KWH = 60;
@@ -13,15 +17,15 @@ const MOCK_TOKEN = "mock-token";
 // Built once: a formatter costs milliseconds to build, and a day of history asks hundreds of times.
 const HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" });
 const DAY = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE });
-const hourAt = (ts) => Number(HOUR.format(ts * 1000));
+const hourAt = (ts: number) => Number(HOUR.format(ts * 1000));
 /* Hours without mains, Kyiv time. Under Node, MOCK_OUTAGES replaces them (e.g. "0-3,18-22")
    to see an outage on screen at any hour. */
-const OUTAGES = (globalThis.process?.env?.MOCK_OUTAGES ?? "6-8,18-22").split(",").map((r) => r.split("-").map(Number));
-const offMains = (ts) => { const h = hourAt(ts); return OUTAGES.some(([from, to]) => h >= from && h < to); };
-const loadW = (ts) => Math.round(900 + 500 * Math.sin(ts / 5400) + 200 * Math.sin(ts / 700));
+const OUTAGES = (globalThis.process?.env.MOCK_OUTAGES ?? "6-8,18-22").split(",").map((r) => r.split("-").map(Number));
+const offMains = (ts: number) => { const h = hourAt(ts); return OUTAGES.some(([from, to]) => h >= from && h < to); };
+const loadW = (ts: number) => Math.round(900 + 500 * Math.sin(ts / 5400) + 200 * Math.sin(ts / 700));
 
 /** Battery charge (%) at `ts`, simulated from 24 h before in 3-minute steps. */
-function socAt(ts) {
+function socAt(ts: number): number {
   let soc = 80;
   for (let t = ts - 86_400; t < ts; t += STEP_S) {
     const kwh = offMains(t) ? -loadW(t) * STEP_S / 3.6e6 : soc < 100 ? 5000 * STEP_S / 3.6e6 : 0;
@@ -31,29 +35,29 @@ function socAt(ts) {
 }
 
 /** The reading Deye would publish at `ts`. */
-function reading(ts) {
+function reading(ts: number): Reading {
   const at = Math.floor(ts / STEP_S) * STEP_S;
   const off = offMains(at), soc = socAt(at), use = loadW(at);
   const batt = off ? use : soc < 100 ? -5000 : 0;
   return { at, soc, use, batt, grid: off ? 0 : use - batt, volts: off ? 0 : 230 };
 }
 
-const ok = (body) => Response.json({ success: true, code: "1000000", msg: "success", ...body });
+const ok = (body: object) => Response.json({ success: true, code: "1000000", msg: "success", ...body });
 
-function alertHistory(body, now) {
+function alertHistory(body: Body, now: number) {
   const day = DAY.format(now * 1000);
   const start = Date.parse(`${day}T17:00:00Z`) / 1000 - 86_400;
   const resolved = {
     alertId: `mock-${start}`, deviceSn: MOCK_SN, alertName: "F13 Change of working mode",
     alertStartTime: start, alertEndTime: start + 180, status: 2, level: 1, impact: 0,
   };
-  const inRange = start >= (body.startTimestamp ?? 0) && start <= (body.endTimestamp ?? now);
+  const inRange = start >= Number(body.startTimestamp ?? 0) && start <= Number(body.endTimestamp ?? now);
   return ok({ total: Number(inRange), stationAlertItems: inRange && (body.page ?? 1) === 1 ? [resolved] : [] });
 }
 
-function devicePoints(r) {
-  const p = (key, value, unit = "") => ({ key, value: String(value), unit });
-  const phase = (w) => Math.round(w / 3);
+function devicePoints(r: Reading) {
+  const p = (key: string, value: string | number, unit = "") => ({ key, value: String(value), unit });
+  const phase = (w: number) => Math.round(w / 3);
   return [
     p("RatedPower", 12000, "W"), p("SOC", r.soc, "%"), p("BMSSOC", r.soc, "%"), p("BatteryPower", r.batt, "W"),
     p("BatteryVoltage", 52.4, "V"), p("BatteryCurrent", Math.round(r.batt / 52.4), "A"), p("BatteryRatedCapacity", 1170, "AH"),
@@ -66,9 +70,9 @@ function devicePoints(r) {
   ];
 }
 
-const dayOf = (ts) => DAY.format(ts * 1000);
+const dayOf = (ts: number) => DAY.format(ts * 1000);
 
-function history(body, now) {
+function history(body: Body, now: number) {
   if (body.granularity === 1) {
     const day = String(body.startAt);
     const items = [];
@@ -89,10 +93,10 @@ function history(body, now) {
 }
 
 /** Answers one Deye API request. `now` is unix seconds. */
-export async function handleDeye(request, now = Math.floor(Date.now() / 1000)) {
+export async function handleDeye(request: Request, now = Math.floor(Date.now() / 1000)): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/v1\.0/, "");
-  const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
+  const body = (request.method === "POST" ? await request.json().catch(() => ({})) : {}) as Body;
   if (path === "/account/token") return ok({ accessToken: MOCK_TOKEN, expiresIn: 5_184_000 });
   if (request.headers.get("Authorization") !== `Bearer ${MOCK_TOKEN}`) return Response.json({ success: false, code: "2101019", msg: "token invalid" });
   const r = reading(now);
@@ -113,3 +117,6 @@ export async function handleDeye(request, now = Math.floor(Date.now() / 1000)) {
       return Response.json({ success: false, code: "404", msg: `mock has no ${path}` }, { status: 404 });
   }
 }
+
+/** The mock as a Worker, for the Workers-runtime tests. */
+export default { fetch: (request: Request) => handleDeye(request) };

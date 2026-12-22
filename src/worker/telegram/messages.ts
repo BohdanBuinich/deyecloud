@@ -56,7 +56,7 @@ export function privateStatusMessage(view: TelegramView, status: TelegramStatus 
   const title = view === "status" ? "⚡ Резервне живлення будинку" : "🔋 Акумулятор будинку";
   if (status?.observedAt == null) return `*${title}*\n\n${copy.unavailable}`;
   const lines = [chargeLine(status)];
-  if (status.freshness === "stale") lines.unshift("🕒 Дані застаріли");
+  if (status.freshness === "stale") lines.unshift(`🕒 ${copy.stale}`);
   if (status.freshness === "current" && view === "status") {
     lines.unshift(status.grid == null ? "⚪ Стан мережі невідомий" : status.grid ? "🟢 Мережеве живлення є" : "🟠 Мережевого живлення немає");
   }
