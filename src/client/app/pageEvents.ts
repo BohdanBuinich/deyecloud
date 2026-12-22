@@ -3,7 +3,7 @@
 type PageEvent = "visibilitychange" | "pageshow" | "focus" | "online" | "offline" | "pagehide";
 
 /** Everything after which an open page may show old data. */
-export const RESUME_EVENTS: readonly PageEvent[] = ["visibilitychange", "pageshow", "focus", "online"];
+const RESUME_EVENTS: readonly PageEvent[] = ["visibilitychange", "pageshow", "focus", "online"];
 
 /** Calls `handler` at each of the events; returns how to stop. */
 export function onPage(events: readonly PageEvent[], handler: () => void): () => void {

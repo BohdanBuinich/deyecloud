@@ -10,7 +10,6 @@ import { Status } from "./status";
 
 export const LIVE_PATH = "/api/live";
 export const STATUS_PATH = "/api/status";
-const PROTOCOL = 3;
 export const PING = "ping";
 export const PONG = "pong";
 
@@ -29,17 +28,16 @@ export type Resync = v.InferOutput<typeof Resync>;
 
 export interface Holding { date: string | null; after: number | null }
 
-/** Query string for the socket and the HTTP fallback. */
+/** Query string for the socket and for asking over HTTP. */
 export function holdingQuery({ date, after }: Holding): string {
-  const q = new URLSearchParams({ v: String(PROTOCOL) });
+  const q = new URLSearchParams();
   if (date) q.set("date", date);
   if (date && after != null) q.set("after", String(after));
-  return `?${q}`;
+  return q.size ? `?${q}` : "";
 }
 
-/** What the page holds, from its query; null for a page of an older protocol. */
-export function parseHolding(url: URL): Holding | null {
-  if (url.searchParams.get("v") !== String(PROTOCOL)) return null;
+/** What the page holds, from its query. */
+export function parseHolding(url: URL): Holding {
   const date = url.searchParams.get("date");
   const after = Number(url.searchParams.get("after"));
   const day = date && v.is(DayDate, date) ? date : null;

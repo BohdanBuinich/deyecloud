@@ -30,16 +30,12 @@ export class LiveHub {
   accept(request: Request): Response {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "upgrade required" }, 426);
     if (!sameSite(request)) return json({ error: "forbidden" }, 403);
-    // A page of the old protocol: refusing makes it fall back to HTTP, whose answers name
-    // the new build, and it reloads.
-    const holding = parseHolding(new URL(request.url));
-    if (!holding) return json({ error: "reload" }, 426);
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return json({ error: "busy" }, 503, { "Retry-After": "60" });
     const [client, server] = Object.values(new WebSocketPair());
     const now = this.now();
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ resyncAt: now, windowAt: now, count: 0 } satisfies Attachment);
-    server.send(JSON.stringify(this.view.sync(now, this.view.since(now, holding))));
+    server.send(JSON.stringify(this.view.sync(now, this.view.since(now, parseHolding(new URL(request.url))))));
     return new Response(null, { status: 101, webSocket: client });
   }
 

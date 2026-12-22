@@ -37,7 +37,7 @@ Use `npm run tail` for logs. The deploy command updates the supplied secrets and
 
 ### Roll back
 
-A release may change the storage, and an older build then finds tables and columns missing. The latest changes are migrations 6 and 7 in [`schema.ts`](src/worker/station/storage/schema.ts). Migration 6 replaces the table of wrong PINs and drops four unused columns; 7 only adds storage for pauses in calling Deye. A build from before them still collects and serves residents on the upgraded storage, but the operator cannot sign in. Fix forward when you can; roll back to restore the public screens.
+A release may change the storage ([`schema.ts`](src/worker/station/storage/schema.ts)), and an older build may then miss a table or column. The latest change, version 8, only drops a column that no build in use reads, so rolling back across it is safe for builds from `06dcb57` on.
 
 1. `npx cf workers deployments list --worker deyecloud-building` lists recent deployments and their version ids.
 2. `npx cf workers deployments create --worker deyecloud-building --strategy percentage --versions '[{"version_id":"<previous id>","percentage":100}]'` sends all traffic back to that version.
@@ -82,8 +82,6 @@ All of these need the operator session cookie from `POST /api/login`.
 | `POST /api/_logout_all` | Signs every device out. |
 
 `GET /api/ping` needs no session: it answers 200 while collection works and 503 with the problems' kinds (`collection`, `frozen`, `stalled`) when it does not. Point a free outside uptime monitor at it every 5 minutes; it is the only check that notices a station whose alarm stopped, and it costs about 300 requests a day.
-
-If Deye answers with a non-JSON CDN block, `DEYE_RELAY_URL` can point to an HTTPS relay you control ([`scripts/relay.ts`](scripts/relay.ts)). It forwards only the calls the Worker makes, never a control command. Do not use a third-party relay.
 
 ## Optional Telegram bot
 

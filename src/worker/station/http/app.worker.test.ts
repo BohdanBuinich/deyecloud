@@ -12,7 +12,7 @@ const login = (pin: string, address: string) =>
 describe("public API", () => {
   it("answers status with the part of today the page lacks", async () => {
     const date = dayAt(Date.now() / 1000, "Europe/Kyiv"), after = Math.floor(Date.now() / 1000);
-    const res = await call(`/api/status?v=3&date=${date}&after=${after}`);
+    const res = await call(`/api/status?date=${date}&after=${after}`);
     expect(res.headers.get(BUILD_HEADER)).toBe("test");
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect(await res.json()).toMatchObject({ t: "sync", day: { date, since: after } });

@@ -7,7 +7,7 @@ import type { HourSlots } from "../../shared/siteTime";
 /** Energy used (kWh), by where it came from. */
 interface Energy { grid: number; batt: number }
 
-export interface Hour extends Energy {
+interface Hour extends Energy {
   from: number;
   to: number;
   future: boolean;
@@ -18,7 +18,7 @@ export interface Hour extends Energy {
   socTo: number | null;
 }
 
-export interface Outage {
+interface Outage {
   from: number;
   to: number;
   minutes: number;

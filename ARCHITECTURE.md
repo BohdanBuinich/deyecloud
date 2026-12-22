@@ -73,7 +73,7 @@ Periodic work is a row in the `jobs` table with its next run time and state.
 
 ## Storage
 
-All tables live in the object's SQLite database and are created by ordered migrations.
+All tables live in the object's SQLite database and are created from one schema; a later change to it comes with one upgrade step.
 
 | Table | Contents |
 | --- | --- |
@@ -84,7 +84,7 @@ All tables live in the object's SQLite database and are created by ordered migra
 | `reading`, `health`, `live_status` | The latest building reading; collection health and caches; the status pages are sent. |
 | `jobs` | Periodic work. |
 | `deye_pauses` | Deye paths left alone after failures. |
-| `deye_auth`, `auth`, `pin_failures`, `settings` | Deye token, sign-in backoff and relay use; session epoch; wrong PINs, each with its time and hashed client; operator settings. |
+| `deye_auth`, `auth`, `pin_failures`, `settings` | Deye token, sign-in backoff; session epoch; wrong PINs, each with its time and hashed client; operator settings. |
 | `alert_state`, `alert_outbox` | Alert baselines and the collection problems already reported; pending and recent Telegram deliveries (kept 180 days). |
 
 The database is bound to its station and time zone; a mismatch fails every request. Imports fill gaps without replacing stored readings and rebuild grid state from the earliest imported sample.
@@ -93,12 +93,12 @@ The database is bound to its station and time zone; a mismatch fails every reque
 
 The wire format lives in [`src/shared/contract/`](src/shared/contract/) and is version 3. Every message from the station is one shape, a `sync`: the server's build and time, the status, and optionally a day patch. A patch carries today's samples from a given second on (`since`), or the whole day (`since: null`), as columns with one time base, plus today's grid spans and totals.
 
-- **Connect.** `GET /api/live?v=3&date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, pages of another protocol 426 (they ask over HTTP, whose answer names the new build), and past 300 open sockets 503 with `Retry-After`.
+- **Connect.** `GET /api/live?date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, and past 300 open sockets 503 with `Retry-After`.
 - **Collection.** After each collection every socket gets one `sync` with the samples since the newest one the station held before; after a day change or an import, the whole day.
 - **Resync.** A page that cannot apply a patch (another day, a gap) sends `resync` with what it holds. A second resync within 10 s gets the status only; more than 30 messages a minute closes the socket with 1008.
 - **Status row.** The status is cached in memory and in the `live_status` row, so a connect after hibernation reads one row instead of rebuilding it.
 
-It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status?v=3&date=…&after=…` returns the same `sync` over plain HTTP.
+It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status?date=…&after=…` returns the same `sync` over plain HTTP.
 
 The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)) keeps the status and today in signals and needs no session:
 - **First paint.** It shows the data saved on the device at once.
@@ -142,7 +142,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/index.ts`](src/worker/index.ts) | Worker: routing, cron watchdog, exports `Station`. |
 | [`src/worker/station/Station.ts`](src/worker/station/Station.ts) | The Durable Object shell: storage, alarm, WebSockets. |
 | [`src/worker/station/collection/`](src/worker/station/collection/) | One collection cycle (`collector.ts`): asking Deye (`fetch.ts`), combining its sources (`observation.ts`), storing the result (`store.ts`). |
-| [`src/worker/station/storage/`](src/worker/station/storage/) | The SQL interface, the schema and its migrations, and the only writers of `samples` and `daily`. |
+| [`src/worker/station/storage/`](src/worker/station/storage/) | The SQL interface, the schema and its upgrades, and the only writers of `samples` and `daily`. |
 | [`src/worker/station/grid/`](src/worker/station/grid/) | Whether mains is there: stored spans and outage minutes (`spans.ts`), the state now (`power.ts`), losses and returns (`events.ts`). |
 | [`src/worker/station/device/`](src/worker/station/device/) | The inverter: latest snapshot, trends, battery channels, voltage at mid charge, battery settings. |
 | [`src/worker/station/jobs/`](src/worker/station/jobs/) | The job runner and each job. |
@@ -150,7 +150,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono): one module each for the public, sign-in, operator and maintenance routes; request validation, sessions, PIN guard. |
 | [`src/worker/station/live/`](src/worker/station/live/) | The status and day patches (`view.ts`); the sockets (`hub.ts`). |
 | [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`), when to alert about them (`alerts.ts`) and Telegram delivery (`outbox.ts`). |
-| [`src/worker/deye/`](src/worker/deye/) | Deye client: transport and relay, pauses, login, and one module each for the station, the inverter and the history. |
+| [`src/worker/deye/`](src/worker/deye/) | Deye client: transport, pauses, login, and one module each for the station, the inverter and the history. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
 | [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, the server's clock, the operator role. |
 | [`src/client/app/`](src/client/app/) | The page itself: routes, device storage, page events, service worker, version check, browser reports. |
@@ -161,7 +161,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/sw.ts`](src/sw.ts) | Service worker: pages from the network, precache offline. |
 | [`src/shared/contract/`](src/shared/contract/) | Everything the station and pages exchange: types, and valibot schemas for what is validated. |
 | [`src/shared/`](src/shared/) | What both the station and the page use: power calculations, freshness, calendar, configuration rules, common locale catalogs. |
-| [`scripts/`](scripts/) | Deploy, backup, Telegram setup and the Deye relay, on the Worker's own rules and names. |
+| [`scripts/`](scripts/) | Deploy, backup, and Telegram setup, on the Worker's own rules and names. |
 | [`mock/`](mock/) | A mock Deye API for development and tests. |
 
 ## Forecast

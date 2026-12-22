@@ -21,5 +21,3 @@ export function storeOver(area: () => Pick<Storage, "getItem" | "setItem" | "rem
 
 /** Kept between visits. */
 export const device = storeOver(() => window.localStorage);
-/** Kept while this tab is open. */
-export const tab = storeOver(() => window.sessionStorage);

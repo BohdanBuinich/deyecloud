@@ -19,9 +19,8 @@ export function publicRoutes({ sql, env, zone, now, deye, view, hub, telegram }:
     .get("/api/live", (c) => hub.accept(c.req.raw))
 
     .get("/api/status", (c) => {
-      const holding = parseHolding(new URL(c.req.url)) ?? { date: null, after: null };
       const at = now();
-      return c.json(view.sync(at, view.since(at, holding)));
+      return c.json(view.sync(at, view.since(at, parseHolding(new URL(c.req.url)))));
     })
 
     .get("/api/history", query(HistoryQuery), (c) => {

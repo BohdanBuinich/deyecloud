@@ -95,8 +95,7 @@ export class DeyeLogin {
       this.sql.run("UPDATE deye_auth SET token = ?, expires_at = ?, issued_at = ?", token, now + (expiresIn || TOKEN_TTL_S), now);
       return token;
     } catch (error) {
-      // The relay refusing says nothing about the credentials.
-      if (!(error instanceof DeyeRefusal) || error.code === "relay") throw error;
+      if (!(error instanceof DeyeRefusal)) throw error;
       const msg = error.reason || error.code || `HTTP ${error.status}`;
       this.recordFailure(msg);
       throw new DeyeHold(`Deye login failed: ${msg}`, this.status().holdUntil!);

@@ -5,7 +5,7 @@ const hero = /Світло є|Світла немає/;
 test("shows the building's state over the live socket, without polling", async ({ page }) => {
   const statusCalls: string[] = [];
   page.on("request", (r) => { if (r.url().includes("/api/status")) statusCalls.push(r.url()); });
-  const socket = page.waitForEvent("websocket", (ws) => ws.url().includes("/api/live?v=3"));
+  const socket = page.waitForEvent("websocket", (ws) => ws.url().includes("/api/live"));
   await page.goto("/");
   await socket;
   await expect(page.getByText(hero)).toBeVisible();
@@ -16,7 +16,7 @@ test("shows the building's state over the live socket, without polling", async (
 
 test("falls back to HTTP when the socket is refused", async ({ page }) => {
   await page.routeWebSocket(/\/api\/live/, (ws) => ws.close());
-  const status = page.waitForRequest((r) => r.url().includes("/api/status?v=3"));
+  const status = page.waitForRequest((r) => r.url().includes("/api/status"));
   await page.goto("/");
   await status;
   await expect(page.getByText(hero)).toBeVisible();

@@ -6,7 +6,7 @@ import { Deye, type DeyeConfig } from "./client";
 import { DeyeHold, DeyeRefusal, DeyeUnavailable } from "./errors";
 
 const cfg: DeyeConfig = {
-  baseUrl: "https://deye.test/v1.0", appId: "app", appSecret: "secret", email: "a@b.c", password: "pw", relay: null, stationId: 7,
+  baseUrl: "https://deye.test/v1.0", appId: "app", appSecret: "secret", email: "a@b.c", password: "pw", stationId: 7,
 };
 const NOW = 1_797_000_000;
 /** Any answer, as it came. */
@@ -120,20 +120,6 @@ describe("Deye client", () => {
     const f = fakeFetch(() => json({ success: false, msg: "server busy" }, 500));
     await expect(new Deye(cfg, sql, { fetch: f, now: () => NOW }).call("/station/latest", {}, Any)).rejects.toThrow("Deye /station/latest HTTP 500: server busy");
     expect(f.mock.calls.some(([u]) => urlOf(u).includes("/account/token"))).toBe(false);
-  });
-
-  it("switches to the relay after a CDN block and stays on it", async () => {
-    const sql = freshStation();
-    sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", NOW + 9e6, NOW - 60);
-    const f = fakeFetch((url) => url.startsWith("https://relay.test")
-      ? json({ success: true, via: "relay" })
-      : new Response("<html><title>Blocked</title></html>", { status: 403, headers: { "content-type": "text/html" } }));
-    const deye = new Deye({ ...cfg, relay: { url: "https://relay.test/", key: "k" } }, sql, { fetch: f, now: () => NOW });
-    expect(await deye.call("/a", {}, Any)).toMatchObject({ via: "relay" });
-    expect(await deye.call("/b", {}, Any)).toMatchObject({ via: "relay" });
-    expect(f.mock.calls.map(([u]) => urlOf(u))).toEqual(["https://deye.test/v1.0/a", "https://relay.test/a", "https://relay.test/b"]);
-    const relayHeaders = f.mock.calls[1][1]!.headers as Record<string, string>;
-    expect(relayHeaders["x-relay-key"]).toBe("k");
   });
 
   it("reports a non-JSON answer without its body in the message", async () => {

@@ -33,8 +33,8 @@ describe("Free-plan cost of pages", () => {
     const results = {
       collection: await cost(() => runDurableObjectAlarm(stationStub())),
       connectWhole: await cost(async () => { const s = await openSocket(); await s.next(); s.ws.close(); }),
-      connectHolding: await cost(async () => { const s = await openSocket(`?v=3&date=${date}&after=${after}`); await s.next(); s.ws.close(); }),
-      statusHolding: await cost(() => call(`/api/status?v=3&date=${date}&after=${after}`).then((r) => r.text())),
+      connectHolding: await cost(async () => { const s = await openSocket(`?date=${date}&after=${after}`); await s.next(); s.ws.close(); }),
+      statusHolding: await cost(() => call(`/api/status?date=${date}&after=${after}`).then((r) => r.text())),
     };
     console.log(JSON.stringify(results));
     expect(results.connectHolding.read).toBeLessThan(50);
