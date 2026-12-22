@@ -24,6 +24,8 @@ export const en: Record<keyof typeof uk, string> = {
   "app.noNewReadings": "No new readings yet",
   "app.offline": "Cannot reach the server.",
   "app.offlineCached": " Showing the last readings while we retry.",
+  "app.outdated": "A new version is out.",
+  "app.update": "Update",
   "app.offlineToast": "Cannot reach the server",
   "app.refreshA11y": "Last reading: {age}{suffix}. Refresh",
   "app.refreshed": "Readings refreshed",

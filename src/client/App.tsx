@@ -3,6 +3,7 @@
 import { useEffect } from "preact/hooks";
 import { postLogout } from "./api/endpoints";
 import { TABS, useRoute } from "./app/router";
+import { loadCurrent } from "./app/update";
 import { nowState } from "./domain/now";
 import { HistoryScreen } from "./features/history/HistoryScreen";
 import { NowScreen } from "./features/now/NowScreen";
@@ -47,7 +48,7 @@ export default function App() {
   function screen() {
     switch (tab) {
       case "now": return <NowScreen s={state} now={now} day={day} onRetry={() => station.retryNow()}
-        pending={status ? null : conn === "offline" || conn === "connecting" ? conn : null} />;
+        pending={status ? null : conn === "offline" ? conn : conn === "connecting" || conn === "outdated" ? "connecting" : null} />;
       case "history": return <HistoryScreen now={now} today={day} />;
       case "inverter": return role.value === "operator" ? <InverterScreen now={now} onLogout={() => void signOut()} /> : <PinScreen onDone={signedIn} />;
     }
@@ -57,6 +58,9 @@ export default function App() {
     <div className="app">
       <AppBar tab={tab} go={go} status={status} state={state} now={now} offline={offline} />
       <main className="screen" key={tab}>
+        {conn === "outdated" && (
+          <Notice icon="refresh" role="status"><b>{msg("app.outdated")}</b> <button type="button" className="btn-link" onClick={() => void loadCurrent()}>{msg("app.update")}</button></Notice>
+        )}
         {offline && status && tab !== "inverter" && (
           <Notice tone="stale" icon="offline" role="status"><b>{msg("app.offline")}</b>{msg("app.offlineCached")}</Notice>
         )}

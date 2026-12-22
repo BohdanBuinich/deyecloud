@@ -22,6 +22,8 @@ export const uk = {
   "app.noNewReadings": "Нових даних поки немає",
   "app.offline": "Немає зв’язку із сервером.",
   "app.offlineCached": " Показано останні отримані дані, повторюємо запит.",
+  "app.outdated": "Вийшла нова версія.",
+  "app.update": "Оновити",
   "app.offlineToast": "Немає зв’язку із сервером",
   "app.refreshA11y": "Останнє вимірювання: {age}{suffix}. Оновити",
   "app.refreshed": "Дані оновлено",

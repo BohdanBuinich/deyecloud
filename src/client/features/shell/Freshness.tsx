@@ -1,5 +1,6 @@
 /* How old the reading on screen is; a press asks for a newer one. */
 import { useState } from "preact/hooks";
+import { loadCurrent } from "../../app/update";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { station } from "../../state/station";
@@ -13,6 +14,7 @@ export function Freshness({ state, now, offline }: { state: NowState; now: numbe
 
   async function refresh() {
     if (refreshing) return;
+    if (station.conn.value === "outdated") return loadCurrent();
     setRefreshing(true);
     const result = await station.refresh().finally(() => setRefreshing(false));
     toast(RESULT[result], { tone: result === "failed" ? "low" : "ok" });

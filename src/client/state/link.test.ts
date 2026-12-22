@@ -75,6 +75,22 @@ describe("StationLink: first data", () => {
     expect(deps.onSkew).toHaveBeenCalledWith("b2");
   });
 
+  it("tells the updater about another build even when it cannot read that build's messages", () => {
+    const { link, deps, last } = setup({ status: status(50), day: null });
+    last().receive(sync(status(60)));
+    last().receive({ t: "sync", build: "b2", something: "new" });
+    expect(deps.onSkew).toHaveBeenCalledWith("b2");
+    expect(link.conn.value).toBe("outdated");
+    expect(link.status.value?.reading?.soc).toBe(60);
+  });
+
+  it("does not call a station it cannot read unreachable", async () => {
+    const { link, last } = setup(null, () => Promise.resolve({ t: "sync", build: "b2", something: "new" }));
+    last().drop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(link.conn.value).toBe("outdated");
+  });
+
   it("ignores and reports a message that does not match the contract", () => {
     const { link, events, last } = setup();
     last().receive({ t: "sync", build: BUILD, serverTime: "soon", status: status(60) });

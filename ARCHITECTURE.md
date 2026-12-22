@@ -109,7 +109,7 @@ The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)
 
 ## Deploys and outdated pages
 
-- **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station sends it in `X-App-Build` on every `/api` answer and in every `sync`. A page that sees another build reloads once per server build; the guard is in `sessionStorage`, so it cannot loop.
+- **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station sends it in `X-App-Build` on every `/api` answer and in every `sync`. A page that sees another build reloads once per server build; the guard is in `sessionStorage`, so it cannot loop. A page that still cannot read the station's answers says that a new version is out; its **Оновити** button removes the service worker and loads the app from the network.
 - **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the precached shell only when the network fails, answers with a server error or takes over 3 s. An online launch therefore always runs the current app.
 - **Unknown API paths** answer 404 before the session check, so an outdated page never takes a removed endpoint for a lost session.
 

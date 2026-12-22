@@ -30,6 +30,13 @@ let check: (server: string | null) => void = () => {};
 /** Called with the server's build wherever one arrives. A no-op until installed. */
 export const checkBuild = (server: string | null): void => check(server);
 
+/** Loads the current app past the service worker, whose saved copy may be the outdated one. */
+export async function loadCurrent(): Promise<void> {
+  const workers = await navigator.serviceWorker?.getRegistrations().catch(() => []) ?? [];
+  await Promise.allSettled(workers.map((worker) => worker.unregister()));
+  location.reload();
+}
+
 const thisPage: UpdaterDeps = { own: BUILD, store: tab, reload: () => location.reload(), report };
 
 export function installUpdater(deps = thisPage): void {

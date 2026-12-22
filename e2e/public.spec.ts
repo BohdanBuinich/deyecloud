@@ -22,6 +22,17 @@ test("falls back to HTTP when the socket is refused", async ({ page }) => {
   await expect(page.getByText(hero)).toBeVisible();
 });
 
+test("a page the server has outgrown says so, and its button loads the current one", async ({ page }) => {
+  await page.routeWebSocket(/\/api\/live/, (ws) => ws.close());
+  await page.route(/\/api\/status/, (route) => route.fulfill({ json: { t: "sync", build: "newer", something: "new" } }));
+  await page.goto("/");
+  await expect(page.getByText("Вийшла нова версія")).toBeVisible();
+  await expect(page.getByText("Немає зв’язку")).toHaveCount(0);
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Оновити" , exact: true }).click();
+  await expect(page.getByText(hero)).toBeVisible();
+});
+
 test("a returning page shows its saved day at once and asks only for what it lacks", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(hero)).toBeVisible();
