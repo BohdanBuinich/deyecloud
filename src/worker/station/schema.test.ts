@@ -8,19 +8,15 @@ const tables = (sql: ReturnType<typeof station>) =>
 describe("migrate", () => {
   it("creates the station's tables", () => {
     expect(tables(station())).toEqual(["alert_outbox", "alert_state", "auth", "daily", "device", "device_samples", "deye_auth",
-      "grid_spans", "health", "jobs", "live_status", "pin_guard", "reading", "samples", "schema_version", "settings", "station"]);
+      "grid_spans", "health", "jobs", "live_status", "pin_failures", "reading", "samples", "schema_version", "settings", "station"]);
   });
 
-  it("keeps every column the previous release reads, so a rollback runs on upgraded storage", () => {
+  it("drops the columns nothing reads", () => {
     const sql = station();
     const columns = (t: string) => sql.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name);
-    expect(columns("auth")).toEqual(expect.arrayContaining(["epoch", "pin_fails", "pin_next"]));
-    expect(columns("health")).toContain("energy");
-    expect(columns("alert_state")).toEqual(expect.arrayContaining(["battery_at", "battery_low", "faults"]));
-  });
-
-  it("only adds: no migration drops or renames", () => {
-    for (const m of MIGRATIONS) expect(m).not.toMatch(/\b(DROP|RENAME)\b/i);
+    expect(columns("auth")).toEqual(["id", "epoch"]);
+    expect(columns("health")).not.toContain("energy");
+    expect(columns("alert_state")).toEqual(["id", "battery_low", "faults", "ops"]);
   });
 
   it("upgrades storage of the first version and keeps its data", () => {

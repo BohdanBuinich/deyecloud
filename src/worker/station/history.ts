@@ -164,7 +164,7 @@ const PAGE = 2000;
 
 /** Every row of `table`, read a page at a time. */
 export function* exportRows(sql: Sql, table: Table): Generator<Record<string, any>> {
-  if (table === "settings") { yield sql.one("SELECT cap_kwh, low_soc, rate FROM settings")!; return; }
+  if (table === "settings") { yield sql.one("SELECT cap_kwh, low_soc, cutoff_soc, rate FROM settings")!; return; }
   if (table === "channels") {
     for (const r of sql.all<{ sn: string; channels: string }>("SELECT sn, channels FROM device WHERE channels != '{}' ORDER BY sn")) {
       yield { sn: r.sn, channels: JSON.parse(r.channels) };
@@ -242,7 +242,8 @@ export function importRows(sql: Sql, table: Table, rows: Record<string, unknown>
         const data = typeof r.data === "string" ? r.data : JSON.stringify(r.data ?? null);
         inserted += sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", text(r, "sn"), int(r, "ts"), data);
       } else if (table === "settings") {
-        inserted += sql.run("UPDATE settings SET cap_kwh = ?, low_soc = ?, rate = ?", num(r, "cap_kwh"), num(r, "low_soc") ?? 20, num(r, "rate"));
+        inserted += sql.run("UPDATE settings SET cap_kwh = ?, low_soc = ?, cutoff_soc = ?, rate = ?",
+          num(r, "cap_kwh"), num(r, "low_soc", true), num(r, "cutoff_soc"), num(r, "rate"));
       } else {
         const sn = text(r, "sn");
         const add = r.channels && typeof r.channels === "object" ? r.channels as Record<string, number> : {};

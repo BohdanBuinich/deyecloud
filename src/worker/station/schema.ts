@@ -1,10 +1,6 @@
 /* The station's tables, created by ordered migrations. `schema_version` counts the
    migrations applied (Durable Object storage refuses PRAGMA user_version); a new
-   migration is appended, never edited.
-
-   Migrations only add, so the previous release still runs on upgraded storage and a
-   rollback needs no restore. Columns that release reads stay until a later release
-   drops them: auth.pin_fails, auth.pin_next, health.energy, alert_state.battery_at. */
+   migration is appended, never edited. */
 import type { Sql } from "./sql";
 
 const one = "id INTEGER PRIMARY KEY CHECK (id = 1)";
@@ -80,6 +76,22 @@ export const MIGRATIONS: string[] = [
       AND json_extract(b.value, '$.key') IN ('BatteryVoltage', 'BMSVoltage') AND CAST(json_extract(b.value, '$.value') AS REAL) > 10
       AND EXISTS (SELECT 1 FROM json_each(d.data) AS s WHERE json_extract(s.value, '$.key') IN ('BMSSOC', 'SOC')
         AND CAST(json_extract(s.value, '$.value') AS REAL) BETWEEN 40 AND 60));
+  `,
+  `
+  -- Wrong PINs, one row each; \`client\` is a keyed hash of the address, never the address.
+  DROP TABLE pin_guard;
+  CREATE TABLE pin_failures (client TEXT NOT NULL, at INTEGER NOT NULL);
+  CREATE INDEX pin_failures_client ON pin_failures (client, at);
+  CREATE INDEX pin_failures_at ON pin_failures (at);
+
+  -- Columns nothing reads.
+  ALTER TABLE auth DROP COLUMN pin_fails;
+  ALTER TABLE auth DROP COLUMN pin_next;
+  ALTER TABLE health DROP COLUMN energy;
+  ALTER TABLE alert_state DROP COLUMN battery_at;
+
+  -- The kept status has the previous release's shape; the next collection builds it again.
+  DELETE FROM live_status;
   `,
 ];
 

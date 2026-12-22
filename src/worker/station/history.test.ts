@@ -16,13 +16,14 @@ describe("export and import", () => {
     importRows(a, "samples", [sample(DAY_START), sample(DAY_START + 60, 0)], ZONE, NOW);
     importRows(a, "daily", [{ day: "2026-01-05", gen: 0, use: 30, buy: 20, sell: 0, charge: 5, discharge: 4, outage_min: 120, known_min: 1440 }], ZONE, NOW);
     importRows(a, "device_samples", [{ sn: "SN1", ts: DAY_START, data: "[]" }], ZONE, NOW);
-    importRows(a, "settings", [{ cap_kwh: 15, low_soc: 25, rate: 4.3 }], ZONE, NOW);
+    importRows(a, "settings", [{ cap_kwh: 15, low_soc: 25, cutoff_soc: 12, rate: 4.3 }], ZONE, NOW);
     importRows(a, "channels", [{ sn: "SN1", channels: { 1: DAY_START } }], ZONE, NOW);
     const b = freshStation();
     for (const table of ["daily", "samples", "device_samples", "settings", "channels"] as const) importRows(b, table, [...exportRows(a, table)], ZONE, NOW);
     for (const table of ["samples", "daily", "device_samples", "settings", "channels"] as const) {
       expect([...exportRows(b, table)]).toEqual([...exportRows(a, table)]);
     }
+    expect([...exportRows(b, "settings")]).toEqual([{ cap_kwh: 15, low_soc: 25, cutoff_soc: 12, rate: 4.3 }]);
     expect([...exportRows(b, "daily")].find((d) => d.day === "2026-01-05")).toMatchObject({ outage_min: 120, known_min: 1440 });
   });
 

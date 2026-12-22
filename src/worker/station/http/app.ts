@@ -28,7 +28,7 @@ import type { LiveHub } from "../live/hub";
 import { readPatch, type StationView } from "../live/view";
 import { readSettings, updateSettings } from "../settings";
 import type { Sql } from "../sql";
-import { failed, succeeded, waitFor } from "./pinGuard";
+import { clearFailures, recordFailure, waitFor } from "./pinGuard";
 import { sameSecret } from "../../crypto";
 
 /** Deye device serials are short letters and digits. */
@@ -111,10 +111,10 @@ export function buildApp(deps: AppDeps) {
     }
     const body = await c.req.json<{ pin?: unknown }>().catch(() => null);
     if (typeof body?.pin !== "string" || !sameSecret(body.pin, env.APP_PIN)) {
-      const retryAfter = failed(sql, client, t);
+      const retryAfter = recordFailure(sql, client, t);
       return c.json({ ok: false, error: loginError.invalidPin, retryAfter }, 401);
     }
-    succeeded(sql, client);
+    clearFailures(sql, client);
     setCookie(c, COOKIE, await newSession(sql, env, t), { path: "/", httpOnly: true, secure: secure(c), sameSite: "Lax", maxAge: COOKIE_MAX_AGE });
     return c.json({ ok: true, session: { role: "operator" } });
   });
