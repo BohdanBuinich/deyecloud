@@ -3,9 +3,11 @@
 import type { PeriodItem } from "../domain/period";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
-import { useWidth } from "../hooks/useWidth";
-import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 import { DataTable, EnergyReadout, Legend, OutagePill } from "./parts";
+import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
+import { niceAxis } from "./scale";
+import { ScrubChart, type Slot } from "./ScrubChart";
+import { StackedBar } from "./StackedBar";
 
 function hasEnergy(o: PeriodItem | null): o is PeriodItem & { total: number } {
   return o?.total != null;
@@ -13,10 +15,10 @@ function hasEnergy(o: PeriodItem | null): o is PeriodItem & { total: number } {
 
 export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (PeriodItem | null)[] }) {
   const { t: msg, format: { monthShort, k0, k1, axisN } } = useI18n();
-  const [box, width] = useWidth<HTMLDivElement>(340);
-  const w = Math.max(280, width), roomy = w >= 560;
-  const n = items.length, x0 = 38, x1 = w - 4, slot = (x1 - x0) / n;
-  const top = 8, base = top + (roomy ? 200 : 128), h = base + 24;
+  const plot = usePlot(38);
+  const { box, w, x0, x1, roomy } = plot;
+  const n = items.length, slot = (x1 - x0) / n;
+  const top = 8, base = top + (roomy ? 200 : 128), h = base + LABELS_H;
 
   const real = items.filter(hasEnergy);
   const { max, step } = niceAxis(Math.max(1, ...real.map((o) => o.total)));
@@ -49,12 +51,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
       >
         {(sel) => (
           <>
-            {Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((v) => (
-              <g key={v}>
-                <line className={`grid-line${v ? "" : " is-base"}`} x1={x0} x2={x1} y1={y(v)} y2={y(v)} />
-                <text className="axis" x={x0 - 6} y={y(v) + 3.5} text-anchor="end">{axisN.format(v)}</text>
-              </g>
-            ))}
+            {Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((v) => <ValueLine key={v} plot={plot} y={y(v)} base={!v}>{axisN.format(v)}</ValueLine>)}
             {items.map((o, i) => hasEnergy(o) && (
               <g key={i} className={`bar-group${i === sel ? " is-sel" : ""}`}>
                 <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} grid={o.total - o.batt} batt={o.batt} />
@@ -62,7 +59,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
             ))}
             <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />
             <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">{msg("chart.averageShort")}{k0.format(avg)}</text>
-            {ticks.map(([i, t]) => <text key={i} className="axis" x={cx(i)} y={base + 17} text-anchor="middle">{t}</text>)}
+            {ticks.map(([i, t]) => <TimeLabel key={i} x={cx(i)} base={base}>{t}</TimeLabel>)}
           </>
         )}
       </ScrubChart>

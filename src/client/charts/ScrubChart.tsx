@@ -97,30 +97,3 @@ export function ScrubChart({ slots, initial, geo, label, readout, markers, child
     </figure>
   );
 }
-
-/** A bar with only its top end rounded (anchored to the baseline). */
-function barPath(x: number, y: number, w: number, h: number, r = 3): string {
-  if (h <= 0 || w <= 0) return "";
-  r = Math.min(r, h, w / 2);
-  return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
-}
-
-/** Grid part on the baseline, battery part on top, a 2 px surface gap between. */
-export function StackedBar({ x, w, base, scale, grid, batt }: { x: number; w: number; base: number; scale: (v: number) => number; grid: number; batt: number }) {
-  const g = grid > 0.02, b = batt > 0.02;
-  const yg = scale(grid), yt = scale(grid + batt);
-  return (
-    <>
-      {b && <path className="bar" data-tone="batt" d={barPath(x, yt, w, yg - yt - (g ? 2 : 0))} />}
-      {g && (b ? <rect className="bar" data-tone="ok" x={x} y={yg} width={w} height={base - yg} /> : <path className="bar" data-tone="ok" d={barPath(x, yg, w, base - yg)} />)}
-    </>
-  );
-}
-
-/** A "nice" axis maximum and step for values up to `top`, about four steps. */
-export function niceAxis(top: number): { max: number; step: number } {
-  const t = Math.max(top, 1e-9);
-  const mag = 10 ** Math.floor(Math.log10(t));
-  const step = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => t / s <= 4) ?? 10 * mag;
-  return { max: Math.ceil(t / step) * step, step };
-}

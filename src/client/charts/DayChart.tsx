@@ -7,25 +7,27 @@ import type { DayModel } from "../domain/day";
 import { hhmm } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
-import { useWidth } from "../hooks/useWidth";
-import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 import { chargePlot } from "./chargePlot";
 import { DataTable, EnergyReadout, Legend, SocPill } from "./parts";
+import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
+import { niceAxis } from "./scale";
+import { ScrubChart, type Slot } from "./ScrubChart";
+import { StackedBar } from "./StackedBar";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export function DayChart({ model, samples, slots: { starts, hours, end }, now }: { model: DayModel; samples: Sample[]; slots: HourSlots; now: number }) {
   const { t: msg, format: { kwh, axisN } } = useI18n();
   const uid = useId().replace(/:/g, "");
-  const [box, width] = useWidth<HTMLDivElement>(340);
+  const plot = usePlot(30);
+  const { box, w, x0, x1, roomy } = plot;
 
-  /* Geometry: the plot is drawn at the container's real width. */
-  const w = Math.max(280, width), roomy = w >= 560;
-  const n = starts.length, x0 = 30, x1 = w - 4, slot = (x1 - x0) / n;
+  /* Geometry. */
+  const n = starts.length, slot = (x1 - x0) / n;
   const socTop = 26, socH = roomy ? 76 : 48;
   const useTop = socTop + socH + 36, base = useTop + (roomy ? 132 : 76);
-  const h = base + 24;
-  const plots = [[socTop, socTop + socH], [useTop, base]] as [number, number][];
+  const h = base + LABELS_H;
+  const areas: [number, number][] = [[socTop, socTop + socH], [useTop, base]];
 
   const x = (t: number) => {
     if (t <= starts[0]) return x0;
@@ -62,7 +64,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
   return (
     <div ref={box} className="chart-box">
       <ScrubChart
-        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: plots }}
+        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: areas }}
         label={msg("day.chartA11y")}
         readout={(i) => {
           const o = model.hours[i];
@@ -76,21 +78,21 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
                 <line x1="0" y1="0" x2="0" y2="5" className="hatch" />
               </pattern>
             </defs>
-            {nowX != null && [[socTop, socH], [useTop, base - useTop]].map(([y, hh]) => <rect key={y} className="future" x={nowX} y={y} width={x1 - nowX} height={hh} />)}
-            {model.spans.filter((s) => s.on !== true).flatMap((s, k) => [[socTop, socH], [useTop, base - useTop]].map(([y, hh], j) => (
-              <rect key={`${k}-${j}`} className={s.on === false ? "band-off" : "band-none"} x={x(s.from)} y={y} width={Math.max(x(s.to) - x(s.from), 1.5)} height={hh}
+            {nowX != null && areas.map(([y1, y2]) => <rect key={y1} className="future" x={nowX} y={y1} width={x1 - nowX} height={y2 - y1} />)}
+            {model.spans.filter((s) => s.on !== true).flatMap((s) => areas.map(([y1, y2]) => (
+              <rect key={`${s.from}-${y1}`} className={s.on === false ? "band-off" : "band-none"} x={x(s.from)} y={y1} width={Math.max(x(s.to) - x(s.from), 1.5)} height={y2 - y1}
                 fill={s.on === false ? undefined : `url(#hatch-${uid})`} />
             )))}
             <text className="plot-title" x={0} y={12}>{msg("chart.chargeAxis")}</text>
             <text className="plot-title" x={0} y={useTop - 12}>{msg("chart.usageAxis")}</text>
-            {[[ySoc(100), "100"], [ySoc(0), "0"], [yUse(maxE), axisN.format(maxE)], [base, "0"]].map(([y, t], k) => (
-              <g key={k}>
-                <line className={`grid-line${t === "0" ? " is-base" : ""}`} x1={x0} x2={x1} y1={y} y2={y} />
-                <text className="axis" x={x0 - 6} y={Number(y) + 3.5} text-anchor="end">{t}</text>
-              </g>
+            <ValueLine plot={plot} y={ySoc(100)}>100</ValueLine>
+            <ValueLine plot={plot} y={ySoc(0)} base>0</ValueLine>
+            <ValueLine plot={plot} y={yUse(maxE)}>{axisN.format(maxE)}</ValueLine>
+            <ValueLine plot={plot} y={base} base>0</ValueLine>
+            {ticks.filter((hr) => hours.includes(hr)).map((hr) => (
+              <TimeLabel key={hr} x={x(starts[hours.indexOf(hr)])} base={base} anchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</TimeLabel>
             ))}
-            {ticks.filter((hr) => hours.includes(hr)).map((hr) => <text key={hr} className="axis" x={x(starts[hours.indexOf(hr)])} y={base + 17} text-anchor={hr === 0 ? "start" : "middle"}>{pad2(hr)}:00</text>)}
-            <text className="axis" x={x1} y={base + 17} text-anchor="end">24:00</text>
+            <TimeLabel x={x1} base={base} anchor="end">24:00</TimeLabel>
             {charge.area && <path className="soc-area" d={charge.area} />}
             {charge.line && <path className="soc-line" d={charge.line} />}
             {charge.isolated.map(({ x, y }) => <circle key={x} className="soc-point" cx={x} cy={y} r="1.5" />)}
@@ -99,7 +101,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
                 <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} grid={o.grid} batt={o.batt} />
               </g>
             ))}
-            {nowX != null && plots.map(([y1, y2]) => <line key={y1} className="now-line" x1={nowX} x2={nowX} y1={y1} y2={y2} />)}
+            {nowX != null && areas.map(([y1, y2]) => <line key={y1} className="now-line" x1={nowX} x2={nowX} y1={y1} y2={y2} />)}
           </>
         )}
       </ScrubChart>

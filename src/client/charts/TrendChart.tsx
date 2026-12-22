@@ -1,14 +1,16 @@
 /* Inverter readings share a time axis. Each trace breaks where its readings are missing. */
+import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
 import type { TrendSeries } from "../../shared/contract";
 import { dayOf, hhmm } from "../domain/format";
 import { GRID_PHASES, trendTimeline, type GridPhase, type TrendWindow } from "../domain/trends";
 import { useI18n } from "../i18n/useI18n";
-import { useWidth } from "../hooks/useWidth";
 import { Pill } from "../ui/Measure";
 import { Empty } from "../ui/States";
 import { Legend } from "./parts";
-import { ScrubChart, niceAxis } from "./ScrubChart";
+import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
+import { valueRange } from "./scale";
+import { ScrubChart } from "./ScrubChart";
 
 export interface TrendTrace { points: TrendSeries["points"]; phase?: GridPhase; hidden?: boolean }
 
@@ -28,6 +30,38 @@ function plotTrace(values: (number | null)[], x: (i: number) => number, y: (valu
   return { path: commands.join(""), isolated };
 }
 
+/** The selected interval: one large value, or one per phase. */
+function TrendReadout({ time, unit, fmt, multi, readings, badge }: {
+  time: number; unit: string; fmt: (v: number) => string; multi: boolean;
+  readings: { phase?: GridPhase; value: number | null }[]; badge: ComponentChildren;
+}) {
+  const { t: msg, format: { whenText } } = useI18n();
+  const single = readings.at(0)?.value ?? null;
+  return (
+    <div className="trend-readout">
+      <div className="readout-top">
+        <time className="readout-title num" dateTime={new Date(time * 1000).toISOString()}>{whenText(time)}</time>
+        {badge}
+      </div>
+      {multi ? (
+        <dl className="trend-phase-readings">
+          {readings.map(({ phase, value }) => (
+            <div key={phase} data-phase={phase}>
+              <dt>{phase}</dt>
+              <dd className="num">{value == null ? "—" : <>{fmt(value)}<small> {unit}</small></>}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="readout-value">
+          {single == null ? <span className="readout-none">{msg("trend.noReading")}</span>
+            : <span className="value num">{fmt(single)}<small>{"\u00a0"}{unit}</small></span>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, offBelow, interval }: {
   name: string; unit: string; timeWindow: TrendWindow; traces: TrendTrace[]; fmt: (v: number) => string; days: number;
   range?: [number, number];
@@ -35,7 +69,8 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
   interval: string;
 }) {
   const { t: msg, format: { axisN, dayShort, whenText } } = useI18n();
-  const [box, width] = useWidth<HTMLDivElement>(320);
+  const plot = usePlot(38);
+  const { box, w, x0, x1, roomy } = plot;
   const gapId = useId();
   const timeline = trendTimeline(timeWindow, traces.map((trace) => trace.points));
   const shown = traces.flatMap((trace, index) => trace.hidden ? [] : [{ ...trace, index }]);
@@ -44,24 +79,11 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
   if (latest < 0) return <div ref={box}><Empty>{msg("trend.noData")}</Empty></div>;
 
   const multi = traces.some((trace) => trace.phase != null);
-  const w = Math.max(280, width), roomy = w >= 560;
-  const n = timeline.length, x0 = 38, x1 = w - 4, slot = (x1 - x0) / n;
-  const top = 10, base = top + (roomy ? 190 : 118), h = base + 24;
+  const n = timeline.length, slot = (x1 - x0) / n;
+  const top = 10, base = top + (roomy ? 190 : 118), h = base + LABELS_H;
 
   // Use all phases for the scale so hiding a trace leaves the others in place.
-  const values = timeline.flatMap((bucket) => bucket.values.filter((value): value is number => value != null));
-  const lowest = Math.min(...values), highest = Math.max(...values);
-  let lo: number, hi: number;
-  if (range) {
-    lo = Math.min(range[0], lowest);
-    hi = Math.max(range[1], highest);
-  } else {
-    const pad = (highest - lowest) * 0.15 || 1;
-    const { step } = niceAxis(highest - lowest + 2 * pad);
-    lo = Math.floor((lowest - pad) / step) * step;
-    hi = Math.ceil((highest + pad) / step) * step;
-    if (lowest >= 0) lo = Math.max(0, lo);
-  }
+  const [lo, hi] = valueRange(timeline.flatMap((bucket) => bucket.values.filter((value) => value != null)), range);
 
   const x = (i: number) => x0 + (i + 0.5) * slot;
   const y = (v: number) => top + (1 - (v - lo) / (hi - lo || 1)) * (base - top);
@@ -98,32 +120,10 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
         }) : undefined}
         readout={(i) => {
           const { time, values } = timeline[i];
-          const readings = shown.map(({ index, phase }) => ({ phase, value: values[index] }));
-          const belowGrid = slots[i].belowGrid;
-          const badge = belowGrid ? <Pill icon="pylonOff" tone="batt">{belowGrid}</Pill>
-            : i === latest ? <Pill>{msg("trend.latestInterval")}</Pill> : null;
+          const { belowGrid } = slots[i];
           return (
-            <div className="trend-readout">
-              <div className="readout-top">
-                <time className="readout-title num" dateTime={new Date(time * 1000).toISOString()}>{whenText(time)}</time>
-                {badge}
-              </div>
-              {multi ? (
-                <dl className="trend-phase-readings">
-                  {readings.map(({ phase, value }) => (
-                    <div key={phase} data-phase={phase}>
-                      <dt>{phase}</dt>
-                      <dd className="num">{value == null ? "—" : <>{fmt(value)}<small> {unit}</small></>}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="readout-value">
-                  {values[0] == null ? <span className="readout-none">{msg("trend.noReading")}</span>
-                    : <span className="value num">{fmt(values[0])}<small>{"\u00a0"}{unit}</small></span>}
-                </p>
-              )}
-            </div>
+            <TrendReadout time={time} unit={unit} fmt={fmt} multi={multi} readings={shown.map(({ index, phase }) => ({ phase, value: values[index] }))}
+              badge={belowGrid ? <Pill icon="pylonOff" tone="batt">{belowGrid}</Pill> : i === latest && <Pill>{msg("trend.latestInterval")}</Pill>} />
           );
         }}
       >
@@ -140,12 +140,7 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
                   x={x0 + start * slot} y={top} width={(end - start) * slot} height={base - top} />)}
               </>
             )}
-            {[lo, (lo + hi) / 2, hi].map((value, i) => (
-              <g key={i}>
-                <line className={i ? "grid-line" : "grid-line is-base"} x1={x0} x2={x1} y1={y(value)} y2={y(value)} />
-                <text className="axis" x={x0 - 6} y={y(value) + 3.5} text-anchor="end">{axisN.format(value)}</text>
-              </g>
-            ))}
+            {[lo, (lo + hi) / 2, hi].map((value, i) => <ValueLine key={i} plot={plot} y={y(value)} base={!i}>{axisN.format(value)}</ValueLine>)}
             {offBelow != null && offBelow > lo && <line className="limit-line" x1={x0} x2={x1} y1={y(offBelow)} y2={y(offBelow)} />}
             {plots.map(({ phase, path, isolated }) => (
               <g key={phase ?? "metric"} data-phase={phase}>
@@ -154,9 +149,9 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
               </g>
             ))}
             {ticks.map((i, k) => (
-              <text key={i} className="axis" x={x(i)} y={base + 17} text-anchor={k === 0 ? "start" : k === ticks.length - 1 ? "end" : "middle"}>
+              <TimeLabel key={i} x={x(i)} base={base} anchor={k === 0 ? "start" : k === ticks.length - 1 ? "end" : "middle"}>
                 {days === 1 ? hhmm(timeline[i].time) : dayShort(dayOf(timeline[i].time))}
-              </text>
+              </TimeLabel>
             ))}
           </>
         )}
