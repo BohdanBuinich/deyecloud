@@ -50,3 +50,12 @@ test("the settings dialog keeps focus, and closes by Escape and by its backdrop"
   await page.mouse.click(view.width / 2, 10);
   await expect(dialog).toBeHidden();
 });
+
+test("the settings button ends the device's row, also on the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn(page);
+  const button = (await page.getByRole("button", { name: "Налаштування", exact: true }).boundingBox())!;
+  const name = (await page.locator(".device").boundingBox())!;
+  expect(button.x).toBeGreaterThanOrEqual(name.x + name.width);
+  expect(button.y + button.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
+});

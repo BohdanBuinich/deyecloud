@@ -28,13 +28,13 @@ const METRICS: Metric[] = [
 const KEYS = [...METRICS.flatMap((metric) => metric.key ? [metric.key] : GRID_PHASES.map(voltageKey)), "Temperature- Battery"];
 const RANGES = [[1, "trend.lastDay"], [7, "trend.lastWeek"], [30, "trend.lastMonth"]] as const;
 
-export function TrendsTab({ sn, now, refreshVersion = 0 }: { sn: string; now: number; refreshVersion?: number }) {
+export function TrendsTab({ sn, now }: { sn: string; now: number }) {
   const { t: msg, format: { k0, k1 } } = useI18n();
   const [range, setRange] = useState<number>(1);
   const [id, setId] = useState<Metric["id"]>("soc");
   const [visiblePhases, setVisiblePhases] = useState<readonly GridPhase[]>(GRID_PHASES);
   const { data: wanted, failed, reload } = useLoad(`trend:${sn}:${range}`, () => getDeviceHistory(sn, range, KEYS),
-    { everyMs: range === 1 ? 10 * 60_000 : 0, version: refreshVersion });
+    { everyMs: range === 1 ? 10 * 60_000 : 0 });
   const { shown: data, outgoing } = useOutgoing(wanted, failed), days = data?.days ?? range;
   const m = METRICS.find((x) => x.id === id)!;
   const name = msg(m.name), unit = m.unit === "volts" ? msg("unit.v") : m.unit;

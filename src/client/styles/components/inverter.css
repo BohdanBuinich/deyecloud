@@ -1,26 +1,19 @@
-/* Inverter: the header, alerts, vitals, phase tables, battery health, device, log, poll. */
+/* Inverter: the header, alerts, vitals, phase tables, battery health, log. */
 
-/* The device and its actions stay visible above the section navigation. */
+/* The device, with its settings at the end of the row, stays above the section navigation. */
 .inverter-head, .inverter-nav {
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
 }
-.inverter-head {
-  container-type: inline-size;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: var(--s-3) var(--s-5); padding: var(--s-3) var(--s-4);
-}
-.inverter-head .device { flex: 1 1 240px; }
-.inverter-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
-.inverter-tools time { font-variant-numeric: tabular-nums; }
-.inverter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
-.inverter-actions .btn { padding-inline: var(--s-3); font-size: var(--text-sm); }
-.inverter-actions .btn-link { padding-inline: var(--s-2); font-size: var(--text-sm); }
-.poll-label-compact { display: none; }
-@container (width < 480px) {
-  .poll-label-wide { display: none; }
-  .poll-label-compact { display: inline; }
+.inverter-head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); }
+.device-icon { inline-size: 44px; block-size: 44px; flex: none; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); }
+.device { flex: 1; min-inline-size: 0; display: grid; gap: 2px; overflow-wrap: anywhere; font-size: var(--text-sm); color: var(--ink-2); }
+.device h2 { font: 700 var(--text-lg)/1.25 var(--font-display); color: var(--ink); }
+.device-status { color: var(--tone); font-weight: 600; font-variant-numeric: tabular-nums; }
+.device-status::before {
+  content: ""; display: inline-block; inline-size: 8px; block-size: 8px; margin-inline-end: 6px;
+  border-radius: 50%; background: var(--tone-fill); vertical-align: .06em;
 }
 
 .inverter-nav {
@@ -137,13 +130,7 @@
 .health-text { display: grid; gap: 2px; font-size: var(--text-sm); color: var(--ink-2); }
 .health-text .value { font: 700 var(--text-xl)/1.1 var(--font-display); color: var(--ink); }
 
-/* Device and all measure points */
-.device { display: flex; align-items: center; gap: var(--s-3); }
-.device-icon { inline-size: 44px; block-size: 44px; flex: none; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); }
-.device div { min-inline-size: 0; display: grid; }
-.device h2 { font: 700 var(--text-lg)/1.25 var(--font-display); overflow-wrap: anywhere; }
-.device span { font-size: var(--text-sm); color: var(--ink-2); overflow-wrap: anywhere; }
-
+/* All measure points */
 .readings-card { padding-block: var(--s-2); }
 .all-points > summary {
   min-block-size: var(--tap);

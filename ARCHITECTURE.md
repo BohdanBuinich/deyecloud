@@ -20,7 +20,7 @@ flowchart TD
 
 ## Request path
 
-The Worker sends `/api/*`, including the WebSocket upgrade, to the station named by `DEYE_STATION_ID` (`ctx.exports.Station.getByName`). Everything else is the app's static files. The Worker's cron only checks that the station's alarm is set. Input gates hold other events only while storage is awaited; while the station waits for Deye, a request or the operator's **poll now** can run. So every write is an idempotent upsert inside a synchronous transaction, the Deye login is shared by concurrent callers, and **poll now** runs at most once a minute.
+The Worker sends `/api/*`, including the WebSocket upgrade, to the station named by `DEYE_STATION_ID` (`ctx.exports.Station.getByName`). Everything else is the app's static files. The Worker's cron only checks that the station's alarm is set. Input gates hold other events only while storage is awaited; while the station waits for Deye, a request can run. So every write is an idempotent upsert inside a synchronous transaction, and the Deye login is shared by concurrent callers.
 
 ## Collection
 
@@ -132,7 +132,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 ## Access
 
 - **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`, `GET /api/ping`, and `POST /api/_client` for browser reports. Anyone with the dashboard URL can read building data.
-- **Operator:** a signed session cookie, given for the PIN and valid for a year, for inverter reads, settings, events, health, manual polling, imports, exports and purges. Its key includes the PIN, so a new PIN signs everyone out. The session is checked route by route, and unknown API paths answer 404 to everyone.
+- **Operator:** a signed session cookie, given for the PIN and valid for a year, for inverter reads, settings, events, health, imports, exports and purges. Its key includes the PIN, so a new PIN signs everyone out; so does `POST /api/_logout_all`. The app itself has no sign-out. The session is checked route by route, and unknown API paths answer 404 to everyone.
 - **PIN guard.** Wrong PINs are counted per client (an HMAC of its address, never the address) in `pin_failures`: three are free, then each waits 5 s, doubling to 15 minutes. Each counts for an hour, or until that client enters the right PIN. After 100 wrong PINs within 15 minutes from all clients together, everyone waits until the oldest of them is 15 minutes old.
 - **Telegram:** the Worker checks the webhook's secret before it wakes the station; a request without it gets 404. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
 - **Monitoring:** `GET /api/ping` is public and answers 200, or 503 with the kinds of the current problems, for an outside uptime monitor. It reveals no readings.

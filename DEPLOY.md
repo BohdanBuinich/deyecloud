@@ -73,13 +73,12 @@ All of these need the operator session cookie from `POST /api/login`.
 | Request | Does |
 | --- | --- |
 | `GET /api/_health` | Current problems, collection time, last error, Deye sign-in backoff, and every job's state. |
-| `POST /api/_poll` | Collects now; at most once a minute. |
 | `POST /api/_backfill?from=YYYY-MM-DD&to=YYYY-MM-DD` | Refills up to 31 days inside the 90-day sample window from Deye's history. |
 | `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
 | `POST /api/_purge?from=&to=` | Counts samples and inverter history in a window of Unix seconds (up to 31 days); add `confirm=1` to delete them. Day totals are kept. |
 | `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
 | `POST /api/_import?table=` | Stores NDJSON rows from an export, at most 16 MB a request. Existing samples are kept; only their empty fields are filled. A malformed row is named in a 400 answer and nothing of its request is stored. |
-| `POST /api/_logout_all` | Signs every device out. |
+| `POST /api/_logout_all` | Signs every device out. The app has no sign-out of its own: use this, or change the PIN, when a device is lost. |
 
 `GET /api/ping` needs no session: it answers 200 while collection works and 503 with the problems' kinds (`collection`, `frozen`, `stalled`) when it does not. Point a free outside uptime monitor at it every 5 minutes; it is the only check that notices a station whose alarm stopped, and it costs about 300 requests a day.
 

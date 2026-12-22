@@ -92,12 +92,3 @@ describe("Collector.run", () => {
     expect(telegram).toHaveBeenCalledWith("sendMessage", expect.objectContaining({ chat_id: "101" }));
   });
 });
-
-describe("Collector.collectNow", () => {
-  it("collects at most once a minute", async () => {
-    const { collector, advance } = setup();
-    expect(await collector.collectNow()).toEqual({ ok: true, observedAt: NOW - 30 });
-    advance(20);
-    expect(await collector.collectNow()).toEqual({ ok: false, retryAfter: 40 });
-  });
-});

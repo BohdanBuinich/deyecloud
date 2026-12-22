@@ -17,7 +17,7 @@ const TrendsQuery = v.object({
   keys: v.pipe(v.string(), v.nonEmpty(), v.transform((keys) => keys.split(",")), v.maxLength(12)),
 });
 
-export function operatorRoutes({ sql, now, changed, collectNow, operator }: ApiContext) {
+export function operatorRoutes({ sql, now, changed, operator }: ApiContext) {
   return new Hono<ApiEnv>()
     .get("/api/device", operator, (c) => c.json(readDevice(sql, now())))
 
@@ -40,12 +40,5 @@ export function operatorRoutes({ sql, now, changed, collectNow, operator }: ApiC
       saveSettings(sql, settings);
       changed();
       return c.json(settings);
-    })
-
-    .post("/api/_poll", operator, async (c) => {
-      const result = await collectNow();
-      if (result.ok) return c.json(result);
-      c.header("Retry-After", String(result.retryAfter));
-      return c.json(result, 429);
     });
 }

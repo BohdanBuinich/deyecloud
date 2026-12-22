@@ -32,11 +32,6 @@ export function authRoutes({ sql, env, now, operator }: ApiContext) {
       return c.json({ ok: true } satisfies LoginResult);
     })
 
-    .post("/api/logout", (c) => {
-      endSession(c);
-      return c.json({ ok: true });
-    })
-
     .post("/api/_logout_all", operator, (c) => {
       const epoch = revokeSessions(sql);
       endSession(c);

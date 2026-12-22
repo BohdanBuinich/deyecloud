@@ -6,7 +6,7 @@ import { BUILD_HEADER } from "../../shared/build";
 import { seenBuild } from "../app/version";
 
 export class ApiError extends Error {
-  constructor(public status: number, public body: unknown = null) { super(`HTTP ${status}`); }
+  constructor(public status: number) { super(`HTTP ${status}`); }
 }
 
 /** Dispatched on window when a data request comes back 401: the session is gone. */
@@ -30,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return body as T;
   }
   if (res.status === 401 && epoch === authEpoch) window.dispatchEvent(new Event(SIGNED_OUT));
-  if (!res.ok) throw new ApiError(res.status, body);
+  if (!res.ok) throw new ApiError(res.status);
   return body as T;
 }
 
@@ -41,9 +41,3 @@ export const post = <T>(path: string, data?: unknown) => request<T>(path, {
   headers: data === undefined ? undefined : { "Content-Type": "application/json" },
   body: data === undefined ? undefined : JSON.stringify(data),
 });
-
-/** Seconds to wait that the server sent with a 429, or 0. */
-export const retryAfterOf = (e: unknown): number => {
-  const n = e instanceof ApiError ? Number((e.body as { retryAfter?: unknown } | null)?.retryAfter) : 0;
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};

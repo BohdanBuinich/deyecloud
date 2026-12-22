@@ -56,7 +56,7 @@ export class Station extends DurableObject<Env> {
       telegram: env.TELEGRAM_BUILDING_BOT_TOKEN ? telegram(env.TELEGRAM_BUILDING_BOT_TOKEN) : null,
     };
     this.collector = new Collector({ ...parts, live });
-    this.app = buildApp({ ...parts, view, hub: this.hub, collectNow: () => this.collector.collectNow() });
+    this.app = buildApp({ ...parts, view, hub: this.hub });
   }
 
   override fetch(request: Request): Promise<Response> | Response {

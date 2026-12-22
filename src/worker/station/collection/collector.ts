@@ -2,7 +2,6 @@
    re-arm → read Deye when a new reading is due → store → rebuild grid state → note a gap → due jobs → alerts → push.
    Alerts see every cycle, failed collections included, so a stopped collection is noticed.
    Each step after the re-arm may fail without stopping the next minute. */
-import type { PollResult } from "../../../shared/contract";
 import { READING_EVERY_S, STALE_AFTER_S } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
@@ -57,8 +56,6 @@ function outcomeOf(applied: Applied | null): Outcome {
 }
 
 export class Collector {
-  private manualAt = -Infinity;
-
   constructor(private readonly deps: CollectorDeps) {}
 
   /** The alarm's cycle. `rearm` schedules the next alarm, in unix seconds. */
@@ -79,17 +76,6 @@ export class Collector {
   private readingDue(now: number): boolean {
     const at = readReading(this.deps.sql)?.observedAt;
     return at == null || now - at >= READING_EVERY_S + ARRIVES_AFTER_S;
-  }
-
-  /** The operator's "poll now": one collection and push, at most once a minute. */
-  async collectNow(): Promise<PollResult> {
-    const now = this.deps.now();
-    const retryAfter = this.manualAt + CYCLE_S - now;
-    if (retryAfter > 0) return { ok: false, retryAfter };
-    this.manualAt = now;
-    const applied = await this.collect(now);
-    if (applied?.sampleTs != null) this.deps.live.collected(now, applied.previousTs);
-    return { ok: true, observedAt: applied?.observedAt ?? null };
   }
 
   /** Reads Deye and stores the result. Null when Deye gave nothing usable (recorded in `health`). */

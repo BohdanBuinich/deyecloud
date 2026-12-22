@@ -8,20 +8,20 @@ import { useLoad } from "../../hooks/useLoad";
 import { Empty, FailedCard } from "../../ui/States";
 import { RowsPlaceholder } from "../../ui/Placeholder";
 import { BatteryTab } from "./BatteryTab";
-import { InverterHeader, InverterNavigation, type InverterSection } from "./InverterNavigation";
+import { InverterHeader } from "./InverterHeader";
+import { InverterNavigation, type InverterSection } from "./InverterNavigation";
 import { LogTab, type LogFilter } from "./LogTab";
 import { OverviewTab } from "./OverviewTab";
 import { PhasesTab } from "./PhasesTab";
 import { SettingsSheet } from "./SettingsSheet";
 import { TrendsTab } from "./TrendsTab";
 
-export function InverterScreen({ now, onLogout }: { now: number; onLogout: () => void }) {
+export function InverterScreen({ now }: { now: number }) {
   const { t: msg, locale } = useI18n();
   const panelId = useId();
   const [section, setSection] = useState<InverterSection>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [refreshVersion, setRefreshVersion] = useState(0);
   const device = useLoad("device", getDevice, { everyMs: 60_000 });
   const health = useLoad("battery-health", getBatteryHealth);
   const snapshot = device.data;
@@ -31,12 +31,6 @@ export function InverterScreen({ now, onLogout }: { now: number; onLogout: () =>
   const alerts = useMemo(() => snapshot ? activeAlerts(snapshot, locale) : [], [snapshot, locale]);
   const resolved = useMemo(() => snapshot ? endedAlerts(snapshot, locale) : [], [snapshot, locale]);
   const currentAlerts = offline ? [] : alerts;
-
-  function refresh() {
-    void device.reload();
-    void health.reload();
-    setRefreshVersion((version) => version + 1);
-  }
 
   function selectSection(next: InverterSection) {
     if (next === section) return;
@@ -60,15 +54,14 @@ export function InverterScreen({ now, onLogout }: { now: number; onLogout: () =>
       case "overview": return <OverviewTab model={model} offline={offline} alerts={currentAlerts} resolvedCount={resolved.length} now={now} openLog={openAlertLog} />;
       case "phases": return <PhasesTab model={model} offline={offline} />;
       case "battery": return <BatteryTab model={model} offline={offline} health={health} />;
-      case "trends": return <TrendsTab sn={model.sn} now={now} refreshVersion={refreshVersion} />;
-      case "log": return <LogTab now={now} active={alerts} ended={resolved} alarmsKnown={model.alarmsKnown}
-        initialFilter={logFilter} refreshVersion={refreshVersion} />;
+      case "trends": return <TrendsTab sn={model.sn} now={now} />;
+      case "log": return <LogTab now={now} active={alerts} ended={resolved} alarmsKnown={model.alarmsKnown} initialFilter={logFilter} />;
     }
   }
 
   return (
     <div className="layout-inverter">
-      <InverterHeader model={model} state={state} waiting={waiting} now={now} onRefresh={refresh} onSettings={() => setSettingsOpen(true)} onLogout={onLogout} />
+      <InverterHeader model={model} state={state} waiting={waiting} now={now} onSettings={() => setSettingsOpen(true)} />
       <InverterNavigation section={section} select={selectSection} panelId={panelId}
         alertCount={currentAlerts.filter(isActiveAlert).length} hasFault={currentAlerts.some((alert) => alert.sev === "fault")} />
       <section id={panelId} className="inverter-panel" aria-labelledby={`${panelId}-${section}`}>

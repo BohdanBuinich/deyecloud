@@ -53,5 +53,3 @@ export interface BatteryHealth {
 export interface PowerEvent { at: number; kind: "lost" | "restored"; soc: number | null; offMin?: number }
 
 export interface GridEvents { days: number; events: PowerEvent[] }
-
-export type PollResult = { ok: true; observedAt: number | null } | { ok: false; retryAfter: number };

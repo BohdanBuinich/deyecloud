@@ -3,18 +3,13 @@ import * as v from "valibot";
 import {
   applyPatch, DayPatch,
   type BatteryHealth, type Day, type DeviceHistory, type DeviceSnapshot, type GridEvents, type LoginResult,
-  type MonthHistory, type PollResult, type Settings, type YearHistory,
+  type MonthHistory, type Settings, type YearHistory,
 } from "../../shared/contract";
-import { get, post, SIGNED_OUT } from "./http";
+import { get, post } from "./http";
 
 /* ── Session ── */
 
 export const postLogin = (pin: string) => post<LoginResult>("/api/login", { pin });
-
-export async function postLogout(): Promise<void> {
-  await post("/api/logout");
-  window.dispatchEvent(new Event(SIGNED_OUT));
-}
 
 /* ── Building (public; today arrives over the station link) ── */
 
@@ -37,4 +32,3 @@ export const getBatteryHealth = () => get<BatteryHealth | null>("/api/battery/he
 export const getEvents = (days: number) => get<GridEvents>(`/api/events?days=${days}`);
 export const getSettings = () => get<Settings>("/api/settings");
 export const saveSettings = (settings: Settings) => post<Settings>("/api/settings", settings);
-export const postPoll = () => post<PollResult>("/api/_poll");

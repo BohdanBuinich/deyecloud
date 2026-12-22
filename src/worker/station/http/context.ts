@@ -1,6 +1,5 @@
 /* What the routes work with: the station's parts, and the few steps they share. */
 import { createMiddleware } from "hono/factory";
-import type { PollResult } from "../../../shared/contract";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
 import type { TelegramCall } from "../../telegram/api";
@@ -19,7 +18,6 @@ export interface ApiDeps {
   view: StationView;
   hub: LiveHub;
   telegram: TelegramCall | null;
-  collectNow: () => Promise<PollResult>;
 }
 
 export type ApiEnv = { Variables: { operator?: true } };

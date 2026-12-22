@@ -1,7 +1,6 @@
 /* The app: the bar, and one of three screens; or only the update screen when this page is
    outdated. Building data never waits for a session; only the Inverter screen asks for one. */
 import { useEffect } from "preact/hooks";
-import { postLogout } from "./api/endpoints";
 import { TABS, useRoute } from "./app/router";
 import { outdated } from "./app/version";
 import { nowState } from "./domain/now";
@@ -40,19 +39,11 @@ function Dashboard() {
     toast("auth.signedIn");
   }
 
-  async function signOut() {
-    try {
-      await postLogout();
-      toast("auth.signedOut");
-      go("now");
-    } catch { toast("auth.signOutFailed", { tone: "low" }); }
-  }
-
   function screen() {
     switch (tab) {
       case "now": return <NowScreen s={state} now={now} day={day} contact={contact} onRetry={() => station.retryNow()} />;
       case "history": return <HistoryScreen now={now} today={day} />;
-      case "inverter": return role.value === "operator" ? <InverterScreen now={now} onLogout={() => void signOut()} /> : <PinScreen onTry={InverterScreen.preload} onDone={signedIn} />;
+      case "inverter": return role.value === "operator" ? <InverterScreen now={now} /> : <PinScreen onTry={InverterScreen.preload} onDone={signedIn} />;
     }
   }
 

@@ -18,15 +18,13 @@ export interface Loaded<T> {
 interface Options {
   /** Repeat this often while the page is shown; 0 loads once. */
   everyMs?: number;
-  /** A new version loads again. */
-  version?: number;
 }
 
 interface State<T> { key: string; answer: Answer<T> | undefined; failed: boolean; loading: boolean }
 
 /** Data for `key`; a null `load` asks for nothing and has nothing. A key loaded before
  *  starts with what it had, and the last good data stays while it loads again. */
-export function useLoad<T>(key: string, load: (() => Promise<T>) | null, { everyMs = 0, version = 0 }: Options = {}): Loaded<T> {
+export function useLoad<T>(key: string, load: (() => Promise<T>) | null, { everyMs = 0 }: Options = {}): Loaded<T> {
   const enabled = load != null;
   const begin = (): State<T> => ({ key, answer: recall<T>(key), failed: false, loading: true });
   const [state, setState] = useState(begin);
@@ -54,7 +52,7 @@ export function useLoad<T>(key: string, load: (() => Promise<T>) | null, { every
     void reload();
     const stop = everyMs ? repeatWhileShown(everyMs, () => void reload()) : undefined;
     return () => { request.newest++; stop?.(); };
-  }, [key, everyMs, reload, enabled, version]);
+  }, [key, everyMs, reload, enabled]);
 
   if (!enabled) return { data: undefined, at: undefined, failed: false, loading: false, reload };
   // A key chosen in this render has no state of its own yet.

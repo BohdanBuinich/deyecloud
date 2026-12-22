@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { fireEvent, render, screen } from "@testing-library/preact";
 import { expect, it, vi } from "vitest";
 import { getDeviceHistory } from "../../api/endpoints";
 import type { TrendSeries } from "../../../shared/contract";
@@ -19,7 +19,7 @@ it("requests all three phases and lets the operator independently toggle their t
     },
   });
 
-  const { rerender } = render(<TrendsTab sn="TEST" now={from + 2700} />);
+  render(<TrendsTab sn="TEST" now={from + 2700} />);
   fireEvent.click(screen.getByRole("button", { name: "Мережа" }));
   const chart = await screen.findByRole("slider");
   expect(getDeviceHistory).toHaveBeenCalledWith("TEST", 1, expect.arrayContaining(["GridVoltageL1", "GridVoltageL2", "GridVoltageL3"]));
@@ -45,9 +45,4 @@ it("requests all three phases and lets the operator independently toggle their t
   fireEvent.click(l2);
   expect(screen.getByRole("slider").querySelectorAll(".trend-line")).toHaveLength(1);
   expect(getDeviceHistory).toHaveBeenCalledTimes(1);
-
-  rerender(<TrendsTab sn="TEST" now={from + 2700} refreshVersion={1} />);
-  await waitFor(() => expect(getDeviceHistory).toHaveBeenCalledTimes(2));
-  expect(screen.getByRole("button", { name: "L1" }).getAttribute("aria-pressed")).toBe("false");
-  expect(screen.getByRole("slider").querySelectorAll(".trend-line")).toHaveLength(1);
 });
