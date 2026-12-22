@@ -36,7 +36,7 @@ export function InverterHeader({ model, state, waiting, now, onSettings }: {
           <p><Bone width={90} height="1lh" /></p>
         </>}
       </div>
-      <button type="button" className="icon-btn" aria-label={msg("common.settings")} aria-haspopup="dialog" onClick={onSettings}><Icon name="gear" /></button>
+      <button type="button" className="icon-btn" aria-label={msg("common.settings")} aria-haspopup="dialog" onClick={onSettings}><Icon name="sliders" /></button>
     </header>
   );
 }

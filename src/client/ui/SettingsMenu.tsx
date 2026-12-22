@@ -7,7 +7,7 @@ import { Icon, type IconName } from "./Icon";
 const THEMES: [Theme, IconName][] = [["system", "split"], ["light", "sun"], ["dark", "moon"]];
 
 /** The menu of this device's preferences: theme, language, pinch zoom. */
-export function AppearanceMenu() {
+export function SettingsMenu() {
   const { t, locale, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -30,12 +30,11 @@ export function AppearanceMenu() {
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  const [, icon] = THEMES.find(([k]) => k === theme.value)!;
   const close = () => { setOpen(false); btn.current?.focus(); };
   return (
     <div ref={wrap} className="menu-anchor">
       <button ref={btn} type="button" className="icon-btn round" aria-haspopup="menu" aria-expanded={open} aria-label={t("app.settings")} onClick={() => setOpen((v) => !v)}>
-        <Icon name={icon} />
+        <Icon name="gear" />
       </button>
       {open && (
         <div className="menu" role="menu" aria-label={t("app.settings")}>
@@ -58,10 +57,11 @@ export function AppearanceMenu() {
             ))}
           </div>
           {navigator.maxTouchPoints > 0 && (
-            <button className="menu-option" type="button" role="menuitemcheckbox" tabIndex={-1} aria-checked={pinchZoom.value}
-              onClick={() => { pinchZoom.value = !pinchZoom.value; close(); }}>
-              <span>{t("app.pinchZoom")}</span>{pinchZoom.value && <Icon name="check" className="menu-check" />}
-            </button>
+            <div role="group">
+              <button type="button" role="menuitemcheckbox" tabIndex={-1} aria-checked={pinchZoom.value} onClick={() => { pinchZoom.value = !pinchZoom.value; }}>
+                <span>{t("app.pinchZoom")}</span><span className="switch" aria-hidden="true" />
+              </button>
+            </div>
           )}
         </div>
       )}

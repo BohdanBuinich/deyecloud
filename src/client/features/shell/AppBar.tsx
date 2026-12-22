@@ -4,7 +4,7 @@ import { shellCatalog } from "../../../shared/locales/shell";
 import type { Tab } from "../../app/router";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
-import { AppearanceMenu } from "../../ui/AppearanceMenu";
+import { SettingsMenu } from "../../ui/SettingsMenu";
 import { Icon } from "../../ui/Icon";
 import { Freshness } from "./Freshness";
 import { Navigation } from "./Navigation";
@@ -35,7 +35,7 @@ export function AppBar({ tab, go, status, state, now, offline }: {
       <Navigation tab={tab} go={go} state={state} />
       <div className="appbar-tools">
         <Freshness state={state} now={now} offline={offline} />
-        <AppearanceMenu />
+        <SettingsMenu />
       </div>
     </header>
   );

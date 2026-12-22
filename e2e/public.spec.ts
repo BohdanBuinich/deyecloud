@@ -79,7 +79,7 @@ test("the Inverter tab asks for the PIN and does not load the operator's screen"
 test("switches the language without reloading", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(hero)).toBeVisible();
-  await page.getByRole("button", { name: "Налаштування вигляду" }).click();
+  await page.getByRole("button", { name: "Налаштування застосунку" }).click();
   await page.getByRole("menuitemradio", { name: "English" }).or(page.getByText("English")).first().click();
   await expect(page.getByText(/^(Grid power on|No grid power)$/).first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");

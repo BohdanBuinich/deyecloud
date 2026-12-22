@@ -20,6 +20,7 @@
 .node .i { color: var(--ink-3); }
 .node[data-on="true"] .node-disc { fill: var(--tone-bg); stroke: color-mix(in srgb, var(--tone-fill) 45%, transparent); }
 .node[data-on="true"] .i { color: var(--tone); }
+.battery-level { fill: currentColor; stroke: none; }
 .node-label, .node-sub, .amount { text-anchor: middle; }
 .node-label { font: 650 13px var(--font-text); fill: var(--ink); }
 .node-sub { font: 500 12px var(--font-text); fill: var(--ink-2); }

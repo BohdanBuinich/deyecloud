@@ -54,6 +54,7 @@ test("the settings dialog keeps focus, and closes by Escape and by its backdrop"
 test("the settings button ends the device's row, also on the narrowest phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page);
+  await expect(page.locator(".device-status")).toBeVisible(); // the card has its final height
   const button = (await page.getByRole("button", { name: "Налаштування", exact: true }).boundingBox())!;
   const name = (await page.locator(".device").boundingBox())!;
   expect(button.x).toBeGreaterThanOrEqual(name.x + name.width);

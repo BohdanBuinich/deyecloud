@@ -9,8 +9,10 @@ async function pinch(page: Page, scaleFactor = 2) {
 
 /** By script, as a zoomed page has moved its buttons. */
 async function toggleZoom(page: Page) {
-  await page.locator("[aria-haspopup=menu]").evaluate((button: HTMLElement) => button.click());
-  await page.getByRole("menuitemcheckbox", { name: "Дозволити масштабування жестом" }).evaluate((item: HTMLElement) => item.click());
+  const menu = page.locator("[aria-haspopup=menu]");
+  await menu.evaluate((button: HTMLElement) => button.click());
+  await page.getByRole("menuitemcheckbox", { name: "Масштабування жестом" }).evaluate((item: HTMLElement) => item.click());
+  await menu.evaluate((button: HTMLElement) => button.click());
 }
 
 test("the page zooms only once the menu allows it, and can still be pinched back when it no longer does", async ({ page }) => {

@@ -96,7 +96,7 @@
 }
 .nav-badge[data-kind="lock"] {
   min-inline-size: 16px; block-size: 16px; padding: 0;
-  inset-block-start: -1px; inset-inline-end: 9px;
+  inset-block-start: -5px; inset-inline-end: 1px;
   background: var(--surface-2); color: var(--ink-2);
   box-shadow: 0 0 0 2px var(--surface), inset 0 0 0 1px var(--line);
 }

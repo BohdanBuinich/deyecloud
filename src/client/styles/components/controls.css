@@ -1,4 +1,4 @@
-/* Buttons, the segmented switch, the stepper, section tabs, the theme menu and the
+/* Buttons, the segmented switch, the stepper, section tabs, the settings menu and the
    freshness chip. Every control is at least --tap high, or extends its hit area. */
 
 /* Primary button */
@@ -59,11 +59,11 @@
 .stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
 .stepper b { font: 650 var(--text-lg)/1.25 var(--font-display); text-align: center; }
 
-/* Theme menu */
+/* The app's settings menu */
 .menu-anchor { position: relative; }
 .menu {
   position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 6px); z-index: var(--z-sheet);
-  min-inline-size: 180px; padding: 6px;
+  inline-size: max-content; min-inline-size: 220px; max-inline-size: calc(100vw - 2 * var(--s-4)); padding: 6px;
   border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--surface); box-shadow: var(--shadow-lg);
   animation: menu-in var(--t-fast) var(--ease);
@@ -79,8 +79,17 @@
   font-weight: 550; text-align: start;
 }
 .menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
-.menu .menu-option { margin-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
 .menu-check { margin-inline-start: auto; color: var(--accent); }
+
+/* On or off, inside the control that says so (aria-checked) */
+.switch {
+  inline-size: 40px; block-size: 24px; flex: none; padding: 3px; margin-inline-start: auto;
+  border-radius: var(--r-full); background: var(--ink-3);
+  transition: background var(--t-fast) var(--ease);
+}
+.switch::before { content: ""; display: block; inline-size: 18px; block-size: 18px; border-radius: 50%; background: var(--surface); transition: translate var(--t-fast) var(--ease); }
+[aria-checked="true"] > .switch { background: var(--accent); }
+[aria-checked="true"] > .switch::before { translate: 16px; }
 
 /* Freshness: when the last reading came, tap to refresh */
 .fresh {
