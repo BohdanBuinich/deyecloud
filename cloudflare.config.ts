@@ -2,6 +2,13 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
+export const WORKER_NAME = "deyecloud-building";
+
+/** The runtime the Worker is written for; the tests run in the same one (vitest.config.ts). */
+export const runtime = { compatibilityDate: "2026-06-16", compatibilityFlags: ["nodejs_compat"] };
+/** Browser reports one client address may send (src/worker/clientReport.ts). */
+export const clientReportLimit = { limit: 30, period: 60 } as const;
+
 export const requiredSecrets = [
   "DEYE_APP_ID", "DEYE_EMAIL", "DEYE_APP_SECRET", "DEYE_PASSWORD",
   "DEYE_STATION_ID", "APP_PIN", "SESSION_SECRET",
@@ -28,10 +35,9 @@ function configuredSecrets(mode?: string) {
 
 export default defineConfig(({ mode }) => ({
   worker: {
-    name: "deyecloud-building",
+    name: WORKER_NAME,
     entrypoint: "./src/worker/index.ts",
-    compatibilityDate: "2026-06-16",
-    compatibilityFlags: ["nodejs_compat"],
+    ...runtime,
     observability: { enabled: true },
     assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
     exports: {
@@ -45,8 +51,7 @@ export default defineConfig(({ mode }) => ({
       // Development talks to the mock Deye (mock/) unless DEYE_BASE_URL names another.
       DEYE_BASE_URL: bindings.text(mode === "development" ? process.env.DEYE_BASE_URL ?? "http://127.0.0.1:8788/v1.0" : "https://eu1-developer.deyecloud.com/v1.0"),
       ASSETS: bindings.assets(),
-      // Browser reports per client address (src/worker/clientReport.ts).
-      CLIENT_REPORTS: bindings.rateLimit({ namespace: "1001", simple: { limit: 30, period: 60 } }),
+      CLIENT_REPORTS: bindings.rateLimit({ namespace: "1001", simple: clientReportLimit }),
       ...configuredSecrets(mode),
     },
   },

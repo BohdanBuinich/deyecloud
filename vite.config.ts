@@ -1,21 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { defineConfig, loadEnv } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
+import { buildId } from "./tools/buildId.ts";
 import { contentSecurityPolicyHeaders } from "./tools/csp.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
-
-/** One id for the app and the Worker of a build: UTC time and the commit, or the id
-    scripts/deploy.mjs chose, so it can wait for production to answer with it. */
-function buildId(mode: string): string {
-  if (mode === "development") return "dev";
-  if (process.env.APP_BUILD) return process.env.APP_BUILD;
-  let commit = "nogit";
-  try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
-  return `${new Date().toISOString().replace(/[-:]/g, "").slice(0, 13)}-${commit}`;
-}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -24,8 +14,10 @@ export default defineConfig(({ mode }) => {
   const { name, description } = shell;
   // Home-screen label; a building-specific one stays in an ignored .env.local.
   const shortName = env.VITE_APP_SHORT_NAME?.trim() || shell.shortName;
+  // A release chooses its id (scripts/deploy.ts), so it can wait for production to answer with it.
+  const build = mode === "development" ? "dev" : process.env.APP_BUILD ?? buildId();
   return {
-    define: { __APP_BUILD__: JSON.stringify(buildId(mode)) },
+    define: { __APP_BUILD__: JSON.stringify(build) },
     server: { host: "127.0.0.1", port: 5174, strictPort: true },
     optimizeDeps: { entries: ["index.html"] },
     oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
@@ -57,7 +49,8 @@ export default defineConfig(({ mode }) => {
       },
       precompiledMessages(MESSAGE_TABLES),
       contentSecurityPolicyHeaders(),
-      cloudflare(),
+      // The browser tests start from an empty station, not from what local work left behind.
+      cloudflare({ persistState: process.env.STATION_STATE !== "memory" }),
       VitePWA({
         registerType: "autoUpdate",
         includeAssets: ["icon.svg", "apple-touch-icon.png", "favicon-32.png", "favicon-16.png", "robots.txt"],

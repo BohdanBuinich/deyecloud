@@ -18,7 +18,7 @@ BUILDING_ADDRESS=
 WORKER_URL=
 # Optional. Organization accounts: the company id Deye Cloud shows.
 DEYE_COMPANY_ID=
-# Optional. A relay (scripts/deye-relay.mjs) used for 15 minutes when Deye's CDN blocks the Worker.
+# Optional. A relay (scripts/relay.ts) used for 15 minutes when Deye's CDN blocks the Worker.
 DEYE_RELAY_URL=
 # Optional. The grid's nominal voltage and frequency (for example 230 and 50); without
 # them the inverter screen skips its absolute voltage and frequency checks.

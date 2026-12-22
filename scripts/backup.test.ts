@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parts } from "./backup.mjs";
+import { parts } from "./backup.ts";
 
 describe("parts", () => {
   it("splits NDJSON at whole lines, each part under the limit, losing nothing", () => {

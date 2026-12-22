@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Live building backup-power monitor for a Deye station — Vite + React + a Cloudflare Durable Object",
+  "description": "Live building backup-power monitor for a Deye station — Vite + Preact + a Cloudflare Durable Object",
   "scripts": {
     "dev": "node mock/dev.mjs",
     "build": "cf build",
@@ -11,16 +11,16 @@
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "check": "npm run typecheck && npm run lint && npm test",
     "predeploy": "npm run check",
-    "deploy": "node scripts/deploy.mjs",
-    "deploy:check": "node scripts/deploy.mjs --dry-run",
-    "telegram:webhook": "node --env-file=.env.vars scripts/setup-building-telegram.mjs webhook",
-    "telegram:card": "node --env-file=.env.vars scripts/setup-building-telegram.mjs card",
+    "deploy": "node scripts/deploy.ts",
+    "deploy:check": "node scripts/deploy.ts --dry-run",
+    "telegram:webhook": "node scripts/telegram.ts webhook",
+    "telegram:card": "node scripts/telegram.ts card",
     "tail": "cf observability tail --worker deyecloud-building",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings",
     "mock": "node mock/server.mjs",
     "e2e": "playwright test",
-    "backup": "node scripts/backup.mjs"
+    "backup": "node scripts/backup.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -55,6 +55,6 @@
     "workbox-strategies": "^7.4.1"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=24.2.0"
   }
 }

@@ -5,7 +5,7 @@
    because repeated failures lock the Deye account. A token issued less than ten
    minutes ago is not the cause of a generic error, so it is not replaced. A Deye
    CDN block (non-JSON 403) moves requests to the configured relay for 15 minutes. */
-import { sha256Hex } from "../crypto";
+import { relayKey, sha256Hex } from "../crypto";
 import { fetchWithin } from "../fetchWithin";
 import type { Sql } from "../station/storage/sql";
 
@@ -89,7 +89,7 @@ export class Deye {
     const go = (base: string, h: Record<string, string>) =>
       fetchWithin(this.fetchFn, base.replace(/\/+$/, "") + path, { method: "POST", headers: h, body }, TIMEOUT_MS);
     const relay = this.cfg.relayUrl?.replace(/\/+$/, "");
-    const viaRelay = () => go(relay!, { ...headers, "x-relay-key": sha256Hex("deye-relay:" + this.cfg.appSecret) });
+    const viaRelay = () => go(relay!, { ...headers, "x-relay-key": relayKey(this.cfg.appSecret) });
     if (relay && this.now() < this.relayUntil) return viaRelay();
     const res = await go(this.cfg.baseUrl, headers);
     if (!relay || !isCdnBlock(res)) return res;

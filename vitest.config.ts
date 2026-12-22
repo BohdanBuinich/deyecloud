@@ -4,6 +4,7 @@
    worker — the Worker and the station object in the Workers runtime, against the mock Deye. */
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
+import { clientReportLimit, runtime } from "./cloudflare.config.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
 const define = { __APP_BUILD__: JSON.stringify("test") };
@@ -37,10 +38,9 @@ export default defineConfig({
           main: "./src/worker/index.ts",
           remoteBindings: false,
           miniflare: {
-            compatibilityDate: "2026-06-16",
-            compatibilityFlags: ["nodejs_compat"],
+            ...runtime,
             durableObjects: { STATION: { className: "Station", useSQLite: true } },
-            ratelimits: { CLIENT_REPORTS: { namespace_id: "1001", simple: { limit: 30, period: 60 } } },
+            ratelimits: { CLIENT_REPORTS: { namespace_id: "1001", simple: clientReportLimit } },
             bindings: {
               SITE_TIME_ZONE: "Europe/Kyiv",
               DEYE_BASE_URL: "https://deye.mock/v1.0",

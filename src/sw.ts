@@ -3,31 +3,25 @@
    API is gone; the precached shell, which matches the precached files, answers only when
    the network fails, errs or takes over 3 s (a weak signal during an outage). */
 import { clientsClaim } from "workbox-core";
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute, type PrecacheEntry } from "workbox-precaching";
+import { cleanupOutdatedCaches, precacheAndRoute, PrecacheFallbackPlugin, type PrecacheEntry } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
+import { NetworkOnly } from "workbox-strategies";
 
 declare const self: { __WB_MANIFEST: (string | PrecacheEntry)[]; skipWaiting(): Promise<void> };
-
-const PAGE_WITHIN_MS = 3000;
 
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 void self.skipWaiting();
 clientsClaim();
 
-const shell = createHandlerBoundToURL("index.html");
+const refuseServerErrors = {
+  fetchDidSucceed: async ({ response }: { response: Response }) => {
+    if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+    return response;
+  },
+};
 
-function fromNetwork(request: Request): Promise<Response> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("slow")), PAGE_WITHIN_MS);
-    fetch(request).then((res) => {
-      clearTimeout(timer);
-      if (res.status >= 500) reject(new Error(`HTTP ${res.status}`));
-      else resolve(res);
-    }, (error: unknown) => { clearTimeout(timer); reject(error); });
-  });
-}
-
-registerRoute(new NavigationRoute(async (options) => {
-  try { return await fromNetwork(options.request); } catch { return shell(options); }
-}, { denylist: [/^\/api\//] }));
+registerRoute(new NavigationRoute(
+  new NetworkOnly({ networkTimeoutSeconds: 3, plugins: [refuseServerErrors, new PrecacheFallbackPlugin({ fallbackURL: "index.html" })] }),
+  { denylist: [/^\/api\//] },
+));

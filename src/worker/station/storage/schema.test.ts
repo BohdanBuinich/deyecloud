@@ -33,6 +33,18 @@ describe("migrate", () => {
     expect(sql.one("SELECT epoch FROM auth")).toEqual({ epoch: 4 });
   });
 
+  it("upgrades storage of every earlier version to the same tables", () => {
+    const shape = (sql: ReturnType<typeof station>) => sql.all<{ sql: string }>("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name");
+    for (let version = 1; version < MIGRATIONS.length; version++) {
+      const sql = memorySql();
+      sql.exec("CREATE TABLE schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL)");
+      for (const migration of MIGRATIONS.slice(0, version)) sql.exec(migration);
+      sql.run("INSERT INTO schema_version (id, version) VALUES (1, ?)", version);
+      migrate(sql, STATION, 2);
+      expect(shape(sql)).toEqual(shape(station()));
+    }
+  });
+
   it("is idempotent", () => {
     const sql = station();
     sql.run("UPDATE settings SET low_soc = 30");
