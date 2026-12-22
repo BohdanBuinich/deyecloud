@@ -1,4 +1,4 @@
-/* Telegram alerts to the operators named in TELEGRAM_ALERT_USER_IDS. With nobody named,
+/* What the operators are alerted to: those named in TELEGRAM_ALERT_USER_IDS. With nobody named,
    nothing is evaluated, stored or sent.
 
    - Battery: a fresh measured charge going from not-low to low; low clears only 3 % above
@@ -7,24 +7,17 @@
      alarm list (Deye did not answer) changes nothing.
    - Collection: a problem (see problems.ts) that has lasted ALERT_AFTER_S, and its end.
 
-   Each alert is queued once per recipient in `alert_outbox` and sent by `deliver`, which
-   retries with backoff and gives up two hours after the alert was queued. `alert_state`
-   is written only when something changed. */
+   `alert_state` is written only when something changed; outbox.ts sends what is queued. */
 import { getBuildingStatus } from "../../../shared/buildingStatus";
 import type { DeyeAlert, Problem, ProblemKind, Reading } from "../../../shared/contract";
 import { isObservationTime } from "../../../shared/freshness";
 import { deyeAlarmLabel } from "../../../shared/locales/alarms";
-import { TelegramError, type TelegramCall } from "../../telegram/api";
-import { collectionAlert, faultAlert, frozenAlert, lowBatteryAlert, markdown, recoveredAlert } from "../../telegram/messages";
+import { collectionAlert, faultAlert, frozenAlert, lowBatteryAlert, recoveredAlert } from "../../telegram/messages";
 import type { Sql } from "../storage/sql";
+import { enqueue, type Alert } from "./outbox";
 import { ALERT_AFTER_S } from "./problems";
 
 const REARM_MARGIN = 3;
-const DELIVERY_WINDOW_S = 2 * 3600;
-const RETENTION_S = 180 * 86_400;
-const BATCH = 20;
-
-interface Alert { id: string; text: string }
 
 export interface Observed {
   /** The stored reading after this collection, or null when collection failed. */
@@ -39,12 +32,6 @@ interface Faults { checkedAt: number; baselineAt: number; active: string[] }
 type Alerted = Exclude<ProblemKind, "stalled">;
 type Ops = Partial<Record<Alerted, { since: number; alerted: boolean }>>;
 interface State { battery_low: number | null; faults: string | null; ops: string | null }
-
-/** Private chat IDs from a comma-separated list; a single malformed entry rejects the list. */
-export function recipients(value?: string): string[] {
-  const ids = value?.trim().split(/\s*,\s*/) ?? [];
-  return ids.every((id) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))) ? [...new Set(ids)] : [];
-}
 
 function battery(state: State, reading: Reading | null, lowSoc: number, now: number): { alerts: Alert[]; low?: 0 | 1 } {
   const { freshness, observedAt, charge } = getBuildingStatus(reading, now);
@@ -80,7 +67,7 @@ function operations(state: State, current: Problem[], now: number): { alerts: Al
   const next: Ops = {};
   const alerts: Alert[] = [];
   for (const p of current) {
-    if (p.kind === "stalled") continue; // a running tick is never stalled
+    if (p.kind === "stalled") continue; // a collection that runs is not stalled
     const kept = before[p.kind]?.since === p.since ? { ...before[p.kind]! } : { since: p.since, alerted: false };
     if (!kept.alerted && now - p.since >= ALERT_AFTER_S) {
       alerts.push({
@@ -97,7 +84,7 @@ function operations(state: State, current: Problem[], now: number): { alerts: Al
   return { alerts, next: JSON.stringify(next) === JSON.stringify(before) ? undefined : next };
 }
 
-/** Evaluates one tick and queues new alerts for `to`. Returns how many messages it queued. */
+/** Judges one collection and queues new alerts for `to`; returns how many messages it queued. */
 export function queueAlerts(sql: Sql, o: Observed, to: readonly string[], now: number): number {
   if (!to.length) return 0;
   const state = sql.one<State>("SELECT battery_low, faults, ops FROM alert_state")!;
@@ -107,40 +94,5 @@ export function queueAlerts(sql: Sql, o: Observed, to: readonly string[], now: n
   if (b.low !== undefined) sql.run("UPDATE alert_state SET battery_low = ?", b.low);
   if (f.next) sql.run("UPDATE alert_state SET faults = ?", JSON.stringify(f.next));
   if (ops.next) sql.run("UPDATE alert_state SET ops = ?", JSON.stringify(ops.next));
-  let queued = 0;
-  for (const a of [...b.alerts, ...f.alerts, ...ops.alerts]) for (const chat of to) {
-    queued += sql.run(`INSERT INTO alert_outbox (event_id, chat_id, text, created_at, next_attempt) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT DO NOTHING`, a.id, chat, a.text, now, now);
-  }
-  return queued;
+  return enqueue(sql, [...b.alerts, ...f.alerts, ...ops.alerts], to, now);
 }
-
-/** Sends due messages to current recipients. 400/403 end a delivery; other failures retry
- *  after 1, 2, 4 … 30 minutes, or Telegram's retry_after when longer. */
-export async function deliverAlerts(sql: Sql, call: TelegramCall, to: readonly string[], now: number): Promise<void> {
-  if (!to.length) return;
-  const due = sql.all<{ event_id: string; chat_id: string; text: string; attempts: number }>(
-    `SELECT event_id, chat_id, text, attempts FROM alert_outbox
-     WHERE finished_at IS NULL AND next_attempt <= ? AND created_at > ? AND chat_id IN (SELECT value FROM json_each(?))
-     ORDER BY next_attempt LIMIT ?`, now, now - DELIVERY_WINDOW_S, JSON.stringify(to), BATCH);
-  for (const d of due) {
-    const attempts = d.attempts + 1;
-    let finished: number | null = now, next = now;
-    try {
-      await call("sendMessage", { chat_id: d.chat_id, text: d.text, ...markdown });
-    } catch (error) {
-      const code = error instanceof TelegramError ? error.code : null;
-      if (code === 400 || code === 403) console.warn("Telegram refused an alert", code);
-      else {
-        finished = null;
-        next = now + Math.max(Math.min(1800, 60 * 2 ** Math.min(attempts - 1, 5)), error instanceof TelegramError ? error.retryAfter : 0);
-        console.warn("Telegram alert will be retried", code ?? "network");
-      }
-    }
-    sql.run("UPDATE alert_outbox SET attempts = ?, finished_at = ?, next_attempt = ? WHERE event_id = ? AND chat_id = ?",
-      attempts, finished, next, d.event_id, d.chat_id);
-  }
-}
-
-/** Forgets deliveries older than the retention; run by the daily prune. */
-export const pruneAlerts = (sql: Sql, now: number) => sql.run("DELETE FROM alert_outbox WHERE created_at <= ?", now - RETENTION_S);

@@ -7,7 +7,7 @@ import { WEBHOOK_PATH } from "../../telegram/endpoint";
 import { handleWebhook } from "../../telegram/webhook";
 import { readReading } from "../collection/reading";
 import { readMonth, readPatch, readYear } from "../history/read";
-import { recipients } from "../monitor/alerts";
+import { recipients } from "../monitor/outbox";
 import { problems, readFacts } from "../monitor/problems";
 import type { ApiContext, ApiEnv } from "./context";
 import { query } from "./validate";

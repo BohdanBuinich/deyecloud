@@ -5,7 +5,7 @@
 import { addDays, dayBounds, siteHourStart, siteParts } from "../../../shared/siteTime";
 import type { Job } from "./types";
 
-export type SettleState = { day: string; at: number; got: boolean; done: boolean } | null;
+export type SettleState = { day: string; done: boolean } | null;
 const SETTLE_FINAL_HOUR = 8;
 
 export const settleJob: Job<SettleState> = {
@@ -19,6 +19,6 @@ export const settleJob: Job<SettleState> = {
     if (state?.day === day && state.done) return { state, next: midnight };
     const got = await history.refillDays(day, day).then((r) => r.totalsDays.includes(day), () => false);
     const done = got && local.hour >= SETTLE_FINAL_HOUR;
-    return { state: { day, at: now, got, done }, next: done ? midnight : got && now < finalAt ? finalAt : now + 3600 };
+    return { state: { day, done }, next: done ? midnight : got && now < finalAt ? finalAt : now + 3600 };
   },
 };

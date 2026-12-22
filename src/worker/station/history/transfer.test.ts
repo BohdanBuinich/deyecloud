@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { station as freshStation } from "../../../../test/support/sql";
 import { dayBounds } from "../../../shared/siteTime";
-import { dayGrid } from "../grid";
+import { dayGrid } from "../grid/spans";
 import { TABLES } from "./tables";
 import { exportRows, importRows } from "./transfer";
 

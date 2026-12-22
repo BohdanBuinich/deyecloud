@@ -2,9 +2,10 @@
 import { Hono } from "hono";
 import * as v from "valibot";
 import { Settings, type GridEvents } from "../../../shared/contract";
-import { DEVICE_RETENTION_DAYS, readDevice, readTrends } from "../device";
-import { gridEvents } from "../grid";
-import { readBatteryHealth } from "../jobs";
+import { readDevice } from "../device/snapshot";
+import { DEVICE_RETENTION_DAYS, readTrends } from "../device/trends";
+import { gridEvents } from "../grid/events";
+import { readBatteryHealth } from "../jobs/battery";
 import { readSettings, saveSettings } from "../settings";
 import type { ApiContext, ApiEnv } from "./context";
 import { json, query, whole } from "./validate";

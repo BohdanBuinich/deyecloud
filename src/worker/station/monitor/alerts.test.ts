@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { station } from "../../../../test/support/sql";
 import type { DeyeAlert, Problem } from "../../../shared/contract";
 import { TelegramError, type TelegramCall } from "../../telegram/api";
-import { deliverAlerts, pruneAlerts, queueAlerts, recipients } from "./alerts";
+import { queueAlerts } from "./alerts";
+import { deliverAlerts, pruneAlerts, recipients } from "./outbox";
 import { ALERT_AFTER_S } from "./problems";
 
 const NOW = 1_800_000_000;

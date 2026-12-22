@@ -6,7 +6,7 @@
 import { addDays, dayAt, monthBounds, siteParts } from "../../../shared/siteTime";
 import type { Job } from "./types";
 
-export type MonthState = { ym: string; at: number; done: boolean } | null;
+export type MonthState = { ym: string; done: boolean } | null;
 const FROM_DAY = 2, UNTIL_DAY = 8, HOUR = 9;
 
 const prevMonth = (now: number, zone: string) => addDays(monthBounds(dayAt(now, zone))[0], -1).slice(0, 7);
@@ -22,6 +22,6 @@ export const monthJob: Job<MonthState> = {
     if (state?.ym === ym && state.done) return { state, next: now + 86_400 };
     const res = await history.refreshMonth(ym).catch(() => null);
     const done = dayOfMonth >= UNTIL_DAY || res?.gaps.length === 0;
-    return { state: { ym, at: now, done }, next: now + (done ? 86_400 : 3600) };
+    return { state: { ym, done }, next: now + (done ? 86_400 : 3600) };
   },
 };

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeDeye } from "../../../../test/support/deye";
 import { station } from "../../../../test/support/sql";
 import { batteryConfigJob } from "./batteryConfig";
-import { readBatteryConfig } from "./index";
+import { readBatteryConfig } from "../device/batteryConfig";
 
 const NOW = 1_797_000_000;
 

@@ -1,4 +1,4 @@
-import { replayGrid } from "../grid";
+import { replayGrid } from "../grid/spans";
 import type { Sql } from "../storage/sql";
 
 /** Deletes samples and inverter history in [from, to]: readings stored while the logger replayed

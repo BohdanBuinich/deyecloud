@@ -5,7 +5,7 @@ import type { Deye } from "../../deye/client";
 import { dayFrames, dayTotals, type Frame } from "../../deye/history";
 import { DeyeAuthHold } from "../../deye/login";
 import { errorText } from "../../errorText";
-import { replayGrid } from "../grid";
+import { replayGrid } from "../grid/spans";
 import { mergeEnergy } from "../storage/daily";
 import { addSample, sampleMinute } from "../storage/samples";
 import type { Sql } from "../storage/sql";

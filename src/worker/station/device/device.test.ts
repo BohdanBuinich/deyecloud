@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildSnapshot, midChargeVoltage, readDevice, readTrends, storeTrends } from "./device";
-import { station as freshStation } from "../../../test/support/sql";
+import { midChargeVoltage } from "./midCharge";
+import { buildSnapshot, readDevice } from "./snapshot";
+import { readTrends, storeTrends } from "./trends";
+import { station as freshStation } from "../../../../test/support/sql";
 
 const NOW = 1_797_000_000;
 const report = (at: number, points: Record<string, string>, state = 1) =>

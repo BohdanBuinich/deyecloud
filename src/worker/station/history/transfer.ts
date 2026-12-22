@@ -2,8 +2,8 @@
    names the rows it takes, how they are read and what a restored row does to a stored one. */
 import * as v from "valibot";
 import { DayDate } from "../../../shared/contract";
-import { learnChannels } from "../device";
-import { replayGrid } from "../grid";
+import { learnChannels } from "../device/channels";
+import { replayGrid } from "../grid/spans";
 import { DAILY_COLUMNS, mergeDay, type DailyRow } from "../storage/daily";
 import { fillSample, SAMPLE_ROW_COLUMNS, type SampleRow } from "../storage/samples";
 import type { Sql } from "../storage/sql";

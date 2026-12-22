@@ -4,9 +4,10 @@
    cutoff comes from elsewhere, and the call is not retried before the next day. */
 import { batteryConfig } from "../../deye/live";
 import { errorText } from "../../errorText";
+import { storeBatteryConfig } from "../device/batteryConfig";
 import type { Job } from "./types";
 
-export interface BatteryConfigState { error: string }
+interface BatteryConfigState { error: string }
 
 export const batteryConfigJob: Job<BatteryConfigState | null> = {
   name: "batteryConfig",
@@ -14,9 +15,7 @@ export const batteryConfigJob: Job<BatteryConfigState | null> = {
   async run({ sql, deye, now, sn }) {
     if (!sn) return { state: null, next: now + 3600 };
     try {
-      const config = await batteryConfig(deye, sn);
-      sql.run("INSERT INTO device (sn, config, config_at) VALUES (?, ?, ?) ON CONFLICT(sn) DO UPDATE SET config = excluded.config, config_at = excluded.config_at",
-        sn, JSON.stringify(config), now);
+      storeBatteryConfig(sql, sn, await batteryConfig(deye, sn), now);
       return { state: null, next: now + 86_400 };
     } catch (error) {
       const message = errorText(error);

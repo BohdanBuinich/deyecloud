@@ -1,7 +1,7 @@
 /* Stored history as pages are given it: a day with its samples, a month by day, a year by month. */
 import { dayPatch, type DayPatch, type MonthRow, type YearRow } from "../../../shared/contract";
 import { dayBounds, monthBounds } from "../../../shared/siteTime";
-import { dayGrid } from "../grid";
+import { dayGrid } from "../grid/spans";
 import { readDayTotals } from "../storage/daily";
 import { readSamples } from "../storage/samples";
 import type { Sql } from "../storage/sql";

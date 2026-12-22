@@ -1,5 +1,5 @@
 /* Station readings, one row per minute that has one. */
-import type { Sample } from "../../../shared/power";
+import { SAMPLE_SPAN_S, socAt, type Sample } from "../../../shared/power";
 import type { Sql } from "./sql";
 import { upsert } from "./upsert";
 
@@ -27,3 +27,8 @@ export const newestSampleAt = (sql: Sql): number | null =>
 /** Samples in [from, to), oldest first. */
 export const readSamples = (sql: Sql, from: number, to: number): Sample[] =>
   sql.all<Sample>(`SELECT ${SAMPLE_COLUMNS} FROM samples WHERE ts >= ? AND ts < ? ORDER BY ts`, from, to);
+
+/** Charge at time `t`, from the samples around it. */
+export const socNear = (sql: Sql, t: number): number | null =>
+  socAt(sql.all<Sample>(`SELECT ${SAMPLE_COLUMNS} FROM samples WHERE ts BETWEEN ? AND ? AND soc IS NOT NULL ORDER BY ts`,
+    t - 2 * SAMPLE_SPAN_S, t + 2 * SAMPLE_SPAN_S), t);

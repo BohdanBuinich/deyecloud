@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { dayBounds, siteHourStart } from "../../../shared/siteTime";
-import { JOBS, noteGap, readBatteryConfig, readBatteryHealth, readJob, runDueJobs, type Job, type JobContext } from ".";
-import { analyseBattery, batteryJob } from "./battery";
+import { JOBS, runDueJobs } from ".";
+import { readBatteryConfig } from "../device/batteryConfig";
+import { analyseBattery, batteryJob, readBatteryHealth } from "./battery";
 import { batteryConfigJob } from "./batteryConfig";
-import { gapJob, type PendingGap } from "./gap";
+import { gapJob, noteGap, type PendingGap } from "./gap";
 import { monthJob, type MonthState } from "./month";
 import { pruneJob } from "./prune";
 import { settleJob, type SettleState } from "./settle";
-import type { HistoryOps } from "./types";
+import { readJob } from "./store";
+import type { HistoryOps, Job, JobContext } from "./types";
 import type { Sql } from "../storage/sql";
 import { station as freshStation } from "../../../../test/support/sql";
 import { fakeDeye } from "../../../../test/support/deye";
@@ -114,7 +116,7 @@ describe("settle job", () => {
     let s: SettleState | null = null;
     const step = async (now: number) => { const r = await settleJob.run(context(sql, now, { refillDays }), s); s = r.state; return r; };
     expect((await step(t0)).next).toBe(t0 + 3600);
-    expect(s).toMatchObject({ day: "2026-10-31", got: false, done: false });
+    expect(s).toMatchObject({ day: "2026-10-31", done: false });
     published = true;
     const morning = await step(at("2026-11-01T07:41:00+02:00"));
     expect(morning.next).toBe(at("2026-11-01T08:00:00+02:00"));
@@ -136,7 +138,7 @@ describe("settle job", () => {
     const refillDays = vi.fn<HistoryOps["refillDays"]>(async () => { throw new Error("down"); });
     const t = at("2026-11-02T09:00:00+02:00");
     const r = await settleJob.run(context(sql, t, { refillDays }), null);
-    expect(r).toMatchObject({ state: { got: false, done: false }, next: t + 3600 });
+    expect(r).toMatchObject({ state: { done: false }, next: t + 3600 });
   });
 });
 
@@ -149,7 +151,7 @@ describe("month job", () => {
     const t = at("2026-07-02T09:10:00+03:00");
     const r = await monthJob.run(context(sql, t, { refreshMonth }), null);
     expect(refreshMonth).toHaveBeenCalledWith("2026-06");
-    expect(r.state).toEqual({ ym: "2026-06", at: t, done: true } satisfies MonthState);
+    expect(r.state).toEqual({ ym: "2026-06", done: true } satisfies MonthState);
     expect(r.next).toBe(t + 86_400);
   });
 
@@ -159,7 +161,7 @@ describe("month job", () => {
     const t = at("2026-07-03T10:00:00+03:00");
     expect((await monthJob.run(context(sql, t, { refreshMonth }), null))).toMatchObject({ state: { done: false }, next: t + 3600 });
     const last = at("2026-07-08T10:00:00+03:00");
-    expect((await monthJob.run(context(sql, last, { refreshMonth }), { ym: "2026-06", at: t, done: false })).state?.done).toBe(true);
+    expect((await monthJob.run(context(sql, last, { refreshMonth }), { ym: "2026-06", done: false })).state?.done).toBe(true);
   });
 });
 

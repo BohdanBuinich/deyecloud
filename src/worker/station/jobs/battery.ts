@@ -5,8 +5,11 @@
    inverter is the only one that has ever shown battery current. */
 import type { BatteryHealth } from "../../../shared/contract";
 import { batteryHealth, type BatteryPoint } from "../batteryHealth";
-import { batterySerials, midChargeVoltage, readDevice } from "../device";
+import { batterySerials } from "../device/channels";
+import { midChargeVoltage } from "../device/midCharge";
+import { readDevice } from "../device/snapshot";
 import type { Sql } from "../storage/sql";
+import { readJob } from "./store";
 import type { Job } from "./types";
 
 const DAYS = 60;
@@ -39,3 +42,6 @@ export const batteryJob: Job<BatteryHealth | null> = {
   initial: null,
   run: async ({ sql, now, zone }) => ({ state: analyseBattery(sql, now, zone), next: now + DAY_S }),
 };
+
+/** The latest analysis, or null before the first one. */
+export const readBatteryHealth = (sql: Sql): BatteryHealth | null => readJob<BatteryHealth>(sql, batteryJob.name)?.state ?? null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fakeDeye } from "../../../../test/support/deye";
 import { station as freshStation } from "../../../../test/support/sql";
 import { dayBounds } from "../../../shared/siteTime";
-import { dayGrid } from "../grid";
+import { dayGrid } from "../grid/spans";
 import { refillDays } from "./refill";
 
 const ZONE = "Europe/Kyiv";

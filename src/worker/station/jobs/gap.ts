@@ -3,18 +3,21 @@
    nothing: retry hourly while the gap is mostly empty, give up after 24 hours. Deye's
    history has five-minute frames, so a gap counts as filled at 90 % of those. */
 import { addDays, dayAt, siteHourStart } from "../../../shared/siteTime";
+import type { Sql } from "../storage/sql";
+import { readJob, saveJob } from "./store";
 import type { Job } from "./types";
 
-export type PendingGap = { from: number; to: number; at: number; until: number } | null;
+/** `at` is when Deye was last asked, `until` when to give up. */
+export interface PendingGap { from: number; to: number; at: number; until: number }
 
 const GAP_RETRY_S = 3600;
 /** A gap Deye has not filled within this long is given up. */
-export const GAP_GIVE_UP_S = 24 * 3600;
+const GAP_GIVE_UP_S = 24 * 3600;
 /** Days back Deye's history is asked for. */
 const GAP_MAX_DAYS = 7;
 const FRAME_S = 300, FILLED = 0.9;
 
-export const gapJob: Job<PendingGap> = {
+export const gapJob: Job<PendingGap | null> = {
   name: "gap",
   initial: null,
   async run({ sql, now, zone, history }, state) {
@@ -30,3 +33,11 @@ export const gapJob: Job<PendingGap> = {
     return { state: { ...gap, at: now }, next: now + GAP_RETRY_S };
   },
 };
+
+/** Records a hole in the samples between `from` and `to` and makes the job due now. */
+export function noteGap(sql: Sql, from: number, to: number, now: number): void {
+  const saved = readJob<PendingGap>(sql, gapJob.name);
+  const pending = saved?.state;
+  const state: PendingGap = { from: Math.min(pending?.from ?? from, from), to: Math.max(pending?.to ?? to, to), at: 0, until: now + GAP_GIVE_UP_S };
+  saveJob(sql, gapJob.name, { next_run: now, state, last_run: saved?.last_run ?? null, last_error: null });
+}
