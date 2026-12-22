@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node mock/dev.ts",
     "build": "cf build",
-    "preview": "vite preview",
+    "preview": "cf build --mode preview && vite preview",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
     "check": "npm run typecheck && npm run lint && npm test",
     "predeploy": "npm run check",

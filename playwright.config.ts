@@ -1,6 +1,6 @@
 /* Browser tests in the installed Chrome: `npm run e2e`. The screens run on the dev server
    with the mock Deye (mock/) and an empty station kept in memory; the service worker runs
-   on the built app. The dev server needs .dev.vars (placeholders are fine: the Deye values
+   on the built app, against the same mock. Both need .dev.vars (placeholders are fine: the Deye values
    go to the mock). */
 import { defineConfig, devices } from "@playwright/test";
 
@@ -19,6 +19,6 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, channel: "chrome", ...devices["Pixel 7"], locale: "uk-UA", timezoneId: "Europe/Kyiv" },
   webServer: [
     server(`node mock/dev.ts --port ${PORT}`, `http://127.0.0.1:${PORT}/`),
-    server(`npm run build && npm run preview -- --port ${PREVIEW_PORT}`, PREVIEW_URL),
+    server(`npm run preview -- --port ${PREVIEW_PORT}`, PREVIEW_URL),
   ],
 });
