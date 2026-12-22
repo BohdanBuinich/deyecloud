@@ -90,6 +90,20 @@ test("after hours away and a slow answer, the last data is dated and never calle
   expect(await shift(page)).toBeLessThan(0.1);
 });
 
+// iOS does not redraw a line whose drawing ends at once, so a shortened animation is not enough.
+test("with reduced motion the splash is drawn whole and still", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/static/*.js", () => {}); // the splash stays
+  await page.goto(PREVIEW_URL, { waitUntil: "commit" });
+  await expect(splash(page)).toBeVisible();
+  await expect(page.locator(".splash-charge")).toBeHidden();
+  const drawing = () => splash(page).evaluate((el) => ({
+    moving: el.getAnimations({ subtree: true }).length,
+    undrawn: [...el.querySelectorAll("path")].filter((path) => parseFloat(getComputedStyle(path).strokeDashoffset) !== 0).length,
+  }));
+  expect(await drawing()).toEqual({ moving: 0, undrawn: 0 });
+});
+
 test("other pages open without the splash", async ({ page }) => {
   await page.addInitScript(record);
   await page.goto(`${PREVIEW_URL}/history`);

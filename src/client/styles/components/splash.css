@@ -30,3 +30,5 @@
   animation: splash-charge 2.5s cubic-bezier(.1, .7, .3, 1) both;
 }
 @keyframes splash-charge { from { transform: scaleX(0); } }
+/* A line that does not move would look finished. */
+@media (prefers-reduced-motion: reduce) { .splash-charge { visibility: hidden; } }

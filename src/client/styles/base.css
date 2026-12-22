@@ -42,8 +42,11 @@ table { border-collapse: collapse; }
 /* Visible to screen readers only. */
 .sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-
-/* The power-flow dash keeps moving (slower, see flow.css): it shows the direction of power. */
+/* Reduced motion: animations are off, not short, as every one of them ends in the element's
+   own look, and iOS does not redraw a line whose drawing ends at once. Two stay: the
+   power-flow dash, slower (flow.css), as it shows the direction of power, and the fade of a
+   placeholder (states.css), as its delay keeps quick answers from flashing. */
 @media (prefers-reduced-motion: reduce) {
-  :not(.wire-flow), *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  :not(.wire-flow, .placeholder), *::before, *::after { animation: none !important; }
+  *, *::before, *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
