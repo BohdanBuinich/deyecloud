@@ -29,12 +29,12 @@ Use Node.js 24.2 or newer and a Deye Cloud developer application with Station Mo
 
 ```mermaid
 flowchart LR
-    Deye["Deye Cloud"] -->|Every minute| Station["Station object<br/>(SQLite)"]
+    Deye["Deye Cloud"] -->|Each new reading| Station["Station object<br/>(SQLite)"]
     Station -->|Live over WebSocket| Dashboard["Dashboard"]
     Station -->|Status and alerts| Telegram["Optional Telegram bot"]
 ```
 
-One Cloudflare Durable Object per station reads Deye Cloud every minute, stores the readings in its own SQLite database, and pushes each new reading to open dashboards over a WebSocket. Opening a screen never contacts Deye. The station never sends inverter control commands. GitHub Pages hosts the documentation only.
+One Cloudflare Durable Object per station reads Deye Cloud as new readings arrive, stores the readings in its own SQLite database, and pushes each new reading to open dashboards over a WebSocket. Opening a screen never contacts Deye. The station never sends inverter control commands. GitHub Pages hosts the documentation only.
 
 ## Screenshots
 

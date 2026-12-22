@@ -1,9 +1,9 @@
 /* One collection cycle, run by the alarm every minute:
-   re-arm → read Deye → store → rebuild grid state → note a gap → due jobs → alerts → push.
+   re-arm → read Deye when a new reading is due → store → rebuild grid state → note a gap → due jobs → alerts → push.
    Alerts see every cycle, failed collections included, so a stopped collection is noticed.
    Each step after the re-arm may fail without stopping the next minute. */
 import type { PollResult } from "../../../shared/contract";
-import { STALE_AFTER_S } from "../../../shared/freshness";
+import { READING_EVERY_S, STALE_AFTER_S } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
 import { errorText } from "../../errorText";
@@ -23,10 +23,11 @@ import type { Sql } from "../storage/sql";
 import { fetchReading } from "./fetch";
 import { applyReading, readReading, type Applied } from "./store";
 
-/** How often the station reads Deye. Deye publishes a reading about every three minutes,
-    a quarter of them sooner (measured: 73 % at 3 min, 25 % at 1–2 min), so reading every
-    minute sees each one within a minute. */
-const COLLECT_EVERY_S = 60;
+/** How often the station checks whether there is something to do. */
+const CYCLE_S = 60;
+/** A reading reaches Deye Cloud up to a minute after its own time (measured in December 2026).
+    Asking sooner than this mostly finds the reading before it. */
+const ARRIVES_AFTER_S = 15;
 
 /** What a collection tells open pages. */
 export interface LiveOut {
@@ -46,8 +47,8 @@ export interface CollectorDeps {
   telegram: TelegramCall | null;
 }
 
-/** What a collection found: a new sample, the one already stored, a reading too old to store, or nothing. */
-export type Outcome = "stored" | "same" | "frozen" | "failed";
+/** What a cycle found: no reading due yet, a new sample, the one already stored, a reading too old to store, or nothing. */
+export type Outcome = "waiting" | "stored" | "same" | "frozen" | "failed";
 
 function outcomeOf(applied: Applied | null): Outcome {
   if (!applied) return "failed";
@@ -64,19 +65,26 @@ export class Collector {
   async run(rearm: (at: number) => void): Promise<Outcome> {
     const { live } = this.deps;
     const now = this.deps.now();
-    rearm(now + COLLECT_EVERY_S);
-    const applied = await this.collect(now);
+    rearm(now + CYCLE_S);
+    const due = this.readingDue(now);
+    const applied = due ? await this.collect(now) : null;
     const todayChanged = await this.runJobs(now).catch((error: unknown) => { console.warn("Jobs failed", errorText(error)); return false; });
-    await this.alert(now, applied).catch((error: unknown) => console.warn("Alerts failed", errorText(error)));
+    await this.alert(now, due && !applied).catch((error: unknown) => console.warn("Alerts failed", errorText(error)));
     if (todayChanged) live.dayChanged(now);
     else if (applied?.sampleTs != null) live.collected(now, applied.previousTs);
-    return outcomeOf(applied);
+    return due ? outcomeOf(applied) : "waiting";
+  }
+
+  /** Whether Deye can have a newer reading than the stored one. */
+  private readingDue(now: number): boolean {
+    const at = readReading(this.deps.sql)?.observedAt;
+    return at == null || now - at >= READING_EVERY_S + ARRIVES_AFTER_S;
   }
 
   /** The operator's "poll now": one collection and push, at most once a minute. */
   async collectNow(): Promise<PollResult> {
     const now = this.deps.now();
-    const retryAfter = this.manualAt + COLLECT_EVERY_S - now;
+    const retryAfter = this.manualAt + CYCLE_S - now;
     if (retryAfter > 0) return { ok: false, retryAfter };
     this.manualAt = now;
     const applied = await this.collect(now);
@@ -121,12 +129,12 @@ export class Collector {
     return todayChanged;
   }
 
-  private async alert(now: number, applied: Applied | null): Promise<void> {
+  private async alert(now: number, failed: boolean): Promise<void> {
     const { sql, env, telegram, deye } = this.deps;
     const to = recipients(env.TELEGRAM_ALERT_USER_IDS);
     if (!telegram || !to.length) return;
     queueAlerts(sql, {
-      reading: applied ? readReading(sql) : null,
+      reading: failed ? null : readReading(sql),
       activeAlarms: readDevice(sql, now)?.alarms?.active,
       pollStartedAt: now,
       problems: problems(readFacts(sql, deye.login.status()), now),

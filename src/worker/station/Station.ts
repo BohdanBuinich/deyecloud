@@ -1,5 +1,5 @@
 /* The station object: one per Deye station. It owns the station's SQLite storage,
-   collects from its alarm every minute, serves the HTTP API and keeps the dashboards'
+   collects from its alarm, serves the HTTP API and keeps the dashboards'
    sockets. Storage calls are synchronous, so a request never sees half a collection;
    while a collection awaits Deye, requests do run in between. */
 import { DurableObject } from "cloudflare:workers";

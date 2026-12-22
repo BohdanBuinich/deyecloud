@@ -6,7 +6,9 @@
    of its own timestamp, never by whether that timestamp moved since the last poll, and
    a missing timestamp proves nothing. */
 
-/** A reading older than this is not evidence about now. Deye publishes about every 3 minutes. */
+/** The inverter publishes a reading this often. */
+export const READING_EVERY_S = 3 * 60;
+/** A reading older than this is not evidence about now. */
 export const STALE_AFTER_S = 12 * 60;
 /** How far ahead of our clock a source's timestamp may be. */
 export const CLOCK_TOLERANCE_S = 60;

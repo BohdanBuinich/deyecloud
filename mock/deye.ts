@@ -6,7 +6,7 @@
    It runs under Node and, with its types stripped, as a Worker. */
 
 interface Reading { at: number; soc: number; use: number; batt: number; grid: number; volts: number }
-type Body = Record<string, string | number | undefined>;
+type Body = Record<string, string | number | undefined> & { measurePoints?: string[] };
 
 const STEP_S = 180;
 const CAP_KWH = 60;
@@ -74,20 +74,20 @@ function devicePoints(r: Reading) {
   ];
 }
 
-const dayOf = (ts: number) => DAY.format(ts * 1000);
+/** The inverter's own past readings, of the points asked for. */
+function pastPoints(body: Body, now: number) {
+  const from = Number(body.startTimestamp), to = Math.min(Number(body.endTimestamp), now), asked: unknown = body.measurePoints;
+  if (!(to - from <= 5 * 86_400) || !Array.isArray(asked)) return refuse("2101006", "invalid param");
+  if (asked.length > 5) return refuse("2101007", "list too long");
+  const dataList = [];
+  for (let t = Math.ceil(from / STEP_S) * STEP_S; t <= to; t += STEP_S) {
+    dataList.push({ time: String(t), itemList: devicePoints(reading(t)).filter(({ key }) => asked.includes(key)) });
+  }
+  return ok({ dataList });
+}
 
 function history(body: Body, now: number) {
   if (!body.startAt || !body.endAt) return refuse("2101006", "invalid param");
-  if (body.granularity === 1) {
-    const day = String(body.startAt);
-    const items = [];
-    for (let t = now - 2 * 86_400; t <= now; t += 300) {
-      if (dayOf(t) !== day) continue;
-      const r = reading(t);
-      items.push({ timeStamp: r.at, generationPower: 0, consumptionPower: r.use, wirePower: r.grid, batteryPower: r.batt, batterySOC: r.soc });
-    }
-    return ok({ stationDataItems: items });
-  }
   const items = [];
   for (let d = new Date(`${body.startAt}T00:00:00Z`); d <= new Date(`${body.endAt}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) {
     if (d.getTime() / 1000 > now) break;
@@ -112,6 +112,8 @@ export async function handleDeye(request: Request, now = Math.floor(Date.now() /
       return ok({ total: 1, deviceListItems: [{ deviceSn: MOCK_SN, deviceType: "INVERTER", connectStatus: 1 }] });
     case "/device/latest":
       return ok({ deviceDataList: [{ deviceSn: MOCK_SN, collectionTime: r.at, deviceState: 1, dataList: devicePoints(r) }] });
+    case "/device/historyRaw":
+      return pastPoints(body, now);
     case "/station/alertList":
       return alertHistory(body, now);
     case "/config/battery":

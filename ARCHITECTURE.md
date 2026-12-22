@@ -26,7 +26,7 @@ The Worker sends `/api/*`, including the WebSocket upgrade, to the station named
 
 Every minute the alarm re-arms itself first, so an error never stops collection. Then it:
 
-1. reads the inverter (`device/latest`), and `station/latest` only when the inverter's reading is missing, incomplete or over five minutes old; the device list is cached for an hour, the alarm list and today's energy totals for five minutes, and inverter history is stored every fifteen minutes;
+1. asks Deye, when a new reading can be there (the stored one is over 3 min 15 s old): the inverter (`device/latest`), and `station/latest` only when the inverter's reading is missing, incomplete or over five minutes old; the device list is cached for an hour, the alarm list and today's energy totals for five minutes, and inverter history is stored every fifteen minutes;
 2. stores the reading, today's totals, the inverter snapshot and collection health in one transaction; a reading with a stale timestamp only marks the station frozen;
 3. rebuilds grid state (on or off mains) from the new sample;
 4. schedules a gap refill when the previous sample is more than 12 minutes old;
@@ -42,7 +42,8 @@ Grid presence uses the highest reported phase voltage, above 150 V, when availab
 | --- | --- |
 | `POST /account/token` | Obtain a bearer token, good for 60 days. The password is sent hashed. Refused sign-ins back off from 60 s to 6 h. |
 | `POST /station/latest` | The station's current measurements, to fill in for the inverter's. |
-| `POST /station/history` | Intraday frames (granularity 1) and daily energy totals for a day or a month (granularity 2). |
+| `POST /device/historyRaw` | The inverter's past readings, grid voltage included, to refill missing samples. |
+| `POST /station/history` | Energy totals of a day or of a month's days. |
 | `POST /station/device` | The station's devices. |
 | `POST /device/latest` | Inverter measurements, at most ten serial numbers per call. |
 | `POST /station/alertList` | The inverter's alarms. |
@@ -55,7 +56,7 @@ Grid presence uses the highest reported phase voltage, above 150 V, when availab
 - **`DeyeUnavailable`**: no connection, a server error, HTTP 429, or a page instead of JSON.
 - **`DeyeHold`**: the call was not made. After failures in a row a path is left alone for 1, 2, 4, then 5 minutes. HTTP 429 stops every path, for up to 15 minutes or as long as `Retry-After` says. The pauses are stored in `deye_pauses`.
 
-Deye plans a base quota of about 100,000 requests a month and 60 a minute per application. The station makes about 61,000 a month: the inverter every minute (43,200), alarms and today's totals every five minutes (17,280), and the hourly and daily calls. Each collection logs its count as `tick.deyeRequests`; the [usage page](https://developer.deyecloud.com/usage) shows Deye's own.
+Deye plans a base quota of about 100,000 requests a month and 60 a minute per application. The inverter publishes a reading every three minutes, and it arrives within a minute (measured in December 2026), so the station asks one or two times per reading: 14,000 to 29,000 requests a month. Alarms and today's totals add about 14,000, the device list and the daily jobs about 1,000. That makes 30,000 to 45,000 a month. While the logger is offline the station asks both sources every minute, about 2,900 a day. Each collection logs its count as `tick.deyeRequests`; the [usage page](https://developer.deyecloud.com/usage) shows Deye's own.
 
 ## Jobs
 
@@ -168,7 +169,7 @@ The status carries the battery capacity, the charge the inverter shuts down at (
 ## Collection health
 
 [`monitor/problems.ts`](src/worker/station/monitor/problems.ts) derives the current problems from what the station already stores:
-- **collection**: no successful collection for over two minutes, caused by a Deye login hold (with when logins resume) or by Deye not answering;
+- **collection**: no successful collection for over five minutes, caused by a Deye login hold (with when logins resume) or by Deye not answering;
 - **frozen**: Deye answers, but the newest reading is older than 12 minutes;
 - **stalled**: no collection was even tried for 5 minutes, so the alarm is not running. Only a request can see this; the cron watchdog restarts the alarm within 30 minutes.
 

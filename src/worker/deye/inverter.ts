@@ -1,4 +1,4 @@
-/* The inverter: its measure points now, and its battery settings. */
+/* The inverter: its measure points now and in the past, and its battery settings. */
 import * as v from "valibot";
 import type { DeviceData } from "../../shared/contract";
 import type { Deye } from "./client";
@@ -29,6 +29,31 @@ export async function latestReports(deye: Deye, serials: string[]): Promise<Devi
     reports.push(...deviceDataList.filter(({ sn }) => serials.includes(sn)));
   }
   return reports;
+}
+
+/* ── Past measure points ── */
+
+const HistoryAnswer = v.object({
+  dataList: v.optional(v.nullable(list(v.pipe(
+    v.object({ time: Seconds, itemList: list(Point) }),
+    v.transform((x) => ({ at: x.time, points: x.itemList })),
+  ))), null),
+});
+/** Some of an inverter's measure points at one time. */
+export type PastReport = Pick<DeviceReport, "points"> & { at: number };
+
+/** Deye takes five points at once (seven are "list too long") and at most five days. */
+const POINTS_PER_CALL = 5;
+
+/** The readings of [from, to], at most five days, oldest first: one every three minutes. */
+export async function inverterHistory(deye: Deye, deviceSn: string, measurePoints: string[], from: number, to: number): Promise<PastReport[]> {
+  const byTime = new Map<number, PastReport>();
+  for (let i = 0; i < measurePoints.length; i += POINTS_PER_CALL) {
+    const { dataList } = await deye.call("/device/historyRaw",
+      { deviceSn, startTimestamp: from, endTimestamp: to, measurePoints: measurePoints.slice(i, i + POINTS_PER_CALL) }, HistoryAnswer);
+    for (const { at, points } of dataList ?? []) byTime.set(at, { at, points: [...byTime.get(at)?.points ?? [], ...points] });
+  }
+  return [...byTime.values()].sort((a, b) => a.at - b.at);
 }
 
 /* ── Battery settings ── */

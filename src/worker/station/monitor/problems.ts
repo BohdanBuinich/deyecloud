@@ -9,8 +9,8 @@ import type { Problem } from "../../../shared/contract";
 import type { Sql } from "../storage/sql";
 
 export const ALERT_AFTER_S = 15 * 60;
-/** One failed minute between successes is noise, not a problem. */
-const FAILING_AFTER_S = 120;
+/** Successes are three to four minutes apart; one failed minute after that is noise, not a problem. */
+const FAILING_AFTER_S = 5 * 60;
 const STALLED_AFTER_S = 5 * 60;
 
 export interface HealthFacts {

@@ -79,7 +79,7 @@ describe("gap job", () => {
     expect(refillDays).toHaveBeenCalledWith("2026-12-10", "2026-12-10");
     expect(first).toEqual({ state: { ...gap, at: t }, next: t + 3600 });
     expect((await gapJob.run(context(sql, t + 60, { refillDays }), first.state)).next).toBe(t + 3600);
-    for (let ts = t - 3300; ts < t; ts += 300) sql.run("INSERT INTO samples (ts) VALUES (?)", ts);
+    for (let ts = t - 3420; ts < t; ts += 180) sql.run("INSERT INTO samples (ts) VALUES (?)", ts);
     expect((await gapJob.run(context(sql, t + 3600, { refillDays }), first.state)).state).toBeNull();
     expect(refillDays).toHaveBeenCalledTimes(1);
   });

@@ -54,9 +54,18 @@ describe("Collector.run", () => {
     expect(order.filter((o) => o.startsWith("collected"))).toEqual(["collected:null", `collected:${first}`]);
   });
 
+  it("asks Deye only when a new reading can be there", async () => {
+    const { run, calls, advance } = setup();
+    const found: string[] = [];
+    for (let minute = 0; minute < 7; minute++) { found.push(await run()); advance(60); }
+    expect(found).toEqual(["stored", "waiting", "waiting", "stored", "waiting", "waiting", "stored"]);
+    expect(calls.filter((path) => path === "/station/latest")).toHaveLength(3);
+  });
+
   it("says what each collection found, for the log", async () => {
-    const { run } = setup();
+    const { run, advance } = setup({ "/station/latest": { success: true, lastUpdateTime: NOW - 30, consumptionPower: 800, batterySOC: 50 } });
     expect(await run()).toBe("stored");
+    advance(180);
     expect(await run()).toBe("same");
     const old = setup({ "/station/latest": { success: true, lastUpdateTime: NOW - 3600, consumptionPower: 800, batterySOC: 50 } });
     expect(await old.run()).toBe("frozen");

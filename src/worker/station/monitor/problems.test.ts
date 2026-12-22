@@ -24,7 +24,7 @@ describe("problems", () => {
   });
 
   it("does not report a single failed minute between successes", () => {
-    expect(problems({ ...healthy, lastPollOk: NOW - 70, lastError: "timeout", lastErrorAt: NOW - 10 }, NOW)).toEqual([]);
+    expect(problems({ ...healthy, lastPollOk: NOW - 250, lastError: "timeout", lastErrorAt: NOW - 10 }, NOW)).toEqual([]);
   });
 
   it("reports readings that stopped changing although Deye answers", () => {

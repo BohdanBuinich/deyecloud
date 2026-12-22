@@ -28,6 +28,7 @@ describe("Free-plan cost of pages", () => {
       }
     });
     await runDurableObjectAlarm(stationStub());
+    await runInDurableObject(stationStub(), (s: Station) => (s as unknown as { sql: Sql }).sql.run("DELETE FROM reading")); // a new one is due
     const date = dayAt(Date.now() / 1000, "Europe/Kyiv"), after = Math.floor(Date.now() / 1000) - 120;
     const results = {
       collection: await cost(() => runDurableObjectAlarm(stationStub())),

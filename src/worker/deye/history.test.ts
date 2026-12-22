@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeDeye } from "../../../test/support/deye";
 import { station } from "../../../test/support/sql";
-import { dayFrames, dayRange, dayTotals, monthTotals } from "./history";
+import { dayRange, dayTotals, monthTotals } from "./history";
 
 const answering = (answer: object) => fakeDeye(station(), { "/station/history": answer }).deye;
 const items = (...stationDataItems: object[]) => answering({ success: true, stationDataItems });
@@ -22,11 +22,6 @@ describe("dayTotals", () => {
   it("tells a refusal from a day without totals", async () => {
     await expect(dayTotals(answering({ success: false, code: 1, msg: "no" }), "2026-12-20")).rejects.toThrow("Deye /station/history refused: 1 no");
   });
-});
-
-it("reads frames that carry a time, with null for what is missing", async () => {
-  expect(await dayFrames(items({ timeStamp: 1_797_000_000, consumptionPower: "900" }, { consumptionPower: 1 }), "2026-12-11"))
-    .toEqual([{ ts: 1_797_000_000, gen: null, use: 900, grid: null, batt: null, soc: null }]);
 });
 
 describe("monthTotals", () => {

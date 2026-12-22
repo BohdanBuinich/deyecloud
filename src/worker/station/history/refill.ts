@@ -1,10 +1,13 @@
-/* Days refilled from Deye's history: its five-minute frames become samples where none is
-   stored, its totals complete the day. */
+/* Days refilled from Deye's history: the inverter's past readings become samples where none
+   is stored, the station's totals complete the day. */
 import { addDays, dayBounds, daysBetween } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
-import { dayFrames, dayTotals, type Frame } from "../../deye/history";
 import { DeyeHold } from "../../deye/errors";
+import { dayTotals } from "../../deye/history";
+import { inverterHistory, type PastReport } from "../../deye/inverter";
 import { errorText } from "../../errorText";
+import { MEASURE_POINTS, measures } from "../device/measures";
+import { readDevice } from "../device/snapshot";
 import { replayGrid } from "../grid/spans";
 import { mergeEnergy } from "../storage/daily";
 import { addSample, sampleMinute } from "../storage/samples";
@@ -24,47 +27,56 @@ export interface RefillReport {
   detail: { day: string; samples: number; totals: boolean; error?: string }[];
 }
 
-/** Stores the frames of [start, end) that fill an empty minute; returns those minutes. */
-function addFrames(sql: Sql, frames: Frame[], [start, end]: [number, number]): number[] {
-  return frames.flatMap((f) => {
-    const ts = sampleMinute(f.ts);
+/** Stores the readings of [start, end) that fill an empty minute; returns those minutes. */
+function addReadings(sql: Sql, readings: PastReport[], [start, end]: [number, number]): number[] {
+  return readings.flatMap(({ at, points }) => {
+    const ts = sampleMinute(at), m = measures(points);
     if (ts < start || ts >= end) return [];
-    const added = addSample(sql, { ts, gen_power: f.gen, use_power: f.use, grid_power: f.grid, batt_power: f.batt, soc: f.soc, grid_v: null });
+    const added = addSample(sql, { ts, gen_power: m.genPower, use_power: m.usePower, grid_power: m.gridPower, batt_power: m.battPower, soc: m.soc, grid_v: m.gridV });
     return added ? [ts] : [];
   });
+}
+
+/** What Deye has of a day. One part is worth storing without the other; only a hold concerns both. */
+async function fetchDay(deye: Deye, sn: string | null, day: string, [start, end]: [number, number], now: number) {
+  const [readings, totals] = await Promise.allSettled([
+    sn == null ? [] : inverterHistory(deye, sn, MEASURE_POINTS, start, Math.min(end, now)),
+    dayTotals(deye, day),
+  ]);
+  for (const part of [readings, totals]) if (part.status === "rejected" && part.reason instanceof DeyeHold) throw part.reason;
+  return {
+    readings: readings.status === "fulfilled" ? readings.value : [],
+    totals: totals.status === "fulfilled" ? totals.value : null,
+    error: readings.status === "rejected" ? readings.reason as unknown : null,
+  };
 }
 
 /** Refills [from..to], at most REFILL_MAX_DAYS. It stops when Deye is left alone, or when
  *  two days in a row fail alike (Deye is down), then rebuilds grid state from the first new sample. */
 export async function refillDays(sql: Sql, deye: Deye, from: string, to: string, zone: string, now: number): Promise<RefillReport> {
   const report: RefillReport = { days: [], totalsDays: [], samplesWritten: 0, failed: 0, detail: [] };
+  const sn = readDevice(sql, now)?.sn ?? null;
   let earliest = Infinity, lastError: string | null = null;
   for (const day of daysBetween(from, addDays(to, 1)).slice(0, REFILL_MAX_DAYS)) {
-    try {
-      const [frames, totals] = await Promise.all([dayFrames(deye, day), dayTotals(deye, day).catch((error: unknown) => {
-        if (error instanceof DeyeHold) throw error;
-        return null; // the frames are worth storing without the totals
-      })]);
-      const added = sql.tx(() => {
-        if (totals) mergeEnergy(sql, totals);
-        return addFrames(sql, frames, dayBounds(day, zone));
-      });
-      earliest = Math.min(earliest, ...added);
-      report.samplesWritten += added.length;
-      if (added.length || totals) report.days.push(day);
-      if (totals) report.totalsDays.push(day);
-      report.detail.push({ day, samples: added.length, totals: totals != null });
-      lastError = null;
-    } catch (error) {
-      const message = errorText(error);
-      report.failed++;
-      report.detail.push({ day, samples: 0, totals: false, error: message });
-      if (error instanceof DeyeHold || message === lastError) {
-        report.stopped = `stopped at ${day}: ${message}`;
-        break;
-      }
-      lastError = message;
+    const bounds = dayBounds(day, zone);
+    const { readings, totals, error } = await fetchDay(deye, sn, day, bounds, now)
+      .catch((reason: unknown) => ({ readings: [], totals: null, error: reason }));
+    const added = sql.tx(() => {
+      if (totals) mergeEnergy(sql, totals);
+      return addReadings(sql, readings, bounds);
+    });
+    earliest = Math.min(earliest, ...added);
+    report.samplesWritten += added.length;
+    if (added.length || totals) report.days.push(day);
+    if (totals) report.totalsDays.push(day);
+    const message = error == null ? null : errorText(error);
+    report.detail.push({ day, samples: added.length, totals: totals != null, ...(message != null && { error: message }) });
+    if (message != null) report.failed++;
+    if (error instanceof DeyeHold || (message != null && message === lastError)) {
+      report.stopped = `stopped at ${day}: ${message}`;
+      break;
     }
+    lastError = message;
   }
   if (Number.isFinite(earliest)) replayGrid(sql, earliest, now, zone);
   return report;
