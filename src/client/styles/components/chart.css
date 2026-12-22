@@ -8,7 +8,7 @@
 .chart-controls { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-block-end: var(--s-3); }
 .chart-controls > :first-child { flex: 2 1 300px; }
 .chart-controls > :last-child { flex: 1 1 220px; }
-/* A label shortened only where the card is narrow ("Темп." / "Температура"). */
+/* A label shortened only where the card is narrow ("Temp." / "Temperature"). */
 .chart-controls .label-wide { display: none; }
 @container (min-width: 720px) {
   .chart-controls .label-wide { display: inline; }

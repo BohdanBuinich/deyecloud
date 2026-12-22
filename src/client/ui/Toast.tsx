@@ -1,4 +1,4 @@
-/* Short confirmations ("Налаштування збережено"): one at a time, in a live region that is
+/* Short confirmations ("Settings saved"): one at a time, in a live region that is
    always in the DOM so screen readers hear every message. */
 import { signal } from "@preact/signals";
 import { useI18n, type MessageValues } from "../i18n/useI18n";

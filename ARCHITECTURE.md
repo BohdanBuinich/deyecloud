@@ -93,7 +93,7 @@ The database is bound to its station and time zone; a mismatch fails every reque
 
 The wire format lives in [`src/shared/contract/`](src/shared/contract/) and is version 3. Every message from the station is one shape, a `sync`: the server's build and time, the status, and optionally a day patch. A patch carries today's samples from a given second on (`since`), or the whole day (`since: null`), as columns with one time base, plus today's grid spans and totals.
 
-- **Connect.** `GET /api/live?v=3&date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, pages of the old protocol 426 (they reload), and past 300 open sockets 503 with `Retry-After`.
+- **Connect.** `GET /api/live?v=3&date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, pages of another protocol 426 (they ask over HTTP, whose answer names the new build), and past 300 open sockets 503 with `Retry-After`.
 - **Collection.** After each collection every socket gets one `sync` with the samples since the newest one the station held before; after a day change or an import, the whole day.
 - **Resync.** A page that cannot apply a patch (another day, a gap) sends `resync` with what it holds. A second resync within 10 s gets the status only; more than 30 messages a minute closes the socket with 1008.
 - **Status row.** The status is cached in memory and in the `live_status` row, so a connect after hibernation reads one row instead of rebuilding it.
@@ -109,8 +109,9 @@ The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)
 
 ## Deploys and outdated pages
 
-- **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station sends it in `X-App-Build` on every `/api` answer and in every `sync`. A page that sees another build reloads once per server build; the guard is in `sessionStorage`, so it cannot loop. A page that still cannot read the station's answers says that a new version is out; its **Оновити** button removes the service worker and loads the app from the network.
-- **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the precached shell only when the network fails, answers with a server error or takes over 3 s. An online launch therefore always runs the current app.
+- **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station names it in `X-App-Build` on every `/api` answer and in every `sync`. The page reads it before the rest of a message, so a changed format cannot hide it ([`version.ts`](src/client/app/version.ts)).
+- **Update screen.** A page that sees another build gives way to a screen with one button, **Refresh**, and closes its live link: an outdated page is never used. The button waits until the service worker has stored the new version, then reloads. A failed download is reported, and the button works again.
+- **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the saved app only when the network fails, answers with a server error or takes over 3 s. An app opened online is therefore the current one. A new worker takes over as soon as it has stored its files.
 - **Unknown API paths** answer 404 before the session check, so an outdated page never takes a removed endpoint for a lost session.
 
 ## Browser reports
@@ -120,7 +121,7 @@ The Worker itself (not the station) takes `POST /api/_client` and only logs it a
 - `first` (time to first data and whether it came over the socket or HTTP);
 - `ws` (socket failures);
 - `mode` (polling on or off);
-- `skew` (build mismatch);
+- `skew` (the page is outdated);
 - `error`.
 
 In Workers Observability they are the events whose `source` has a `client` field (filter on `$workers.scriptName`, then select `source.client`).
@@ -151,7 +152,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/deye/`](src/worker/deye/) | Deye client: transport and relay, pauses, login, and one module each for the station, the inverter and the history. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
 | [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, the server's clock, the operator role. |
-| [`src/client/app/`](src/client/app/) | The page itself: routes, device storage, page events, service worker, build check, browser reports. |
+| [`src/client/app/`](src/client/app/) | The page itself: routes, device storage, page events, service worker, version check, browser reports. |
 | [`src/client/domain/`](src/client/domain/) | Screen models without UI: now, a day, forecast, inverter, diagnostics. |
 | [`src/client/features/`](src/client/features/) | One folder per screen, and the bar around them (`shell/`). |
 | [`src/client/charts/`](src/client/charts/), [`ui/`](src/client/ui/), [`hooks/`](src/client/hooks/) | Charts on one shared frame, common components, hooks. |
@@ -186,7 +187,7 @@ The status carries the battery capacity, the charge the inverter shuts down at (
 
 ## Page delivery
 
-Residents load the app chunk and a `vendor` chunk (Preact, signals, the message runtime, valibot). A deploy that changes only app code leaves `vendor` cached. The operator's **Інвертор** screen is a separate chunk loaded after sign-in; if it fails to load (a deploy replaced it), the page offers a reload. Messages are parsed at build time by [`tools/messages.ts`](tools/messages.ts); the page carries `intl-messageformat` without its ICU parser.
+Residents load the app chunk and a `vendor` chunk (Preact, signals, the message runtime, valibot). A deploy that changes only app code leaves `vendor` cached. The operator's **Inverter** screen is a separate chunk loaded after sign-in; if it fails to load, the page offers a reload. Messages are parsed at build time by [`tools/messages.ts`](tools/messages.ts); the page carries `intl-messageformat` without its ICU parser.
 
 ## Languages
 

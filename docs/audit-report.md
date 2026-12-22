@@ -73,7 +73,7 @@ Notes:
 - There is no alert of any kind for: Deye login on hold, collection failing (`health.last_error`), readings frozen, alarm missing, or a job stuck in error. `GET /api/_health` exists but requires the operator cookie, so no uptime checker can poll it. The cron watchdog (`index.ts:24`) only re-arms a missing alarm; it does not notice an alarm that runs but stores nothing.
 - `console.warn("Collection failed", …)` is the only trace, and nobody reads the logs.
 
-**Impact.** The operator learns about a broken Deye login or a dead logger from residents, hours later. Residents see "Дані застаріли" with no hint of when it will be fixed.
+**Impact.** The operator learns about a broken Deye login or a dead logger from residents, hours later. Residents see "Data is out of date" with no hint of when it will be fixed.
 
 **Proposed fix.** (a) Set `TELEGRAM_ALERT_USER_IDS` (needs the user's IDs; a config change, not code). (b) Add operator alerts to the same outbox: "collection failing for 15 min", "Deye login on hold", "readings frozen for 30 min", "back to normal". (c) Optional: a public, token-guarded `/api/_health?key=…` or a minimal unauthenticated `/api/ping` with no data, for a free external uptime monitor.
 
@@ -82,13 +82,13 @@ Notes:
 
 **Evidence**
 - `domain/now.ts:43` passes `floorSoc: st.battery.floorSoc ?? 0`.
-- Production `/api/status` right now: `battery.floorSoc: null`, `capKwh: 62.18`, `soc: 90`, `avgBattW: 3640`. The dashboard shows "Вистачить до ≈ 11:00, ще приблизно 15 год 22 хв" (checked in the browser).
+- Production `/api/status` right now: `battery.floorSoc: null`, `capKwh: 62.18`, `soc: 90`, `avgBattW: 3640`. The dashboard shows "Lasts until ≈ 11:00, about 15 h 22 min more" (checked in the browser).
 - `floorSoc` comes from `/config/battery` (the `batteryConfig` job) or a floor learned over 5 days with 100+ readings. Neither is available in production, so the fallback is 0 %.
 - If the inverter really shuts down at 10 % the honest figure is 13 h 40 min; at 20 %, 11 h 57 min. The forecast also shows no range, although load during an evening outage changes by ±50 % within minutes (samples 3,640 → 5,660 W between 19:03 and 19:10).
 
 **Impact.** The one number residents plan around (fridges, lifts, water pumps) can be 2–3 h too optimistic.
 
-**Proposed fix.** Make the shutdown level an operator setting (with the Deye value when available, then the learned value), and show no forecast, or a clearly conservative one, while it is unknown. Show a range from the 15-min average and a higher recent load ("≈ 10–12 год"). Log in `_health` why `floorSoc` is missing.
+**Proposed fix.** Make the shutdown level an operator setting (with the Deye value when available, then the learned value), and show no forecast, or a clearly conservative one, while it is unknown. Show a range from the 15-min average and a higher recent load ("≈ 10–12 h"). Log in `_health` why `floorSoc` is missing.
 
 ### F11. Deye is polled every minute but publishes about every 3 minutes — minor
 
@@ -104,7 +104,7 @@ Notes:
 
 ### F13. A 25-hour day draws one 2-hour slot — minor
 
-Reproduced: `hourStarts("2026-10-25")` returns 24 slots for a 25 h day, slot #2 lasting 2 h, so the day chart and "Таблиця по годинах" merge the repeated 03:00 hour. Outage minutes and totals are correct (spans and `dayBounds` are DST-safe and tested). **Fix:** build hour starts by adding 3,600 s from midnight, not from wall-clock hours.
+Reproduced: `hourStarts("2026-10-25")` returns 24 slots for a 25 h day, slot #2 lasting 2 h, so the day chart and the hourly table merge the repeated 03:00 hour. Outage minutes and totals are correct (spans and `dayBounds` are DST-safe and tested). **Fix:** build hour starts by adding 3,600 s from midnight, not from wall-clock hours.
 
 ### F14. Outage detection and totals — no defect found
 
@@ -247,7 +247,7 @@ Consistent and short. Gaps: query parsing is ad hoc per route; `GET /api/device/
 - State: one `StationLink` behind `useSyncExternalStore`, screens use `useLoad`. Clear. `useLoad` re-implements visibility and focus refresh that `StationLink` already does; the operator screens could share one refresh source.
 - `/api/session` runs on every page load (562 DO requests a day) only to decide the Inverter tab badge. A non-HttpOnly `deye_role=operator` hint cookie set at login, or asking only when the Inverter tab opens, removes it.
 - Accessibility is above average: live regions, a hidden text equivalent of the power flow, `prefers-reduced-motion`, a table alternative to the day chart, labelled PIN input. Not checked: contrast ratios of the orange "battery" tone on dark backgrounds, focus order in the settings sheet.
-- Copy: Ukrainian and English catalogs have the same 340 keys; 8 keys look unused but are built dynamically (`common.<tab>`, `theme.<mode>`). Ukrainian copy reads naturally; "Вистачить до ≈ 11:00" is the place where wording must carry uncertainty ([F2](#f2)).
+- Copy: Ukrainian and English catalogs have the same 340 keys; 8 keys look unused but are built dynamically (`common.<tab>`, `theme.<mode>`). Ukrainian copy reads naturally; "Lasts until ≈ 11:00" is the place where wording must carry uncertainty ([F2](#f2)).
 
 ### F27. Dead code and stale artifacts — minor
 
@@ -300,15 +300,15 @@ The Cache API works only on custom domains, WAF and rate-limiting rules need a z
 
 ## 6.7 Product and UX (findings only)
 
-- **Now screen during the outage** (checked in production): clear headline "Світла немає з 18:00 · уже 1 год 40 хв", charge 90 %, power flow, today chart. The forecast is the weak spot ([F2](#f2)).
-- **Telegram:** the private menu and group card are clear. There is no outage message at all: residents get no "світло зникло / повернулося" in the group. Opportunity: post grid lost and restored to the group (with a cooldown so a flickering grid does not spam).
-- **Stale versus server unreachable** are distinguished ("Дані застаріли" vs "Немає зв'язку із сервером"); good.
+- **Now screen during the outage** (checked in production): clear headline "No power since 18:00 · 1 h 40 min so far", charge 90 %, power flow, today chart. The forecast is the weak spot ([F2](#f2)).
+- **Telegram:** the private menu and group card are clear. There is no outage message at all: residents get no "power lost / power back" in the group. Opportunity: post grid lost and restored to the group (with a cooldown so a flickering grid does not spam).
+- **Stale versus server unreachable** are distinguished ("Data is out of date" vs "Cannot reach the server"); good.
 - Opportunities, not built: web push for residents (iOS needs the installed PWA, iOS 16.4+), a home-screen widget, outage history export for the building's chat.
 
 <a id="f6"></a>
 ### F6. A wrong phone clock shows "no data" or "stale" — important
 
-**Evidence.** Reproduced with the shared code for a reading 90 s old: phone clock on time or 10 min fast → `current`; 3 min slow → `unavailable` (the empty "Чекаємо дані" hero); 16 min fast → `stale`. Freshness is judged against `Date.now()` (`ui/hooks.ts:5`, `shared/freeze.ts:14`).
+**Evidence.** Reproduced with the shared code for a reading 90 s old: phone clock on time or 10 min fast → `current`; 3 min slow → `unavailable` (the empty "Waiting for data" hero); 16 min fast → `stale`. Freshness is judged against `Date.now()` (`ui/hooks.ts:5`, `shared/freeze.ts:14`).
 
 **Impact.** Residents with a phone clock a few minutes slow, common on phones with automatic time off, see no data during an outage although the server is fine.
 

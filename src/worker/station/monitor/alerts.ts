@@ -53,7 +53,7 @@ function faults(state: State, active: DeyeAlert[] | undefined, at: number, now: 
     if (alarm.level < 2 || alarm.end != null || !isObservationTime(alarm.start, now)) continue;
     const id = JSON.stringify([alarm.deviceSn, alarm.alertId, alarm.start]);
     if (previous && alarm.start >= baselineAt && !known.has(id) && !seen.has(id)) {
-      alerts.push({ id, text: faultAlert(deyeAlarmLabel(alarm.name, "uk").trim().slice(0, 300) || "Дані Deye", alarm.start) });
+      alerts.push({ id, text: faultAlert(deyeAlarmLabel(alarm.name, "uk").trim().slice(0, 300), alarm.start) });
     }
     seen.add(id);
   }

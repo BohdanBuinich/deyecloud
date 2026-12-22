@@ -21,7 +21,7 @@ interface Channel { n: number; a: number | null; w: number | null }
 
 export interface InverterModel {
   sn: string;
-  model: string;               // "Трифазний гібридний інвертор"
+  model: string;               // "Three-phase hybrid inverter"
   ratedW: number | null;
   collectedAt: number;
   live: boolean;               // reporting, and the snapshot is fresh

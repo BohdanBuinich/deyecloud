@@ -7,7 +7,7 @@ import { Icon, type IconName } from "./Icon";
 
 export type Tone = "ok" | "batt" | "low" | "stale" | "accent";
 
-/** "3,21 кВт": the number large, the unit small, never split across lines. */
+/** "3.21 kW": the number large, the unit small, never split across lines. */
 export function Value({ v, unit, className = "" }: { v: ComponentChildren; unit?: string; className?: string }) {
   return <span className={`value num ${className}`}>{v}{unit && v !== "—" ? <small>{"\u00a0"}{unit}</small> : null}</span>;
 }
@@ -89,7 +89,7 @@ export function Delta({ n }: { n: number }) {
   );
 }
 
-/** "3 год 34 хв" with small units. */
+/** "3 h 34 min" with small units. */
 export function Duration({ min }: { min: number }) {
   const { t: msg } = useI18n();
   const m = Math.max(0, Math.round(min)), h = Math.floor(m / 60), r = m % 60;

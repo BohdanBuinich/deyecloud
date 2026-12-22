@@ -1,4 +1,4 @@
-/* What the "Зараз" screen says, derived from the live status. Pure: tested. */
+/* What the Now screen says, derived from the live status. Pure: tested. */
 import { DEFAULT_CUTOFF_SOC, type Status } from "../../shared/contract";
 import { getBuildingStatus } from "../../shared/buildingStatus";
 import { forecast, type Forecast } from "./forecast";

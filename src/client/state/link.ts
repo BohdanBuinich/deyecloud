@@ -18,7 +18,7 @@ import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type
 import type { ReportEvent } from "../app/report";
 import type { ServerClock } from "./clock";
 
-export type Conn = "connecting" | "live" | "polling" | "offline" | "outdated";
+export type Conn = "connecting" | "live" | "polling" | "offline";
 export type RefreshResult = "new" | "same" | "failed";
 export interface Saved { status: Status; day: Day | null }
 
@@ -35,8 +35,8 @@ export interface LinkDeps {
   fetchSync(holding: Holding): Promise<unknown>;
   load(): Saved | null;
   save(saved: Saved): void;
-  build: string;
-  onSkew(serverBuild: string): void;
+  /** Told the build every message names, also of messages this page cannot read. */
+  onBuild(serverBuild: string): void;
   report(event: ReportEvent): void;
   clock: ServerClock;
   /** Milliseconds, for timing reports. */
@@ -48,7 +48,7 @@ const POLL_MS = 60_000, SOCKET_WHILE_POLLING_MS = 300_000;
 const PING_EVERY_MS = 25_000, PONG_WITHIN_MS = 8000, HIDDEN_CLOSE_MS = 60_000, REFRESH_WITHIN_MS = 8000;
 const OPEN = 1;
 
-const Built = v.object({ build: v.string() });
+const NamesBuild = v.object({ build: v.string() });
 
 type Timer = "sync" | "retry" | "poll" | "ping" | "pong" | "hidden";
 
@@ -56,8 +56,7 @@ export class StationLink {
   readonly status = signal<Status | null>(null);
   readonly day = signal<Day | null>(null);
   /** live: socket healthy · polling: HTTP answered while the socket is down ·
-   *  offline: the last attempt failed · connecting: no answer yet ·
-   *  outdated: the station runs another build, whose answers this page cannot read. */
+   *  offline: the last attempt failed · connecting: no answer yet. */
   readonly conn = signal<Conn>("connecting");
 
   private socket: SocketLike | null = null;
@@ -193,8 +192,7 @@ export class StationLink {
     let json: unknown;
     try { json = JSON.parse(String(data)); } catch { return; }
     const out = this.receive(json, "ws");
-    if (out === "outdated") this.conn.value = "outdated";
-    if (out === "invalid" || out === "outdated") return;
+    if (out === "invalid") return;
     if (!this.socketLive) {
       this.clear("sync");
       this.becameLive(ws);
@@ -204,14 +202,12 @@ export class StationLink {
   }
 
   /** Applies a sync from the station; "resync" when the page missed samples. */
-  private receive(json: unknown, via: "ws" | "http"): "ok" | "resync" | "invalid" | "outdated" {
-    // Before anything else: the rest of another build's message may not be readable.
-    const other = v.is(Built, json) && json.build !== this.deps.build ? json.build : null;
-    if (other != null) this.deps.onSkew(other);
+  private receive(json: unknown, via: "ws" | "http"): "ok" | "resync" | "invalid" {
+    if (v.is(NamesBuild, json)) this.deps.onBuild(json.build);
     const parsed = v.safeParse(Sync, json);
     if (!parsed.success) {
       this.deps.report({ k: "invalid", via, path: parsed.issues[0]?.path?.map((p) => String(p.key)).join(".") ?? "" });
-      return other == null ? "invalid" : "outdated";
+      return "invalid";
     }
     const msg = parsed.output;
     this.deps.clock.observe(msg.serverTime);
@@ -301,14 +297,13 @@ export class StationLink {
       if (out === "invalid") throw new Error("invalid answer");
       return out;
     };
-    const settled = (conn: Conn) => { if (!this.socketLive && !this.stopped) this.conn.value = conn; };
     this.fetching ??= once(this.holding())
       .then((out) => (out === "resync" ? once({ date: null, after: null }) : out))
-      .then((out) => {
-        settled(out === "outdated" ? "outdated" : "polling");
-        return out !== "outdated";
+      .then(() => {
+        if (!this.socketLive && !this.stopped) this.conn.value = "polling";
+        return true;
       }, () => {
-        settled("offline");
+        if (!this.socketLive && !this.stopped) this.conn.value = "offline";
         return false;
       })
       .finally(() => { this.fetching = null; });

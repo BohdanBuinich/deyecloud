@@ -1,9 +1,9 @@
 /* Transport for the Worker API: JSON in and out, a 12 s cap on every request (on a
    weak signal a request can otherwise hang for minutes), one app-wide signal when the
-   server stops accepting this browser's session, and the server's build handed to the
-   updater so an outdated page reloads. */
+   server stops accepting this browser's session, and the server's build noted, so an
+   outdated page is noticed. */
 import { BUILD_HEADER } from "../../shared/build";
-import { checkBuild } from "../app/update";
+import { seenBuild } from "../app/version";
 
 export class ApiError extends Error {
   constructor(public status: number, public body: unknown = null) { super(`HTTP ${status}`); }
@@ -22,7 +22,7 @@ let authEpoch = 0;
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const epoch = authEpoch;
   const res = await fetch(path, { credentials: "same-origin", signal: AbortSignal.timeout(TIMEOUT_MS), ...init });
-  checkBuild(res.headers.get(BUILD_HEADER));
+  seenBuild(res.headers.get(BUILD_HEADER));
   const body = await res.json().catch(() => null);
   if (path === LOGIN) {
     // A wrong PIN is an answer, not an error: the caller reads { ok: false, error }.

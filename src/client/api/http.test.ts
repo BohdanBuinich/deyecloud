@@ -26,15 +26,14 @@ describe("client: an open app returns to the PIN screen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("hands the server's build from every answer to the updater", async () => {
-    const seen: string[] = [];
-    const { installUpdater } = await import("../app/update");
-    installUpdater({ own: "test", store: { get: () => null, set: () => true }, reload: () => {}, report: ({ server }) => { seen.push(String(server)); } });
+  it("notes the build of every answer", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ role: "public" }, { headers: { "X-App-Build": "newer" } }));
     try {
+      const { outdated } = await import("../app/version");
       const { getSettings } = await import("./endpoints");
+      expect(outdated.value).toBe(false);
       await getSettings();
-      expect(seen).toEqual(["newer"]);
+      expect(outdated.value).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

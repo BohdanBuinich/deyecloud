@@ -26,3 +26,4 @@
 @import "./components/form.css" layer(components);
 @import "./components/pin.css" layer(components);
 @import "./components/toast.css" layer(components);
+@import "./components/update.css" layer(components);

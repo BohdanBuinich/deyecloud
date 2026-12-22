@@ -1,5 +1,5 @@
 /* Operator PIN: dots over a real password field, a touch keypad. Compact enough that
-   the whole keypad and "Скасувати" fit above the tab bar on a small phone. */
+   the whole keypad fits above the tab bar on a small phone. */
 .pin {
   inline-size: 100%; max-inline-size: 360px;
   justify-self: center;

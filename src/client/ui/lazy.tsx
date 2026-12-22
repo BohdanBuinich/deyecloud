@@ -1,5 +1,5 @@
 /* A screen loaded on first use: residents never download the operator's screens. A chunk
-   that fails to load (a deploy replaced it, or the network dropped) offers a reload. */
+   that fails to load (the network dropped) offers a reload. */
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { useI18n } from "../i18n/useI18n";

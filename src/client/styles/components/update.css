@@ -1,0 +1,34 @@
+/* The update screen: one card in the middle of an otherwise empty page. */
+.update {
+  min-block-size: 100dvh;
+  display: grid; place-items: center;
+  padding: max(var(--s-4), env(safe-area-inset-top)) var(--s-4) max(var(--s-4), env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 50% 38%, var(--accent-bg), transparent 62%) var(--bg);
+}
+.update-card {
+  inline-size: 100%; max-inline-size: 380px;
+  display: grid; justify-items: center; gap: var(--s-3);
+  padding: var(--s-10) var(--s-6) var(--s-5);
+  border: 1px solid var(--line); border-radius: var(--r-xl);
+  background: var(--surface); box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: update-in var(--t-slow) var(--ease);
+}
+@keyframes update-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+
+.update-badge {
+  inline-size: 76px; block-size: 76px;
+  display: grid; place-items: center;
+  margin-block-end: var(--s-2);
+  border-radius: var(--r-full);
+  background: var(--accent); color: var(--surface);
+  box-shadow: 0 0 0 10px var(--accent-bg);
+}
+.update-badge .i { inline-size: 36px; block-size: 36px; stroke-width: 1.9; }
+.update-badge[data-busy="true"] .i { animation: spin 1s linear infinite; }
+
+.update h1 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; text-wrap: balance; }
+.update p { font-size: var(--text-md); line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
+.update .btn { inline-size: 100%; margin-block-start: var(--s-3); background: var(--accent); color: var(--surface); }
+.update .btn:disabled { opacity: .7; }
+.update .update-error { min-block-size: 1.45em; color: var(--low); font-weight: 600; }

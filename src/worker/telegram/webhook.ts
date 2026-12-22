@@ -4,7 +4,7 @@
 import type { TelegramCall } from "./api";
 import { TelegramError } from "./api";
 import card from "./card.json";
-import { groupChargePopup, markdown, privateActions, privateKeyboard, privateStatusMessage, type TelegramStatus, type TelegramView } from "./messages";
+import { groupChargePopup, identityMessage, markdown, privateActions, privateKeyboard, privateStatusMessage, type TelegramStatus, type TelegramView } from "./messages";
 
 export interface WebhookConfig {
   groupId?: string;
@@ -49,8 +49,7 @@ export async function handleWebhook(request: Request, cfg: WebhookConfig, readSt
       const command = commandOf(message);
       if (command === "start" || command === "status") await call("sendMessage", { chat_id: message.chat.id, ...screen("status") });
       else if (command === "id" && message.from) {
-        const detail = cfg.recipients.includes(String(message.from.id)) ? "Аварійні сповіщення ввімкнено" : "Аварійні сповіщення вимкнено";
-        await call("sendMessage", { chat_id: message.chat.id, text: `*Ваш Telegram ID*\n\`${message.from.id}\`\n\n${detail}`, ...markdown });
+        await call("sendMessage", { chat_id: message.chat.id, text: identityMessage(message.from.id, cfg.recipients.includes(String(message.from.id))), ...markdown });
       }
       return ok();
     }

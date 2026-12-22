@@ -3,14 +3,10 @@
      npm run telegram:webhook   registers the webhook and the private commands
      npm run telegram:card      posts the group's status card, to be pinned by hand */
 import card from "../src/worker/telegram/card.json" with { type: "json" };
+import commands from "../src/worker/telegram/commands.json" with { type: "json" };
 import { main, readProduction, type Telegram } from "./production.ts";
 
 const UPDATES = ["message", "callback_query"];
-const COMMANDS = [
-  { command: "start", description: "Відкрити меню будинку" },
-  { command: "status", description: "Переглянути стан живлення" },
-  { command: "id", description: "Показати Telegram ID і стан сповіщень" },
-];
 
 /** One Bot API call. An error names only the method: Telegram's own text can echo the request. */
 const botApi = (token: string) => async <T>(method: string, params: object = {}): Promise<T> => {
@@ -26,7 +22,7 @@ export async function registerWebhook({ token, webhook, webhookSecret }: Telegra
   const bot = await call<{ can_read_all_group_messages?: boolean }>("getMe");
   if (bot.can_read_all_group_messages) throw new Error("Enable Privacy Mode in BotFather first.");
   await call("setWebhook", { url: webhook.href, allowed_updates: UPDATES, secret_token: webhookSecret });
-  await call("setMyCommands", { commands: COMMANDS, scope: { type: "all_private_chats" } });
+  await call("setMyCommands", { commands, scope: { type: "all_private_chats" } });
   const stored = await call<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
   if (stored.url !== webhook.href || !UPDATES.every((update) => stored.allowed_updates?.includes(update))) {
     throw new Error("Telegram did not confirm the webhook URL and its updates.");

@@ -17,11 +17,11 @@ A self-hosted dashboard for one building's backup power. Residents can check whe
 
 | Screen | What it shows |
 | --- | --- |
-| **Зараз** (Now) | Mains status, battery charge, power flow, and today's measurements. |
-| **Історія** (History) | Recorded outages and consumption by day, month, or year. |
-| **Інвертор** (Inverter) | Operator-only diagnostics, per-phase readings, trends, and settings. |
+| **Now** | Mains status, battery charge, power flow, and today's measurements. |
+| **History** | Recorded outages and consumption by day, month, or year. |
+| **Inverter** | Operator-only diagnostics, per-phase readings, trends, and settings. |
 
-The dashboard opens in Ukrainian by default. Choose **Українська** or **English** in the same menu as Light, Dark, and System themes. Language does not change the station calendar (`Europe/Kyiv` by default). Residents never need a PIN. A dash means no measurement; it is not zero.
+The dashboard opens in Ukrainian by default. Choose Ukrainian or English in the same menu as Light, Dark, and System themes. Language does not change the station calendar (`Europe/Kyiv` by default). Residents never need a PIN. A dash means no measurement; it is not zero.
 
 ## Run it
 

@@ -22,8 +22,6 @@ export const uk = {
   "app.noNewReadings": "Нових даних поки немає",
   "app.offline": "Немає зв’язку із сервером.",
   "app.offlineCached": " Показано останні отримані дані, повторюємо запит.",
-  "app.outdated": "Вийшла нова версія.",
-  "app.update": "Оновити",
   "app.offlineToast": "Немає зв’язку із сервером",
   "app.refreshA11y": "Останнє вимірювання: {age}{suffix}. Оновити",
   "app.refreshed": "Дані оновлено",
@@ -349,4 +347,9 @@ export const uk = {
   "unit.kwh": "кВт·год",
   "unit.min": "хв",
   "unit.v": "В",
+  "update.title": "Вийшла нова версія",
+  "update.text": "Оновіть застосунок, щоб бачити актуальні дані.",
+  "update.refresh": "Оновити",
+  "update.loading": "Оновлюємо…",
+  "update.failed": "Не вдалося завантажити. Перевірте інтернет і спробуйте ще раз.",
 };

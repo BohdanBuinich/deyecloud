@@ -52,7 +52,7 @@ export default defineConfig(({ mode }) => {
       // The browser tests start from an empty station, not from what local work left behind.
       cloudflare({ persistState: process.env.STATION_STATE !== "memory" }),
       VitePWA({
-        registerType: "autoUpdate",
+        injectRegister: false, // src/client/app/serviceWorker.ts registers it
         includeAssets: ["icon.svg", "apple-touch-icon.png", "favicon-32.png", "favicon-16.png", "robots.txt"],
         manifest: {
           name,

@@ -1,5 +1,5 @@
 /* A day in two tiles (time without mains, energy used) and the list of its outages.
-   Shared by "Зараз" (today) and "Історія" (any day). */
+   Shared by Now (today) and History (any day). */
 import type { DayTotals } from "../../../shared/contract";
 import type { DayModel } from "../../domain/day";
 import { hhmm, share } from "../../domain/format";

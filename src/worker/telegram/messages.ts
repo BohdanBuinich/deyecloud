@@ -18,7 +18,7 @@ const percent = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 });
 const kilowatts = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 2 });
 const kyivTime = new Intl.DateTimeFormat("uk-UA", { timeZone: KYIV, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** When something happened, in Kyiv: "19 груд., 18:30". */
+/** When something happened, in Kyiv: "19 Dec, 18:30". */
 export const timeText = (at: number) => kyivTime.format(at * 1000);
 
 export const markdown = { parse_mode: "MarkdownV2" } as const;
@@ -80,9 +80,10 @@ export function lowBatteryAlert(charge: number, lowSoc: number, at: number): str
   return `*🪫 Низький заряд акумулятора*\n\n${escapeMarkdown(detail)}\n\n_${escapeMarkdown(measuredAt(at))}_`;
 }
 
+/** `name` is empty when Deye names no fault. */
 export function faultAlert(name: string, start: number): string {
   const time = `Початок · ${timeText(start)} за Києвом`;
-  return `*🚨 Аварія інвертора*\n\n${escapeMarkdown(name)}\n\n_${escapeMarkdown(time)}_`;
+  return `*🚨 Аварія інвертора*\n\n${escapeMarkdown(name || "Дані Deye")}\n\n_${escapeMarkdown(time)}_`;
 }
 
 const duration = (seconds: number) => {
@@ -109,3 +110,7 @@ export function recoveredAlert(kind: "collection" | "frozen", since: number, now
   const what = kind === "collection" ? "Збір даних відновлено" : "Дані Deye знову оновлюються";
   return `*✅ ${escapeMarkdown(what)}*\n\n${escapeMarkdown(`Перерва · ${duration(now - since)}`)}`;
 }
+
+/** Their own Telegram ID, and whether alerts go to it. */
+export const identityMessage = (id: number, getsAlerts: boolean): string =>
+  `*Ваш Telegram ID*\n\`${id}\`\n\n${getsAlerts ? "Аварійні сповіщення ввімкнено" : "Аварійні сповіщення вимкнено"}`;

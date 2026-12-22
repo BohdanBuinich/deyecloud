@@ -1,23 +1,33 @@
-/* The service worker: the app opens without a network, and an installed app, which can
-   resume without a navigation, looks for a new version whenever it returns. */
-import { registerSW } from "virtual:pwa-register";
-import { onPage, RESUME_EVENTS } from "./pageEvents";
+/* The service worker (src/sw.ts), which lets the app open without a network. */
 
-const EVERY_MS = 30 * 60_000, AT_MOST_EVERY_MS = 5000;
+const STORED_WITHIN_MS = 30_000;
 
 export function installServiceWorker(): void {
-  registerSW({
-    immediate: true,
-    onRegisteredSW(_url, registration) {
-      if (!registration) return;
-      let checkedAt = 0;
-      const check = () => {
-        if (document.hidden || !navigator.onLine || Date.now() - checkedAt < AT_MOST_EVERY_MS) return;
-        checkedAt = Date.now();
-        void registration.update().catch(() => {});
-      };
-      onPage(RESUME_EVENTS, check);
-      setInterval(check, EVERY_MS);
-    },
+  // Private windows and blocked storage refuse it; the app works without.
+  if (import.meta.env.PROD) void navigator.serviceWorker?.register("/sw.js").catch(() => {});
+}
+
+/** Resolves when a worker has stored its files and taken over. */
+function inCharge(worker: ServiceWorker): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("The new version took too long to download")), STORED_WITHIN_MS);
+    const check = () => {
+      if (worker.state !== "activated" && worker.state !== "redundant") return;
+      clearTimeout(timer);
+      worker.removeEventListener("statechange", check);
+      if (worker.state === "activated") resolve(); else reject(new Error("The new version could not be stored"));
+    };
+    worker.addEventListener("statechange", check);
+    check();
   });
+}
+
+/** Stores the server's version of the app on this device, so that a reload opens it even
+ *  over a weak connection. Rejects when it cannot be downloaded. */
+export async function storeLatest(): Promise<void> {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  if (!registration) return;
+  await registration.update();
+  const worker = registration.installing ?? registration.waiting;
+  if (worker) await inCharge(worker);
 }

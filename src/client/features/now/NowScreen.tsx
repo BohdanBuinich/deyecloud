@@ -1,4 +1,4 @@
-/* "Зараз": the state of power, where it comes from, and today so far. */
+/* The Now screen: the state of power, where it comes from, and today so far. */
 import type { Day } from "../../../shared/contract";
 import { dayOf } from "../../domain/format";
 import type { NowState } from "../../domain/now";

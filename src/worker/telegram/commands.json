@@ -1,0 +1,5 @@
+[
+  { "command": "start", "description": "Відкрити меню будинку" },
+  { "command": "status", "description": "Переглянути стан живлення" },
+  { "command": "id", "description": "Показати Telegram ID і стан сповіщень" }
+]

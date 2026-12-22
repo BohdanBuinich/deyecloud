@@ -1,14 +1,15 @@
-/* The app: the bar, and one of three screens. Building data never waits for a session;
+/* The app: the bar, and one of three screens; or only the update screen when this page is outdated. Building data never waits for a session;
    only the Inverter screen asks for one. */
 import { useEffect } from "preact/hooks";
 import { postLogout } from "./api/endpoints";
 import { TABS, useRoute } from "./app/router";
-import { loadCurrent } from "./app/update";
+import { outdated } from "./app/version";
 import { nowState } from "./domain/now";
 import { HistoryScreen } from "./features/history/HistoryScreen";
 import { NowScreen } from "./features/now/NowScreen";
 import { PinScreen } from "./features/pin/PinScreen";
 import { AppBar, useBuildingName } from "./features/shell/AppBar";
+import { UpdateScreen } from "./features/shell/UpdateScreen";
 import { useNow } from "./hooks/useNow";
 import { useI18n } from "./i18n/useI18n";
 import { role, setRole } from "./state/session";
@@ -19,7 +20,7 @@ import { toast, ToastRegion } from "./ui/Toast";
 
 const InverterScreen = lazy(() => import("./features/inverter/InverterScreen").then((m) => m.InverterScreen));
 
-export default function App() {
+function Dashboard() {
   const { t: msg } = useI18n();
   const now = useNow();
   const [tab, go] = useRoute();
@@ -48,7 +49,7 @@ export default function App() {
   function screen() {
     switch (tab) {
       case "now": return <NowScreen s={state} now={now} day={day} onRetry={() => station.retryNow()}
-        pending={status ? null : conn === "offline" ? conn : conn === "connecting" || conn === "outdated" ? "connecting" : null} />;
+        pending={status ? null : conn === "offline" || conn === "connecting" ? conn : null} />;
       case "history": return <HistoryScreen now={now} today={day} />;
       case "inverter": return role.value === "operator" ? <InverterScreen now={now} onLogout={() => void signOut()} /> : <PinScreen onDone={signedIn} />;
     }
@@ -58,9 +59,6 @@ export default function App() {
     <div className="app">
       <AppBar tab={tab} go={go} status={status} state={state} now={now} offline={offline} />
       <main className="screen" key={tab}>
-        {conn === "outdated" && (
-          <Notice icon="refresh" role="status"><b>{msg("app.outdated")}</b> <button type="button" className="btn-link" onClick={() => void loadCurrent()}>{msg("app.update")}</button></Notice>
-        )}
         {offline && status && tab !== "inverter" && (
           <Notice tone="stale" icon="offline" role="status"><b>{msg("app.offline")}</b>{msg("app.offlineCached")}</Notice>
         )}
@@ -69,4 +67,9 @@ export default function App() {
       <ToastRegion />
     </div>
   );
+}
+
+/** Leaving the dashboard also closes its live link. */
+export default function App() {
+  return outdated.value ? <UpdateScreen /> : <Dashboard />;
 }

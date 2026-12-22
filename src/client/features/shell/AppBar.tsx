@@ -9,7 +9,7 @@ import { Icon } from "../../ui/Icon";
 import { Freshness } from "./Freshness";
 import { Navigation } from "./Navigation";
 
-/** Keeps a short last part of an address ("…, 12а") on one line with what precedes it. */
+/** Keeps a short last part of an address ("…, 12a") on one line with what precedes it. */
 const unbroken = (address: string) => address.replace(/,\s+(\S{1,6})$/, ",\u00a0$1");
 
 /** The building's name, or the app's before the first answer. */
