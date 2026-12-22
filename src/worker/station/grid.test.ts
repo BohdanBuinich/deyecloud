@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outageMinutes, spans, type Sample } from "../../shared/power";
+import { gridMinutes, spans, type Sample } from "../../shared/power";
 import { dayBounds } from "../../shared/siteTime";
 import { dayGrid, gridEvents, powerSummary, replayGrid } from "./grid";
 import type { Sql } from "./storage/sql";
@@ -97,7 +97,7 @@ describe("replayGrid", () => {
     expect(days.length).toBeGreaterThanOrEqual(3);
     for (const d of days) {
       const [from, to] = dayBounds(d.day, ZONE);
-      const ref = outageMinutes(spans(rows, now), from, to);
+      const ref = gridMinutes(spans(rows, now), from, to);
       expect([d.day, d.outage_min, d.known_min]).toEqual([d.day, ref.out, ref.known]);
     }
   });

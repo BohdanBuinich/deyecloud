@@ -1,8 +1,8 @@
 import type { Day } from "../../../shared/contract";
 import { DayChart } from "../../charts/DayChart";
+import { dayModel } from "../../domain/day";
 import { hourSlotsOf } from "../../domain/format";
 import { useI18n } from "../../i18n/Locale";
-import { dayModel } from "../../../shared/power";
 import { Card } from "../../ui/Card";
 import { Empty } from "../../ui/States";
 import { DailyEnergyTotals, DayTiles, OutageList } from "./DaySummary";
@@ -23,15 +23,14 @@ export function DayActivity({ day, now, history = false, live }: {
   }
 
   const slots = hourSlotsOf(day.date);
-  const from = slots.starts[0];
-  const model = dayModel(day.points, day.grid, slots.starts, slots.end, now);
+  const model = dayModel(day, slots, now);
   return (
     <>
       <Card title={title} aside={aside}>
-        <DayTiles m={model} from={from} to={slots.end} now={now} />
+        <DayTiles day={model} now={now} />
         <DayChart model={model} samples={day.points} slots={slots} now={now} />
       </Card>
-      {history && <OutageList m={model} from={from} to={slots.end} now={now} />}
+      {history && <OutageList day={model} now={now} />}
     </>
   );
 }

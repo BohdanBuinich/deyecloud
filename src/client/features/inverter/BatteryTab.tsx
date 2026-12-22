@@ -1,6 +1,7 @@
 import type { BatteryHealth } from "../../../shared/contract";
+import { batteryFlow } from "../../../shared/power";
 import { share } from "../../domain/format";
-import { battMode, type InverterModel } from "../../domain/inverter";
+import type { InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import type { Loaded } from "../../ui/hooks";
@@ -29,8 +30,8 @@ function HealthRing({ soh }: { soh: number | null }) {
 function BatteryStatus({ battery }: { battery: Battery }) {
   const { t: msg, format: { kw, k1, k0 } } = useI18n();
   const { soc, w, a, v, bmsV, tempC } = battery;
-  const mode = battMode(w);
-  const modeLabel = mode === "discharge" ? "battery.dischargePower" : mode === "charge" ? "battery.chargePower" : "common.power";
+  const mode = w == null ? null : batteryFlow(w);
+  const modeLabel = mode === "discharging" ? "battery.dischargePower" : mode === "charging" ? "battery.chargePower" : "common.power";
   return (
     <Card title={msg("battery.status")} aside="BMS">
       <dl className="battery-level">
@@ -41,7 +42,7 @@ function BatteryStatus({ battery }: { battery: Battery }) {
       <KeyValues rows={[
         { k: msg(modeLabel), v: formatReading(w == null ? null : Math.abs(w) / 1000, kw), unit: msg("unit.kw") },
         { k: msg("common.voltage"), v: formatReading(v, k1), unit: msg("unit.v") },
-        { k: msg(mode === "discharge" ? "battery.dischargeCurrent" : "common.current"), v: formatReading(a == null ? null : Math.abs(a), k1), unit: msg("unit.a") },
+        { k: msg(mode === "discharging" ? "battery.dischargeCurrent" : "common.current"), v: formatReading(a == null ? null : Math.abs(a), k1), unit: msg("unit.a") },
         { k: msg("common.temperature"), v: formatReading(tempC, k0), unit: "°C" },
         { k: msg("battery.bmsLimits"), v: bmsV ? `${k1.format(bmsV[0])}–${k1.format(bmsV[1])}` : "—", unit: msg("unit.v") },
       ]} />

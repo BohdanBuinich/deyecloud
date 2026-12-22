@@ -1,168 +1,93 @@
-/* Grid state, outages and energy by source, from the stored samples (one per Deye reading).
-   Pure functions shared by the Worker (outage minutes, "since", events) and the
-   client (the day chart, today's tiles and the outage list). */
+/* What the stored samples (one per Deye reading) say about the mains and the battery: the
+   rules the station stores by and the pages draw by. */
 
 export interface Sample {
   ts: number;
   use_power: number | null;
+  /** + import / − export. */
   grid_power: number | null;
-  batt_power: number | null; // + discharge / − charge (Deye sign)
+  /** + discharge / − charge (Deye's sign). */
+  batt_power: number | null;
   soc: number | null;
-  grid_v?: number | null; // highest grid phase voltage, when the inverter reported it
+  /** Highest grid phase voltage; null when the inverter did not report it. */
+  grid_v: number | null;
 }
 
 /** A grid phase above this is "power is on". Below it the inverter sees no mains. */
 export const GRID_ON_V = 150;
-/** One sample stands for the time until the next one, but never longer than this. */
-const SAMPLE_SPAN_S = 10 * 60;
 /** Power below this (W) is noise, not a flow. */
 export const FLOW_W = 30;
+/** One sample stands for the time until the next one, but never longer than this. */
+export const SAMPLE_SPAN_S = 10 * 60;
+/** The newest sample has no next one yet: it stands for this long. */
+const LAST_SPAN_S = SAMPLE_SPAN_S / 2;
+
+export type BatteryFlow = "charging" | "discharging" | "idle";
+
+export const batteryFlow = (watts: number): BatteryFlow =>
+  watts > FLOW_W ? "discharging" : watts < -FLOW_W ? "charging" : "idle";
 
 /** Is mains present at this sample? null = the sample cannot tell. */
-export function gridOn(s: Pick<Sample, "grid_power" | "batt_power" | "grid_v">): boolean | null {
-  const v = s.grid_v;
-  if (v != null && Number.isFinite(v)) return v >= GRID_ON_V;
-  // Older samples carry no voltage: importing means mains is there; the battery
-  // carrying the house with nothing from the grid means it is not.
-  const g = s.grid_power, b = s.batt_power;
-  if (g != null && Math.abs(g) > FLOW_W) return true;
-  if (b != null && b > FLOW_W) return false;
-  if (b != null && b < -FLOW_W) return true; // charging needs mains (no solar here)
-  return null;
+export function gridOn({ grid_v, grid_power, batt_power }: Pick<Sample, "grid_v" | "grid_power" | "batt_power">): boolean | null {
+  if (grid_v != null) return grid_v >= GRID_ON_V;
+  // Without a voltage: importing means mains is there, and so does charging (there is no
+  // solar here); the battery carrying the house with nothing from the grid means it is not.
+  if (grid_power != null && Math.abs(grid_power) > FLOW_W) return true;
+  const flow = batt_power == null ? "idle" : batteryFlow(batt_power);
+  return flow === "idle" ? null : flow === "charging";
 }
 
+/** A stretch of one grid state; null = unknown. */
 export interface Span { from: number; to: number; on: boolean | null }
 
-/** Consecutive samples merged into on / off / unknown stretches. A gap in the data
- *  longer than SAMPLE_SPAN_S becomes an unknown stretch; an ambiguous sample keeps
- *  the state before it. */
-export function spans(samples: Sample[], until?: number): Span[] {
+/** When the sample at `i` stops standing for the building's state. */
+export const sampleEnd = (samples: readonly Pick<Sample, "ts">[], i: number, until?: number): number => {
+  const { ts } = samples[i];
+  const next = samples[i + 1]?.ts ?? (until == null ? ts + LAST_SPAN_S : Math.max(ts, until));
+  return Math.min(next, ts + SAMPLE_SPAN_S);
+};
+
+/** Consecutive samples merged into on / off / unknown stretches. A gap in the data longer
+ *  than SAMPLE_SPAN_S becomes an unknown stretch; an ambiguous sample keeps the state
+ *  before it. The newest sample holds until `until`. */
+export function spans(samples: readonly Sample[], until: number): Span[] {
   const out: Span[] = [];
   const push = (from: number, to: number, on: boolean | null) => {
     if (to <= from) return;
-    const last = out[out.length - 1];
-    if (last && last.on === on && last.to >= from) last.to = Math.max(last.to, to);
+    const last = out.at(-1);
+    if (last?.on === on && last.to === from) last.to = to;
     else out.push({ from, to, on });
   };
-  let prev: boolean | null = null;
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    const next = samples[i + 1]?.ts ?? (until != null ? Math.max(s.ts, until) : s.ts + SAMPLE_SPAN_S / 2);
-    const end = Math.min(next, s.ts + SAMPLE_SPAN_S);
-    const on: boolean | null = gridOn(s) ?? prev;
-    push(s.ts, end, on);
-    if (end < next) push(end, next, null);
-    prev = on;
-  }
+  let on: boolean | null = null;
+  samples.forEach((sample, i) => {
+    on = gridOn(sample) ?? on;
+    const end = sampleEnd(samples, i, until);
+    push(sample.ts, end, on);
+    push(end, samples[i + 1]?.ts ?? until, null);
+  });
   return out;
 }
 
-/** Minutes without mains inside [from, to), and how many minutes the data covers. */
-export function outageMinutes(sp: Span[], from: number, to: number): { out: number; known: number } {
+/** Minutes without mains inside [from, to), and how many minutes the state is known for. */
+export function gridMinutes(stretches: readonly Span[], from: number, to: number): { out: number; known: number } {
   let out = 0, known = 0;
-  for (const s of sp) {
-    const o = Math.max(0, Math.min(s.to, to) - Math.max(s.from, from));
-    if (!o || s.on == null) continue;
-    known += o;
-    if (!s.on) out += o;
+  for (const s of stretches) {
+    const seconds = Math.max(0, Math.min(s.to, to) - Math.max(s.from, from));
+    if (s.on == null) continue;
+    known += seconds;
+    if (!s.on) out += seconds;
   }
   return { out: Math.round(out / 60), known: Math.round(known / 60) };
 }
 
-/** Value of a series at time t: linear between the two samples around it. */
-export function socAt(samples: Sample[], t: number): number | null {
-  let a: Sample | null = null, b: Sample | null = null;
-  for (const s of samples) {
-    if (s.soc == null) continue;
-    if (s.ts <= t) a = s; else { b = s; break; }
+/** Battery charge at time `t`: linear between the samples around it, null across a gap. */
+export function socAt(samples: readonly Sample[], t: number): number | null {
+  const known = samples.filter((s): s is Sample & { soc: number } => s.soc != null);
+  const before = known.findLast((s) => s.ts <= t), after = known.find((s) => s.ts > t);
+  if (before && after && after.ts - before.ts <= 2 * SAMPLE_SPAN_S) {
+    return before.soc + (after.soc - before.soc) * (t - before.ts) / (after.ts - before.ts);
   }
-  if (a && b && b.ts - a.ts <= 2 * SAMPLE_SPAN_S) return a.soc! + (b.soc! - a.soc!) * (t - a.ts) / (b.ts - a.ts);
-  if (a && t - a.ts <= SAMPLE_SPAN_S) return a.soc;
-  if (b && b.ts - t <= SAMPLE_SPAN_S) return b.soc;
+  if (before && t - before.ts <= SAMPLE_SPAN_S) return before.soc;
+  if (after && after.ts - t <= SAMPLE_SPAN_S) return after.soc;
   return null;
 }
-
-/** Energy (kWh) the building used inside [from, to), split by where it came from. */
-export function energy(samples: Sample[], from: number, to: number): { grid: number; batt: number; covered: number } {
-  let grid = 0, batt = 0, covered = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    const end = Math.min(samples[i + 1]?.ts ?? s.ts + SAMPLE_SPAN_S / 2, s.ts + SAMPLE_SPAN_S);
-    const dt = Math.max(0, Math.min(end, to) - Math.max(s.ts, from));
-    if (!dt) continue;
-    covered += dt;
-    const use = Math.max(0, s.use_power ?? 0);
-    const fromBatt = Math.min(use, Math.max(0, s.batt_power ?? 0));
-    batt += (fromBatt * dt) / 3.6e6;
-    grid += ((use - fromBatt) * dt) / 3.6e6;
-  }
-  return { grid, batt, covered };
-}
-
-interface Hour {
-  h: number; from: number; to: number;
-  future: boolean;
-  /** "ok" mains all hour · "batt" no mains all hour · "mixed" both · "none" no data */
-  state: "ok" | "batt" | "mixed" | "none";
-  grid: number; batt: number; // kWh
-  socA: number | null; socB: number | null;
-}
-
-interface Outage { from: number; to: number; min: number; ongoing: boolean; socA: number | null; socB: number | null; batt: number }
-
-export interface DayModel {
-  hours: Hour[];
-  outages: Outage[];
-  grid: number; batt: number;
-  outMin: number;
-  spans: Span[];
-}
-
-/** The server's known grid spans, with the time between them marked unknown, and the
- *  newest one carried on to `until` when it is still ongoing. */
-function daySpans(grid: Span[], lastTs: number | null, until: number | undefined): Span[] {
-  const out: Span[] = [];
-  for (const s of [...grid].sort((a, b) => a.from - b.from)) {
-    const prev = out[out.length - 1];
-    if (prev && s.from > prev.to) out.push({ from: prev.to, to: s.from, on: null });
-    out.push({ ...s });
-  }
-  const last = out[out.length - 1];
-  if (last && until != null && lastTs != null && last.to >= lastTs) last.to = Math.max(last.to, until);
-  return out;
-}
-
-/** Everything the day views need, for one station-local day [start, start + 24 h)
- *  (23 or 25 h on a clock change: `hourStarts` carries the real boundaries). Grid
- *  state comes from the server's spans; samples give energy and charge. */
-export function dayModel(samples: Sample[], grid: Span[], hourStarts: number[], dayEnd: number, now: number): DayModel {
-  const sorted = samples.filter((s) => s.ts >= hourStarts[0] && s.ts < dayEnd).sort((a, b) => a.ts - b.ts);
-  const lastTs = sorted.length ? sorted[sorted.length - 1].ts : null;
-  // The newest state stands until "now" while the samples are recent (an ongoing state).
-  const until = lastTs != null && now - lastTs <= 2 * SAMPLE_SPAN_S ? Math.min(now, dayEnd) : undefined;
-  const sp = daySpans(grid, lastTs, until);
-  const hours: Hour[] = hourStarts.map((from, h) => {
-    const to = hourStarts[h + 1] ?? dayEnd;
-    if (from >= now) return { h, from, to, future: true, state: "none", grid: 0, batt: 0, socA: null, socB: null };
-    const end = Math.min(to, now);
-    const e = energy(sorted, from, end);
-    const o = outageMinutes(sp, from, end);
-    const state = o.known === 0 ? "none" : o.out === 0 ? "ok" : o.out >= o.known - 1 ? "batt" : "mixed";
-    return { h, from, to, future: false, state, grid: e.grid, batt: e.batt, socA: socAt(sorted, from), socB: socAt(sorted, Math.min(end, lastTs ?? end)) };
-  });
-  const outages: Outage[] = sp.filter((s) => s.on === false).map((s) => ({
-    from: s.from, to: s.to, min: Math.round((s.to - s.from) / 60),
-    ongoing: until != null && s.to >= until - 1,
-    socA: socAt(sorted, s.from), socB: socAt(sorted, Math.min(s.to, lastTs ?? s.to)),
-    batt: energy(sorted, s.from, s.to).batt,
-  }));
-  return {
-    hours, outages, spans: sp,
-    grid: hours.reduce((a, o) => a + o.grid, 0),
-    batt: hours.reduce((a, o) => a + o.batt, 0),
-    outMin: outages.reduce((a, o) => a + o.min, 0),
-  };
-}
-
-export interface PowerEvent { at: number; kind: "lost" | "restored"; soc: number | null; offMin?: number }
-

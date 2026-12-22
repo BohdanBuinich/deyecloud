@@ -37,6 +37,7 @@ describe("building status", () => {
   it("describes clear charging direction and leaves idle direction unspecified", () => {
     expect(getBuildingStatus({ ...reading, battPower: -300 }, now).flow).toBe("charging");
     expect(getBuildingStatus({ ...reading, battPower: 0 }, now).flow).toBeNull();
+    expect(getBuildingStatus({ ...reading, battPower: null }, now).flow).toBeNull();
   });
 });
 

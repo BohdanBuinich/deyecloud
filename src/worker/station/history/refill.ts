@@ -1,6 +1,6 @@
 /* Days refilled from Deye's history: its five-minute frames become samples where none is
    stored, its totals complete the day. */
-import { addDays, dayBounds } from "../../../shared/siteTime";
+import { addDays, dayBounds, daysBetween } from "../../../shared/siteTime";
 import { dayFrames, dayTotals, type Frame } from "../../deye/api";
 import { DeyeAuthHold, type Deye } from "../../deye/client";
 import { errorText } from "../../errorText";
@@ -37,9 +37,8 @@ function addFrames(sql: Sql, frames: Frame[], [start, end]: [number, number]): n
  *  two days in a row fail alike (Deye is down), then rebuilds grid state from the first new sample. */
 export async function refillDays(sql: Sql, deye: Deye, from: string, to: string, zone: string, now: number): Promise<RefillReport> {
   const report: RefillReport = { days: [], totalsDays: [], samplesWritten: 0, failed: 0, detail: [] };
-  const last = [to, addDays(from, REFILL_MAX_DAYS - 1)].sort()[0];
   let earliest = Infinity, lastError: string | null = null;
-  for (let day = from; day <= last; day = addDays(day, 1)) {
+  for (const day of daysBetween(from, addDays(to, 1)).slice(0, REFILL_MAX_DAYS)) {
     try {
       const [frames, totals] = await Promise.all([dayFrames(deye, day), dayTotals(deye, day).catch((error: unknown) => {
         if (error instanceof DeyeAuthHold) throw error;

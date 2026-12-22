@@ -1,6 +1,5 @@
 /* What the signed-in operator's screens exchange with the station. */
 import * as v from "valibot";
-import type { PowerEvent } from "../power";
 
 /* ── Sign-in ── */
 
@@ -49,6 +48,9 @@ export interface BatteryHealth {
   /** Daily charge swing, the lowest charge, and the days below 20 %. */
   dod: { avg: number | null; minSoc: number | null; lowDays: number };
 }
+
+/** Mains lost or restored; a restore carries how long mains was off. */
+export interface PowerEvent { at: number; kind: "lost" | "restored"; soc: number | null; offMin?: number }
 
 export interface GridEvents { days: number; events: PowerEvent[] }
 

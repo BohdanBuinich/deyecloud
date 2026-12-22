@@ -1,7 +1,9 @@
 /* One day: charge (%) on top, hourly use by source below, on one time axis. Time
    without mains is shaded, missing data hatched, the future greyed, "now" marked. */
 import { useId } from "preact/hooks";
-import type { DayModel, Sample } from "../../shared/power";
+import type { Sample } from "../../shared/power";
+import type { HourSlots } from "../../shared/siteTime";
+import type { DayModel } from "../domain/day";
 import { hhmm } from "../domain/format";
 import { useI18n } from "../i18n/Locale";
 import { Empty } from "../ui/States";
@@ -12,7 +14,7 @@ import { DataTable, EnergyReadout, Legend, SocPill } from "./parts";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-export function DayChart({ model, samples, slots: { starts, hours, end }, now }: { model: DayModel; samples: Sample[]; slots: { starts: number[]; hours: number[]; end: number }; now: number }) {
+export function DayChart({ model, samples, slots: { starts, hours, end }, now }: { model: DayModel; samples: Sample[]; slots: HourSlots; now: number }) {
   const { t: msg, format: { kwh, axisN } } = useI18n();
   const uid = useId().replace(/:/g, "");
   const [box, width] = useWidth<HTMLDivElement>(340);
@@ -33,7 +35,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
     return x0 + (i + (t - starts[i]) / ((starts[i + 1] ?? end) - starts[i])) * slot;
   };
   const ySoc = (s: number) => socTop + (1 - s / 100) * socH;
-  const past = model.hours.filter((o) => !o.future && o.state !== "none");
+  const past = model.hours.flatMap((o, h) => o.known ? [{ ...o, h }] : []);
   const { max: maxE } = niceAxis(Math.max(0.5, ...past.map((o) => o.grid + o.batt)));
   const yUse = (v: number) => base - (v / maxE) * (base - useTop);
   const nowX = now < end ? x(now) : null;
@@ -45,9 +47,9 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
     const o = model.hours[i];
     return `${hhmm(o.from)}–${o.to > now ? hhmm(now) : o.to >= end ? "24:00" : hhmm(o.to)}`;
   };
-  const slots: (Slot | null)[] = model.hours.map((o) => o.future ? null : {
-    text: `${range(o.h)}: ${o.state === "none" ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(o.grid + o.batt), grid: kwh(o.grid), battery: kwh(o.batt) })}${o.socB != null ? msg("day.chargeA11y", { charge: Math.round(o.socB) }) : ""}.`,
-    dotY: o.socB != null ? ySoc(o.socB) : null,
+  const slots: (Slot | null)[] = model.hours.map((o, i) => o.future ? null : {
+    text: `${range(i)}: ${!o.known ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(o.grid + o.batt), grid: kwh(o.grid), battery: kwh(o.batt) })}${o.socTo != null ? msg("day.chargeA11y", { charge: Math.round(o.socTo) }) : ""}.`,
+    dotY: o.socTo != null ? ySoc(o.socTo) : null,
   });
   const lastIdx = slots.reduce((a, s, i) => (s ? i : a), -1);
   // Default to the last full hour; the running hour only once it is half done.
@@ -64,7 +66,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
         label={msg("day.chartA11y")}
         readout={(i) => {
           const o = model.hours[i];
-          return <EnergyReadout title={range(i) + (o.to > now ? msg("day.currentHour") : "")} aside={<SocPill from={o.socA} to={o.socB} />} grid={o.grid} batt={o.batt} none={o.state === "none"} fmt={kwh} />;
+          return <EnergyReadout title={range(i) + (o.to > now ? msg("day.currentHour") : "")} aside={<SocPill from={o.socFrom} to={o.socTo} />} grid={o.grid} batt={o.batt} none={!o.known} fmt={kwh} />;
         }}
       >
         {(sel) => (
@@ -103,7 +105,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
       </ScrubChart>
       <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ["off", msg("chart.outage")], ["line", msg("chart.charge")]]} />
       <DataTable summary={msg("day.table")} head={[msg("day.hour"), msg("day.gridEnergy"), msg("day.batteryEnergy"), msg("common.charge")]}
-        rows={model.hours.filter((o) => !o.future).map((o) => [hhmm(o.from), o.state === "none" ? "—" : kwh(o.grid), o.state === "none" ? "—" : kwh(o.batt), o.socB != null ? `${Math.round(o.socB)}%` : "—"])} />
+        rows={model.hours.filter((o) => !o.future).map((o) => [hhmm(o.from), !o.known ? "—" : kwh(o.grid), !o.known ? "—" : kwh(o.batt), o.socTo != null ? `${Math.round(o.socTo)}%` : "—"])} />
     </div>
   );
 }

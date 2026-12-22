@@ -1,5 +1,5 @@
 /* A stored month against Deye's month list, its certified record. */
-import { addDays, monthBounds } from "../../../shared/siteTime";
+import { daysBetween, monthBounds } from "../../../shared/siteTime";
 import { ENERGY_FIELDS, monthTotals, type CertifiedDay, type DayEnergy } from "../../deye/api";
 import type { Deye } from "../../deye/client";
 import { readEnergy, replaceEnergy } from "../storage/daily";
@@ -28,9 +28,7 @@ export function monthGaps(certified: CertifiedDay[], stored: DayEnergy[], month:
   const [first, next] = monthBounds(month);
   const end = today < next ? today : next;
   const known = [...certified, ...stored].map(({ day }) => day).filter((day) => day >= first && day < end).sort();
-  const gaps: string[] = [];
-  for (let day = known[0] ?? end; day < end; day = addDays(day, 1)) if (!confirmed.has(day)) gaps.push(day);
-  return gaps;
+  return daysBetween(known[0] ?? end, end).filter((day) => !confirmed.has(day));
 }
 
 /** Compares a month with Deye's list and, with `write`, stores Deye's figures for the days that differ. */

@@ -11,9 +11,9 @@
    replay of the whole history while reading only a few rows in the live case. It
    then rolls the spans up into `daily.outage_min` / `known_min` for the days it
    touched. */
-import type { GridSpan, Power } from "../../shared/contract";
-import { FLOW_W, socAt, spans, type PowerEvent, type Sample } from "../../shared/power";
-import { addDays, dayAt, dayBounds } from "../../shared/siteTime";
+import type { GridSpan, Power, PowerEvent } from "../../shared/contract";
+import { FLOW_W, gridMinutes, socAt, spans, type Sample } from "../../shared/power";
+import { addDays, dayAt, dayBounds, daysBetween } from "../../shared/siteTime";
 import { replaceGridMinutes } from "./storage/daily";
 import { SAMPLE_COLUMNS } from "./storage/samples";
 import type { Sql } from "./storage/sql";
@@ -55,8 +55,7 @@ export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string):
     for (const s of fresh) sql.run("INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)", s.from, s.to, s.on ? 1 : 0);
 
     const last = Math.max(oldEnd, fresh[fresh.length - 1]?.to ?? cut);
-    const days: string[] = [];
-    for (let d = dayAt(Math.min(cut, fromTs), zone), end = dayAt(Math.max(last - 1, cut), zone); d <= end; d = addDays(d, 1)) days.push(d);
+    const days = daysBetween(dayAt(cut, zone), addDays(dayAt(Math.max(last - 1, cut), zone), 1));
     for (const day of days) rollUp(sql, day, zone);
     return days;
   });
@@ -65,12 +64,8 @@ export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string):
 /** Writes a day's minutes without mains and minutes of known state, from its spans. */
 function rollUp(sql: Sql, day: string, zone: string) {
   const [from, to] = dayBounds(day, zone);
-  let out = 0, known = 0;
-  for (const s of clipped(sql, from, to)) {
-    known += s.to - s.from;
-    if (!s.on) out += s.to - s.from;
-  }
-  replaceGridMinutes(sql, { day, outage_min: Math.round(out / 60), known_min: Math.round(known / 60) });
+  const { out, known } = gridMinutes(clipped(sql, from, to), from, to);
+  replaceGridMinutes(sql, { day, outage_min: out, known_min: known });
 }
 
 function clipped(sql: Sql, from: number, to: number): GridSpan[] {

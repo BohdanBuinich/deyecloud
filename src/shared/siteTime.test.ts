@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, calendarDayMs, dayAt, dayBounds, hourSlots, KYIV, monthBounds, selectSiteTimeZone, siteHourStart, siteParts } from "./siteTime";
+import { addDays, calendarDayMs, dayAt, dayBounds, daysBetween, hourSlots, KYIV, monthBounds, selectSiteTimeZone, siteHourStart, siteParts } from "./siteTime";
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -17,6 +17,8 @@ describe("station calendar", () => {
     expect(calendarDayMs("2026-1-01")).toBeNull();
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
     expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(daysBetween("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
+    expect(daysBetween("2026-12-30", "2026-12-30")).toEqual([]);
   });
 
   it("makes the spring day 23 hours and the autumn day 25", () => {

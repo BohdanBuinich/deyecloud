@@ -3,7 +3,7 @@
    live here, in one tested place. */
 import type { DeviceData, DeviceSnapshot } from "../../shared/contract";
 import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
-import { FLOW_W, GRID_ON_V } from "../../shared/power";
+import { GRID_ON_V } from "../../shared/power";
 import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
@@ -110,10 +110,6 @@ export function readInverter(dev: DeviceSnapshot, now: number, locale: AppLocale
     groups: groupDevice(dev.dataList, locale),
   };
 }
-
-/** Battery power in words: "розряд", "заряд" or "очікування" (noise). */
-export const battMode = (w: number | null): "discharge" | "charge" | "idle" | null =>
-  w == null ? null : w > FLOW_W ? "discharge" : w < -FLOW_W ? "charge" : "idle";
 
 /** Inverter heat band. */
 export const heat = (c: number): "ok" | "warm" | "hot" => (c >= 60 ? "hot" : c >= 45 ? "warm" : "ok");

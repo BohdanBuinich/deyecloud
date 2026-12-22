@@ -1,7 +1,8 @@
 /* Live readings, alerts, daily energy and detailed measurements. */
 import type { ComponentChildren } from "preact";
+import { batteryFlow } from "../../../shared/power";
 import type { AlertItem } from "../../domain/alerts";
-import { battMode, heat, type InverterModel } from "../../domain/inverter";
+import { heat, type InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/Locale";
 import { Card } from "../../ui/Card";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -27,7 +28,7 @@ function Vitals({ model }: { model: InverterModel }) {
   const { t: msg, format: { axisN, k2, kw, k0 } } = useI18n();
   if (!model.live) return <Empty icon="offline">{msg("inverter.stale")}</Empty>;
   const { grid, battery, inverterTempC: temperature } = model;
-  const mode = battMode(battery.w);
+  const mode = battery.w == null ? null : batteryFlow(battery.w);
   const temperatureState = temperature == null ? null : HEAT[heat(temperature)];
   const gridState = grid.on == null ? msg("inverter.noGridReading") : grid.on ? msg("inverter.gridVoltagePresent") : msg("inverter.gridUnavailable");
   return (
@@ -45,7 +46,7 @@ function Vitals({ model }: { model: InverterModel }) {
       <Vital icon={battery.soc != null && battery.soc < 25 ? "batteryLow" : "battery"} label={msg("common.battery")}
         value={battery.soc == null ? "—" : <Value v={Math.round(battery.soc)} unit="%" />}
         visual={<Meter value={battery.soc} max={100} tone={battery.soc != null && battery.soc < 25 ? "low" : "ok"} />}
-        note={[mode === "discharge" ? msg("inverter.discharging", { power: kw.format(battery.w! / 1000) }) : mode === "charge" ? msg("inverter.charging", { power: kw.format(-battery.w! / 1000) }) : mode === "idle" ? msg("inverter.standby") : msg("inverter.unknownPower"), battery.tempC != null ? `${k0.format(battery.tempC)}\u00a0°C` : null].filter(Boolean).join(" · ")} />
+        note={[mode === "discharging" ? msg("inverter.discharging", { power: kw.format(battery.w! / 1000) }) : mode === "charging" ? msg("inverter.charging", { power: kw.format(-battery.w! / 1000) }) : mode === "idle" ? msg("inverter.standby") : msg("inverter.unknownPower"), battery.tempC != null ? `${k0.format(battery.tempC)}\u00a0°C` : null].filter(Boolean).join(" · ")} />
       <Vital icon="temp" label={msg("common.inverter")}
         value={temperature == null ? "—" : <Value v={k0.format(temperature)} unit="°C" />}
         visual={<Meter value={temperature} max={80} tone={temperatureState?.[0] ?? "stale"} />}
