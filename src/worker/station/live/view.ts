@@ -4,7 +4,7 @@
 import { BUILD } from "../../../shared/build";
 import type { Holding, Status, Sync } from "../../../shared/contract";
 import { dayAt } from "../../../shared/siteTime";
-import { readReading } from "../collection/reading";
+import { readReading } from "../collection/store";
 import type { StationEnv } from "../config";
 import { readBatteryConfig } from "../device/batteryConfig";
 import { readDevice } from "../device/snapshot";

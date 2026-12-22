@@ -5,7 +5,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { BUILD, BUILD_HEADER } from "../../../shared/build";
-import { DeyeNonJsonError } from "../../deye/envelope";
+import { DeyeUnavailable } from "../../deye/errors";
 import { authRoutes } from "./auth";
 import { apiContext, type ApiDeps, type ApiEnv } from "./context";
 import { maintenanceRoutes } from "./maintenance";
@@ -31,7 +31,7 @@ export function buildApp(deps: ApiDeps): Hono<ApiEnv> {
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
     console.error("Request failed", error.message);
     if (!c.get("operator")) return c.json({ error: "internal error" }, 500);
-    return c.json({ error: error.message, ...(error instanceof DeyeNonJsonError && { detail: error.detail }) }, 500);
+    return c.json({ error: error.message, ...(error instanceof DeyeUnavailable && { detail: error.detail }) }, 500);
   });
 
   return app;

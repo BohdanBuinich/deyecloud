@@ -1,5 +1,5 @@
 /* The inverter's battery settings, as Deye last gave them. */
-import type { BatteryConfig } from "../../deye/live";
+import type { BatteryConfig } from "../../deye/inverter";
 import type { Sql } from "../storage/sql";
 
 export function storeBatteryConfig(sql: Sql, sn: string, config: BatteryConfig, now: number): void {

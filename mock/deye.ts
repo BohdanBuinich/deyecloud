@@ -43,15 +43,19 @@ function reading(ts: number): Reading {
 }
 
 const ok = (body: object) => Response.json({ success: true, code: "1000000", msg: "success", ...body });
+const refuse = (code: string, msg: string, status = 200) => Response.json({ success: false, code, msg }, { status });
+/** The longest range the alarm log takes. */
+const ALARM_RANGE_S = 180 * 86_400;
 
 function alertHistory(body: Body, now: number) {
+  if (!(Number(body.endTimestamp) - Number(body.startTimestamp) <= ALARM_RANGE_S)) return refuse("2101006", "within 180 days");
   const day = DAY.format(now * 1000);
   const start = Date.parse(`${day}T17:00:00Z`) / 1000 - 86_400;
   const resolved = {
     alertId: `mock-${start}`, deviceSn: MOCK_SN, alertName: "F13 Change of working mode",
-    alertStartTime: start, alertEndTime: start + 180, status: 2, level: 1, impact: 0,
+    alertStartTime: start, alertEndTime: start + 180, status: 0, level: 1, impact: 0,
   };
-  const inRange = start >= Number(body.startTimestamp ?? 0) && start <= Number(body.endTimestamp ?? now);
+  const inRange = start >= Number(body.startTimestamp) && start <= Number(body.endTimestamp);
   return ok({ total: Number(inRange), stationAlertItems: inRange && (body.page ?? 1) === 1 ? [resolved] : [] });
 }
 
@@ -73,6 +77,7 @@ function devicePoints(r: Reading) {
 const dayOf = (ts: number) => DAY.format(ts * 1000);
 
 function history(body: Body, now: number) {
+  if (!body.startAt || !body.endAt) return refuse("2101006", "invalid param");
   if (body.granularity === 1) {
     const day = String(body.startAt);
     const items = [];
@@ -97,8 +102,8 @@ export async function handleDeye(request: Request, now = Math.floor(Date.now() /
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/v1\.0/, "");
   const body = (request.method === "POST" ? await request.json().catch(() => ({})) : {}) as Body;
-  if (path === "/account/token") return ok({ accessToken: MOCK_TOKEN, expiresIn: 5_184_000 });
-  if (request.headers.get("Authorization") !== `Bearer ${MOCK_TOKEN}`) return Response.json({ success: false, code: "2101019", msg: "token invalid" });
+  if (path === "/account/token") return ok({ accessToken: MOCK_TOKEN, expiresIn: "5183999" });
+  if (request.headers.get("Authorization") !== `Bearer ${MOCK_TOKEN}`) return refuse("2101019", "auth invalid token");
   const r = reading(now);
   switch (path) {
     case "/station/latest":
@@ -110,11 +115,11 @@ export async function handleDeye(request: Request, now = Math.floor(Date.now() /
     case "/station/alertList":
       return alertHistory(body, now);
     case "/config/battery":
-      return Response.json({ success: false, code: "2101042", msg: "auth no operation permission" });
+      return refuse("2101042", "auth no operation permission");
     case "/station/history":
       return history(body, now);
     default:
-      return Response.json({ success: false, code: "404", msg: `mock has no ${path}` }, { status: 404 });
+      return refuse("404", `mock has no ${path}`, 404);
   }
 }
 

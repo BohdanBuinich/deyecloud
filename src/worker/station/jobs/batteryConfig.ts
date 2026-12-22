@@ -2,7 +2,7 @@
    counts down to). Deye refuses this call for accounts without control permission; the
    refusal is kept as the job's state, so the operator's health answer can say why the
    cutoff comes from elsewhere, and the call is not retried before the next day. */
-import { batteryConfig } from "../../deye/live";
+import { batteryConfig } from "../../deye/inverter";
 import { errorText } from "../../errorText";
 import { storeBatteryConfig } from "../device/batteryConfig";
 import type { Job } from "./types";

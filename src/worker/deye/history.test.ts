@@ -37,6 +37,6 @@ describe("monthTotals", () => {
   it("refuses answers it cannot trust", async () => {
     await expect(monthTotals(items(item(11, 1), item(11, 1)), "2026-11")).rejects.toThrow("2026-11-01 twice");
     await expect(monthTotals(items(item(10, 1)), "2026-11")).rejects.toThrow("2026-10-01 in 2026-11");
-    await expect(monthTotals(answering({ success: true }), "2026-11")).rejects.toThrow("no day list");
+    await expect(monthTotals(answering({ success: true }), "2026-11")).rejects.toThrow("answered without stationDataItems");
   });
 });

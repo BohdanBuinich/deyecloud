@@ -1,7 +1,8 @@
 /* The inverter's latest snapshot: what the operator's screens and the forecast read. */
 import type { DeviceSnapshot, DeyeAlert } from "../../../shared/contract";
 import { isObservationTime, STALE_AFTER_S } from "../../../shared/freshness";
-import type { DeviceIdentity, DeviceReport } from "../../deye/live";
+import type { DeviceReport } from "../../deye/inverter";
+import type { DeviceIdentity } from "../../deye/station";
 import type { Sql } from "../storage/sql";
 
 /** Deye's `deviceState` of an inverter: 1 online, 2 in alarm, 3 offline. */

@@ -95,6 +95,13 @@ export const MIGRATIONS: string[] = [
   -- So does the battery analysis; the job runs again at the next collection.
   DELETE FROM jobs WHERE name = 'battery';
   `,
+  `
+  -- Deye paths left alone after failures, until when and why; path '*' stands for all of them.
+  CREATE TABLE deye_pauses (path TEXT PRIMARY KEY, fails INTEGER NOT NULL, until INTEGER NOT NULL, reason TEXT NOT NULL);
+
+  -- Until when requests go through the relay.
+  ALTER TABLE deye_auth ADD COLUMN relay_until INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export interface StationIdentity { id: string; zone: string }

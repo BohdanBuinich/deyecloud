@@ -20,6 +20,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 export class Station extends DurableObject<Env> {
   private readonly sql: Sql;
+  private readonly deye: Deye;
   private readonly collector: Collector;
   private readonly hub: LiveHub;
   private readonly app: ReturnType<typeof buildApp>;
@@ -49,9 +50,9 @@ export class Station extends DurableObject<Env> {
         this.hub.broadcast(view.sync(t, null));
       },
     };
+    this.deye = new Deye(deyeConfig(env), this.sql);
     const parts = {
-      sql: this.sql, env, zone, now,
-      deye: new Deye(deyeConfig(env), this.sql),
+      sql: this.sql, env, zone, now, deye: this.deye,
       telegram: env.TELEGRAM_BUILDING_BOT_TOKEN ? telegram(env.TELEGRAM_BUILDING_BOT_TOKEN) : null,
     };
     this.collector = new Collector({ ...parts, live });
@@ -63,12 +64,12 @@ export class Station extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    const before = this.sql.usage(), started = Date.now();
+    const before = this.sql.usage(), asked = this.deye.requests, started = Date.now();
     const outcome = await this.collector.run((at) => void this.ctx.storage.setAlarm(at * 1000));
     const after = this.sql.usage();
-    // One line per collection: what it found, storage use against the Free plan's daily row
-    // limits, open pages, and wall time (Deye's latency, mostly).
-    console.log(JSON.stringify({ tick: { outcome, rowsRead: after.rowsRead - before.rowsRead, rowsWritten: after.rowsWritten - before.rowsWritten,
+    // One line per collection: what it found, requests to Deye against its monthly quota,
+    // storage use against the Free plan's daily row limits, open pages, and wall time (Deye's latency, mostly).
+    console.log(JSON.stringify({ tick: { outcome, deyeRequests: this.deye.requests - asked, rowsRead: after.rowsRead - before.rowsRead, rowsWritten: after.rowsWritten - before.rowsWritten,
       bytes: after.bytes, sockets: this.ctx.getWebSockets().length, ms: Date.now() - started } }));
   }
 

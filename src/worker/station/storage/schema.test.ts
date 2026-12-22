@@ -7,7 +7,7 @@ const tables = (sql: ReturnType<typeof station>) =>
 
 describe("migrate", () => {
   it("creates the station's tables", () => {
-    expect(tables(station())).toEqual(["alert_outbox", "alert_state", "auth", "daily", "device", "device_samples", "deye_auth",
+    expect(tables(station())).toEqual(["alert_outbox", "alert_state", "auth", "daily", "device", "device_samples", "deye_auth", "deye_pauses",
       "grid_spans", "health", "jobs", "live_status", "pin_failures", "reading", "samples", "schema_version", "settings", "station"]);
   });
 

@@ -5,7 +5,7 @@ import { DayDate, parseHolding, type MonthHistory, type Ping, type YearHistory }
 import { telegramStatus } from "../../telegram/messages";
 import { WEBHOOK_PATH } from "../../telegram/endpoint";
 import { handleWebhook } from "../../telegram/webhook";
-import { readReading } from "../collection/reading";
+import { readReading } from "../collection/store";
 import { readMonth, readPatch, readYear } from "../history/read";
 import { recipients } from "../monitor/outbox";
 import { problems, readFacts } from "../monitor/problems";

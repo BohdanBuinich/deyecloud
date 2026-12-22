@@ -2,7 +2,7 @@
 import type { DeviceHistory, TrendPoint, TrendSeries } from "../../../shared/contract";
 import { isObservationTime, STALE_AFTER_S } from "../../../shared/freshness";
 import { GRID_ON_V } from "../../../shared/power";
-import type { DeviceReport } from "../../deye/live";
+import type { DeviceReport } from "../../deye/inverter";
 import type { Sql } from "../storage/sql";
 import { learnChannels, liveChannels } from "./channels";
 import { learnMidCharge } from "./midCharge";

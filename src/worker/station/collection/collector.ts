@@ -20,7 +20,8 @@ import { deliverAlerts, recipients } from "../monitor/outbox";
 import { problems, readFacts } from "../monitor/problems";
 import { readSettings } from "../settings";
 import type { Sql } from "../storage/sql";
-import { applyReading, fetchReading, readReading, type Applied } from "./reading";
+import { fetchReading } from "./fetch";
+import { applyReading, readReading, type Applied } from "./store";
 
 /** How often the station reads Deye. Deye publishes a reading about every three minutes,
     a quarter of them sooner (measured: 73 % at 3 min, 25 % at 1–2 min), so reading every
@@ -87,7 +88,7 @@ export class Collector {
   private async collect(now: number): Promise<Applied | null> {
     const { sql, deye, zone, env } = this.deps;
     try {
-      const applied = applyReading(sql, await fetchReading(deye, sql, now, zone, gridNominal(env)), now);
+      const applied = applyReading(sql, await fetchReading({ deye, sql, now, zone, nominal: gridNominal(env) }), now);
       const { sampleTs, previousTs } = applied;
       if (sampleTs != null) {
         replayGrid(sql, Math.min(sampleTs, previousTs ?? sampleTs), now, zone);

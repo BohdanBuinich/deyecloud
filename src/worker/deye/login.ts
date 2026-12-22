@@ -1,13 +1,14 @@
-/* The Deye account's token. It lives in `deye_auth` and survives restarts.
+/* The Deye account's token. It lives in `deye_auth`, lasts 60 days and survives restarts.
 
-   A failed login starts a hold (60 s, doubling to 6 h; 6 h at once when Deye says two
-   attempts or fewer remain), because repeated failures lock the account. A token issued
-   less than ten minutes ago is not the cause of a merely suspect answer, so it is not
-   replaced for one. */
+   A refused login starts a hold (60 s, doubling to 6 h; 6 h at once when Deye says two
+   attempts or fewer remain), because repeated failures lock the account. Deye being
+   unavailable is no refusal and holds nothing here (see pauses.ts). */
+import * as v from "valibot";
 import { sha256Hex } from "../crypto";
 import type { Sql } from "../station/storage/sql";
-import { text } from "./envelope";
+import { DeyeHold, DeyeRefusal } from "./errors";
 import type { DeyeTransport } from "./transport";
+import { Num } from "./values";
 
 export interface LoginConfig {
   appId: string;
@@ -17,18 +18,16 @@ export interface LoginConfig {
   companyId?: string;
 }
 
-/** Logins are on hold, or a fresh token was rejected again: retrying would lock the account. */
-export class DeyeAuthHold extends Error {
-  constructor(message: string) { super(message); this.name = "DeyeAuthHold"; }
-}
-
 export interface LoginStatus { fails: number; failAt: number | null; msg: string | null; holdUntil: number | null }
 
+const PATH = "/account/token";
 const TOKEN_MARGIN_S = 86_400;
 const TOKEN_TTL_S = 60 * 86_400;
+/** A token younger than this is not replaced on a mere suspicion. */
 const YOUNG_TOKEN_S = 600;
 const HOLD_BASE_S = 60, HOLD_MAX_S = 6 * 3600;
-const PATH = "/account/token";
+
+const TokenAnswer = v.object({ accessToken: v.pipe(v.string(), v.minLength(1)), expiresIn: Num });
 
 interface Stored { token: string | null; expires_at: number | null; issued_at: number | null; fails: number; fail_at: number | null; fail_msg: string | null }
 
@@ -57,16 +56,15 @@ export class DeyeLogin {
     return token && (expires_at ?? 0) > this.now() + TOKEN_MARGIN_S ? token : this.logIn();
   }
 
-  /** A token to use instead of `rejected`; `certain` when Deye said that it is bad. */
-  async replace(rejected: string, certain: boolean): Promise<string> {
+  /** A token to use instead of `doubted`; null when a mere suspicion does not justify a login. */
+  async replace(doubted: string, doubt: "rejected" | "suspect"): Promise<string | null> {
     const { token, issued_at } = this.stored();
-    if (token && token !== rejected) return token;
-    const age = this.now() - (issued_at ?? 0);
-    if (!certain && age < YOUNG_TOKEN_S) throw new DeyeAuthHold(`Deye rejected a token issued ${age}s ago; not logging in again`);
+    if (token && token !== doubted) return token;
+    if (doubt === "suspect" && this.now() - (issued_at ?? 0) < YOUNG_TOKEN_S) return null;
     return this.logIn();
   }
 
-  /** A call was refused with a new token too, or the login itself failed. */
+  /** The login itself was refused, or a new token was. */
   recordFailure(msg: string): void {
     this.sql.run("UPDATE deye_auth SET fails = fails + 1, fail_at = ?, fail_msg = ?", this.now(), msg.slice(0, 200));
   }
@@ -83,26 +81,25 @@ export class DeyeLogin {
   }
 
   private async requestToken(): Promise<string> {
-    const now = this.now();
-    const { fails, msg: reason, holdUntil } = this.status();
+    const now = this.now(), { fails, msg: reason, holdUntil } = this.status();
     if (holdUntil != null && holdUntil > now) {
-      throw new DeyeAuthHold(`Deye login on hold ${holdUntil - now}s after ${fails} failed attempt(s): ${reason ?? "?"}`);
+      throw new DeyeHold(`Deye login on hold ${holdUntil - now}s after ${fails} failed attempt(s): ${reason ?? "?"}`, holdUntil);
     }
     const { appId, appSecret, email, password, companyId } = this.cfg;
     if (companyId != null && !/^\d+$/.test(companyId)) throw new Error("DEYE_COMPANY_ID must be numeric");
-    const answer = await this.transport.post(PATH,
-      { appSecret, email, password: sha256Hex(password), ...(companyId != null && { companyId: Number(companyId) }) },
-      { query: `?${new URLSearchParams({ appId }).toString()}` });
-    // The relay refusing says nothing about the credentials: it never feeds the hold.
-    if (answer.code === "relay") throw new Error(`Deye relay: ${text(answer.msg).slice(0, 80)}`);
-    const token = answer.success === false ? "" : text(answer.accessToken ?? answer.token).trim().replace(/^Bearer\s+/i, "");
-    if (!token) {
-      const msg = text(answer.msg ?? answer.message) || text(answer.code) || text(answer.status) || "no token";
+    try {
+      const { accessToken, expiresIn } = v.parse(TokenAnswer, await this.transport.post(PATH,
+        { appSecret, email, password: sha256Hex(password), ...(companyId != null && { companyId: Number(companyId) }) },
+        { query: `?${new URLSearchParams({ appId }).toString()}` }));
+      const token = accessToken.replace(/^Bearer\s+/i, "");
+      this.sql.run("UPDATE deye_auth SET token = ?, expires_at = ?, issued_at = ?", token, now + (expiresIn || TOKEN_TTL_S), now);
+      return token;
+    } catch (error) {
+      // The relay refusing says nothing about the credentials.
+      if (!(error instanceof DeyeRefusal) || error.code === "relay") throw error;
+      const msg = error.reason || error.code || `HTTP ${error.status}`;
       this.recordFailure(msg);
-      throw new DeyeAuthHold(`Deye login failed: ${msg}`);
+      throw new DeyeHold(`Deye login failed: ${msg}`, this.status().holdUntil!);
     }
-    const ttl = Number(answer.expiresIn) > 0 ? Number(answer.expiresIn) : TOKEN_TTL_S;
-    this.sql.run("UPDATE deye_auth SET token = ?, expires_at = ?, issued_at = ?", token, now + ttl, now);
-    return token;
   }
 }

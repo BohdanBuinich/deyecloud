@@ -3,7 +3,7 @@
 import { addDays, dayBounds, daysBetween } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
 import { dayFrames, dayTotals, type Frame } from "../../deye/history";
-import { DeyeAuthHold } from "../../deye/login";
+import { DeyeHold } from "../../deye/errors";
 import { errorText } from "../../errorText";
 import { replayGrid } from "../grid/spans";
 import { mergeEnergy } from "../storage/daily";
@@ -34,7 +34,7 @@ function addFrames(sql: Sql, frames: Frame[], [start, end]: [number, number]): n
   });
 }
 
-/** Refills [from..to], at most REFILL_MAX_DAYS. It stops when Deye logins are on hold, or when
+/** Refills [from..to], at most REFILL_MAX_DAYS. It stops when Deye is left alone, or when
  *  two days in a row fail alike (Deye is down), then rebuilds grid state from the first new sample. */
 export async function refillDays(sql: Sql, deye: Deye, from: string, to: string, zone: string, now: number): Promise<RefillReport> {
   const report: RefillReport = { days: [], totalsDays: [], samplesWritten: 0, failed: 0, detail: [] };
@@ -42,7 +42,7 @@ export async function refillDays(sql: Sql, deye: Deye, from: string, to: string,
   for (const day of daysBetween(from, addDays(to, 1)).slice(0, REFILL_MAX_DAYS)) {
     try {
       const [frames, totals] = await Promise.all([dayFrames(deye, day), dayTotals(deye, day).catch((error: unknown) => {
-        if (error instanceof DeyeAuthHold) throw error;
+        if (error instanceof DeyeHold) throw error;
         return null; // the frames are worth storing without the totals
       })]);
       const added = sql.tx(() => {
@@ -59,7 +59,7 @@ export async function refillDays(sql: Sql, deye: Deye, from: string, to: string,
       const message = errorText(error);
       report.failed++;
       report.detail.push({ day, samples: 0, totals: false, error: message });
-      if (error instanceof DeyeAuthHold || message === lastError) {
+      if (error instanceof DeyeHold || message === lastError) {
         report.stopped = `stopped at ${day}: ${message}`;
         break;
       }

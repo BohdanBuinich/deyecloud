@@ -3,7 +3,7 @@
    The oldest contributing source bounds the reading's time. */
 import type { DeviceData, DeviceSnapshot, Reading } from "../../../shared/contract";
 import { isObservationTime, observedAtOf } from "../../../shared/freshness";
-import type { StationLatest } from "../../deye/live";
+import type { StationLatest } from "../../deye/station";
 import { number } from "../../deye/values";
 
 const SOURCE_WINDOW_S = 5 * 60;
@@ -31,6 +31,13 @@ function inverterValues(points: DeviceData[]): Values {
 }
 
 const reports = (values: Values) => FIELDS.some((f) => values[f] != null);
+
+/** The inverter's reading leaves nothing for the station to add: every value, recent enough. */
+export function inverterSuffices(device: DeviceSnapshot | null, now: number): boolean {
+  if (device == null || device.availability?.status === "offline" || now - device.collectionTime > SOURCE_WINDOW_S) return false;
+  const values = inverterValues(device.dataList);
+  return FIELDS.every((field) => values[field] != null);
+}
 
 export function observation(station: StationLatest | null, device: DeviceSnapshot | null, now: number): Observation {
   const inverter = inverterValues(device?.dataList ?? []);

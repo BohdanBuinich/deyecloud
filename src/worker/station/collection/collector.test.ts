@@ -12,7 +12,7 @@ function setup(over: DeyeRoutes = {}) {
   const sql = station();
   let clock = NOW;
   const { deye, calls } = fakeDeye(sql, {
-    "/station/latest": () => ({ success: true, stationDataItems: [{ lastUpdateTime: clock - 30, consumptionPower: 800, batterySOC: 15, batteryPower: 300 }] }),
+    "/station/latest": () => ({ success: true, lastUpdateTime: clock - 30, consumptionPower: 800, batterySOC: 15, batteryPower: 300 }),
     "/station/device": { success: true, deviceListItems: [] },
     "/station/history": { success: true, stationDataItems: [] },
     ...over,
@@ -58,7 +58,7 @@ describe("Collector.run", () => {
     const { run } = setup();
     expect(await run()).toBe("stored");
     expect(await run()).toBe("same");
-    const old = setup({ "/station/latest": { success: true, stationDataItems: [{ lastUpdateTime: NOW - 3600, consumptionPower: 800, batterySOC: 50 }] } });
+    const old = setup({ "/station/latest": { success: true, lastUpdateTime: NOW - 3600, consumptionPower: 800, batterySOC: 50 } });
     expect(await old.run()).toBe("frozen");
     const failing = setup({ "/station/latest": { success: false, msg: "Deye is down" } });
     expect(await failing.run()).toBe("failed");
