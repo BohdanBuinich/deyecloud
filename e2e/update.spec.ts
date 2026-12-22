@@ -8,7 +8,7 @@ const server = new AppServer();
 test.beforeAll(() => server.start());
 test.afterAll(() => { server.stop(); });
 
-const entry = (page: Page) => page.evaluate(() => document.querySelector<HTMLScriptElement>("script[src*='/assets/']")!.src);
+const entry = (page: Page) => page.evaluate(() => document.querySelector<HTMLScriptElement>("script[src*='/static/']")!.src);
 const updateScreen = (page: Page) => page.getByRole("alertdialog", { name: uk["update.title"] });
 const refresh = (page: Page) => page.getByRole("button", { name: uk["update.refresh"], exact: true });
 const navigation = (page: Page) => page.getByRole("navigation");

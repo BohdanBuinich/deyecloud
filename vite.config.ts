@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => {
     environments: {
       client: {
         build: {
+          assetsDir: "static",
           rolldownOptions: {
             output: {
               // Libraries change rarely: a deploy of app code leaves their chunk cached.

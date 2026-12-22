@@ -31,7 +31,7 @@ The local station keeps its own SQLite storage under `.cloudflare/state`. Delete
 1. Run `npx cf auth login` and `npx cf auth whoami` to confirm the Cloudflare account.
 2. Create `.env.vars` from the same [template](.dev.vars.example). Set `WORKER_URL` to the public HTTPS dashboard origin and set the production `APP_PIN`. Both `.env.vars` and `.dev.vars` are ignored by Git.
 3. Check [`cloudflare.config.ts`](cloudflare.config.ts): the Worker exports the `Station` Durable Object with SQLite storage, and its cron runs every 30 minutes only to restart a lost alarm.
-4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, builds under a new build id (UTC time and commit), uploads the Worker and configured secrets, waits until `/api/ping` answers with that id in `X-App-Build` (the previous build answers for a minute or so), and then verifies the dashboard, operator sign-in and Telegram webhook. If a check after the upload fails, it prints how to roll back.
+4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, builds under a new build id (UTC time and commit), uploads the Worker and configured secrets, waits until the page and its files are served and `/api/ping` answers with that id in `X-App-Build` (the previous build answers for a minute or so), and then verifies the dashboard, operator sign-in and Telegram webhook. If a check after the upload fails, it prints how to roll back.
 
 Use `npm run tail` for logs. The deploy command updates the supplied secrets and keeps existing Cloudflare secrets that are omitted.
 

@@ -1,6 +1,6 @@
 /* npm run deploy: checks the production configuration in .env.vars, builds and uploads the
-   Worker with its secrets under a new build id, waits until production answers with that
-   build, then verifies the dashboard, the operator sign-in and the Telegram webhook.
+   Worker with its secrets under a new build id, waits until production serves that
+   build and its page, then verifies the dashboard, the operator sign-in and the Telegram webhook.
    If anything after the upload fails, it prints how to roll back (DEPLOY.md, Roll back).
 
    npm run deploy:check builds and checks without uploading. */
@@ -20,14 +20,29 @@ import { registerWebhook } from "./telegram.ts";
 
 interface WaitOptions { fetch?: typeof fetch; timeoutMs?: number; everyMs?: number }
 
-/** Polls the public ping until production answers with `build`; the old code answers for a while after an upload. */
+/** Why a visitor would not get this build yet, or null when they would: the Worker, the page and its files reach Cloudflare's locations separately. */
+async function missingFrom(origin: URL, build: string, send: typeof fetch): Promise<string | null> {
+  const get = (path: string) => send(new URL(path, origin), { signal: AbortSignal.timeout(10_000) });
+  const answering = (await get("/api/ping")).headers.get(BUILD_HEADER);
+  if (answering !== build) return `Production still answers with build ${answering ?? "(none)"}, not ${build}.`;
+  const files = [...(await (await get("/")).text()).matchAll(/(?:src|href)="(\/[^"]+\.(js|css))"/g)];
+  let named = false;
+  for (const [, path, kind] of files) {
+    const file = await get(path);
+    const type = file.headers.get("Content-Type") ?? "";
+    if (!file.ok || !type.includes(kind === "js" ? "javascript" : "css")) return `The page's file ${path} is not served (HTTP ${file.status}, ${type || "no type"}).`;
+    if (kind === "js") named ||= (await file.text()).includes(build);
+  }
+  return named ? null : `The page is not of build ${build}.`;
+}
+
+/** Waits until visitors get `build`; the old one answers for a while after an upload. */
 export async function waitForBuild(origin: URL, build: string, { fetch: send = fetch, timeoutMs = 180_000, everyMs = 3000 }: WaitOptions = {}): Promise<void> {
   const until = Date.now() + timeoutMs;
   for (;;) {
-    const answering = await send(new URL("/api/ping", origin), { signal: AbortSignal.timeout(10_000) })
-      .then((res) => res.headers.get(BUILD_HEADER), () => null);
-    if (answering === build) return;
-    if (Date.now() >= until) throw new Error(`Production still answers with build ${answering ?? "(none)"}, not ${build}.`);
+    const missing = await missingFrom(origin, build, send).catch((error: unknown) => `Production does not answer: ${String(error)}`);
+    if (!missing) return;
+    if (Date.now() >= until) throw new Error(missing);
     await sleep(everyMs);
   }
 }
@@ -68,7 +83,7 @@ function upload(build: string, secrets: Record<string, string>): void {
 }
 
 async function verify(build: string, { origin, pin, telegram }: Production): Promise<void> {
-  console.log(`Waiting for production to answer with build ${build}…`);
+  console.log(`Waiting for production to serve build ${build}…`);
   await waitForBuild(origin, build);
   await verifyStation(origin, build, pin);
   console.log(`Build ${build} answers at ${origin.origin}; dashboard and operator sign-in verified.`);

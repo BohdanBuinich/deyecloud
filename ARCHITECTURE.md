@@ -112,6 +112,7 @@ The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)
 - **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station names it in `X-App-Build` on every `/api` answer and in every `sync`. The page reads it before the rest of a message, so a changed format cannot hide it ([`version.ts`](src/client/app/version.ts)).
 - **Update screen.** A page that sees another build gives way to a screen with one button, **Refresh**, and closes its live link: an outdated page is never used. The button waits until the service worker has stored the new version, then reloads. A failed download is reported, and the button works again.
 - **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the saved app only when the network fails, answers with a server error or takes over 3 s. An app opened online is therefore the current one. A new worker takes over as soon as it has stored its files.
+- **Missing files.** After a deploy a page can ask for a file before it has reached every Cloudflare location. The Worker answers 404 with `no-store`, never the page, so no browser keeps a wrong copy under a file's name. `npm run deploy` waits until the page and its files are served.
 - **Unknown API paths** answer 404 before the session check, so an outdated page never takes a removed endpoint for a lost session.
 
 ## Browser reports

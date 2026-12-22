@@ -22,7 +22,7 @@ export class AppServer {
 
   async start(): Promise<void> {
     this.build = (await fetch(`${PREVIEW_URL}/api/ping`)).headers.get(BUILD_HEADER) ?? "";
-    this.entry = /src="\/assets\/([^"]+\.js)"/.exec(await (await fetch(PREVIEW_URL)).text())?.[1] ?? "";
+    this.entry = /src="\/static\/([^"]+\.js)"/.exec(await (await fetch(PREVIEW_URL)).text())?.[1] ?? "";
     if (!this.build || !this.entry) throw new Error("The built app names no build or no entry file");
     this.server = createServer((req, res) => { this.answer(req, res); });
     this.server.on("upgrade", (_req, socket) => socket.destroy()); // the page falls back to HTTP

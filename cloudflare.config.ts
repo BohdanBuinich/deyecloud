@@ -46,7 +46,8 @@ export default defineConfig(({ mode }) => ({
     entrypoint: "./src/worker/index.ts",
     ...runtime,
     observability: { enabled: true },
-    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
+    // A path without a file reaches the Worker, which tells pages from missing files.
+    assets: { notFoundHandling: "none", runWorkerFirst: ["/api/*"] },
     exports: {
       default: exports.worker(),
       Station: exports.durableObject({ storage: "sqlite" }),

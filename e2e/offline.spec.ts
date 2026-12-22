@@ -37,3 +37,14 @@ test("opens the saved app when the server errs or does not answer in 3 s", async
   await opens(page, "/");
   expect(server.asked).toEqual(["/", "/"]);
 });
+
+test("a missing file is not found, never a page kept under its name", async ({ request }) => {
+  const missing = await request.get(`${server.origin}/static/missing.js`);
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()["cache-control"]).toBe("no-store");
+  for (const path of ["/", "/history", "/inverter"]) {
+    const page = await request.get(server.origin + path);
+    expect(page.status()).toBe(200);
+    expect(page.headers()["content-security-policy"]).toContain("script-src 'self' 'sha256-");
+  }
+});
