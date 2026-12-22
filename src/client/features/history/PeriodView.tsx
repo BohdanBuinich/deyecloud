@@ -1,25 +1,17 @@
-import { getMonth, getYear } from "../../api/endpoints";
+import type { MonthRow, YearRow } from "../../../shared/contract";
 import { PeriodChart } from "../../charts/PeriodChart";
 import { share } from "../../domain/format";
-import { longestOutages, monthSummary, periodKey, yearSummary } from "../../domain/period";
+import { longestOutages, monthSummary, yearSummary } from "../../domain/period";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import { useLoad } from "../../hooks/useLoad";
 import { Duration, Meter, SplitBar, Tile, Value } from "../../ui/Measure";
-import { Empty, FailedCard, LoadingCard } from "../../ui/States";
+import { Empty } from "../../ui/States";
 
-type SummaryPeriod = "month" | "year";
+export type PeriodData = { kind: "month"; date: string; points: MonthRow[] } | { kind: "year"; date: string; points: YearRow[] };
 
-async function loadPeriod(kind: SummaryPeriod, date: string) {
-  if (kind === "month") return { kind, points: (await getMonth(date)).points };
-  return { kind, points: (await getYear(date)).points };
-}
-
-export function PeriodView({ kind, date, currentDay, live, rate }: { kind: "month" | "year"; date: string; currentDay: string; live: boolean; rate: number | null }) {
+export function PeriodView({ data, currentDay, rate }: { data: PeriodData; currentDay: string; rate: number | null }) {
   const { t: msg, locale, format: { k0, money, tariff } } = useI18n();
-  const { data, error, reload } = useLoad(`${kind}:${periodKey(kind, date)}`, () => loadPeriod(kind, date), { everyMs: live ? 10 * 60_000 : 0 });
-  if (!data) return error ? <FailedCard retry={reload} /> : <LoadingCard height={360} />;
-
+  const { kind, date } = data;
   const a = data.kind === "month"
     ? monthSummary(date, data.points, currentDay, locale)
     : yearSummary(date, data.points, currentDay, locale);

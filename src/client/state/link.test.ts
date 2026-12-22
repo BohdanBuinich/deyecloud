@@ -53,7 +53,7 @@ describe("StationLink: first data", () => {
     expect(link.status.value?.reading?.soc).toBe(50);
     last().receive(sync(status(60)));
     expect(link.status.value?.reading?.soc).toBe(60);
-    expect(link.conn.value).toBe("live");
+    expect(link.contact.value).toBe("ok");
   });
 
   it("names the day and newest sample it holds when it connects", () => {
@@ -79,7 +79,7 @@ describe("StationLink: first data", () => {
     const { link, events, last } = setup();
     last().receive({ t: "sync", build: BUILD, serverTime: "soon", status: status(60) });
     expect(link.status.value).toBeNull();
-    expect(link.conn.value).toBe("connecting");
+    expect(link.contact.value).toBe("checking");
     expect(events).toContainEqual({ k: "invalid", via: "ws", path: "serverTime" });
   });
 });
@@ -118,7 +118,7 @@ describe("StationLink: failures", () => {
     const { link, deps, sockets, events } = setup(null, () => Promise.resolve(sync(status(70))));
     for (let i = 0; i < 3; i++) { sockets.at(-1)!.drop(); await vi.advanceTimersByTimeAsync(4000); }
     expect(events).toContainEqual(expect.objectContaining({ k: "mode", mode: "polling" }));
-    expect(link.conn.value).toBe("polling");
+    expect(link.contact.value).toBe("ok");
     const calls = deps.fetchSync.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(deps.fetchSync.mock.calls.length).toBe(calls + 1);
@@ -126,7 +126,7 @@ describe("StationLink: failures", () => {
     await vi.advanceTimersByTimeAsync(240_000);
     expect(sockets.length).toBe(opened + 1);
     sockets.at(-1)!.receive(sync(status(71)));
-    expect(link.conn.value).toBe("live");
+    expect(link.contact.value).toBe("ok");
     expect(events).toContainEqual(expect.objectContaining({ k: "mode", mode: "live" }));
   });
 
@@ -134,9 +134,9 @@ describe("StationLink: failures", () => {
     const { link, sockets, last } = setup();
     last().receive(sync(status(60)));
     last().drop();
-    expect(link.conn.value).toBe("connecting");
     await vi.advanceTimersByTimeAsync(1000);
     expect(sockets).toHaveLength(2);
+    expect(link.contact.value).toBe("ok");
   });
 
   it("drops a socket that does not answer a ping within 8 s", async () => {
@@ -192,6 +192,58 @@ describe("StationLink: visibility and refresh", () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it("says nothing about the connection after a while in the background until the station answers", async () => {
+    const { link, last } = setup();
+    last().receive(sync(status(60)));
+    link.hide();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    link.show();
+    expect(link.contact.value).toBe("checking");
+    last().receive(sync(status(61)));
+    expect(link.contact.value).toBe("ok");
+  });
+
+  it("has nothing to do when shown without having been hidden, as on every page load", () => {
+    const { link, last } = setup();
+    last().receive(sync(status(60)));
+    link.show();
+    expect(link.contact.value).toBe("ok");
+    expect(last().sent).toEqual([]);
+  });
+
+  it("asks over HTTP at once when it comes back to a connection that was lost", async () => {
+    const { link, deps, last } = setup();
+    last().drop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(link.contact.value).toBe("lost");
+    link.hide();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const asked = deps.fetchSync.mock.calls.length;
+    link.show();
+    expect(link.contact.value).toBe("checking");
+    expect(deps.fetchSync.mock.calls.length).toBe(asked + 1);
+  });
+
+  it("does not take a request cut off in the background for a failed try", async () => {
+    const fails: (() => void)[] = [];
+    const { link, last } = setup(null, () => new Promise((_, reject) => { fails.push(() => reject(new Error("suspended"))); }));
+    last().drop();
+    link.hide();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    link.show();
+    fails[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(link.contact.value).toBe("checking");
+  });
+
+  it("tells whoever pressed retry when the try is over", async () => {
+    const { link, last } = setup();
+    last().drop();
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(link.retryNow()).resolves.toBeUndefined();
+    expect(link.contact.value).toBe("lost");
+  });
+
   it("pings and asks for news when shown with a live socket", () => {
     const { link, last } = setup({ status: status(50), day: day(T) });
     last().receive(sync(status(60)));
@@ -222,6 +274,6 @@ describe("StationLink: visibility and refresh", () => {
   it("refreshes over HTTP without a live socket", async () => {
     const { link } = setup(null, () => Promise.resolve(sync(status(60))));
     await expect(link.refresh()).resolves.toBe("new");
-    expect(link.conn.value).toBe("polling");
+    expect(link.contact.value).toBe("ok");
   });
 });

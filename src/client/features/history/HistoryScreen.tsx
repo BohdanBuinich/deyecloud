@@ -1,17 +1,31 @@
-import { useState } from "preact/hooks";
-import { getDay, getSettings } from "../../api/endpoints";
+/* Recorded days, months and years. The period on screen stays until the chosen one is ready. */
+import { useMemo, useState } from "preact/hooks";
+import { getDay, getMonth, getSettings, getYear } from "../../api/endpoints";
 import type { Day } from "../../../shared/contract";
 import { dayOf } from "../../domain/format";
 import { periodKey, shiftPeriod, type Period } from "../../domain/period";
 import { useI18n } from "../../i18n/useI18n";
 import { role } from "../../state/session";
 import { Segmented, Stepper } from "../../ui/Controls";
+import { useOutgoing } from "../../hooks/useOutgoing";
 import { useLoad } from "../../hooks/useLoad";
-import { FailedCard, LoadingCard } from "../../ui/States";
+import { PeriodPlaceholder } from "../../ui/Placeholder";
+import { FailedCard } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";
-import { PeriodView } from "./PeriodView";
+import { PeriodView, type PeriodData } from "./PeriodView";
 
 const PERIODS = ["day", "month", "year"] as const;
+const RELOAD_CURRENT_MS = 10 * 60_000;
+
+type Shown = PeriodData | { kind: "day"; date: string; day: Day };
+
+async function loadPeriod(kind: Period, date: string): Promise<Shown> {
+  switch (kind) {
+    case "day": return { kind, date, day: await getDay(date) };
+    case "month": return { kind, date, points: (await getMonth(date)).points };
+    case "year": return { kind, date, points: (await getYear(date)).points };
+  }
+}
 
 export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day | null }) {
   const { t: msg, format: { dayLabelWeek, monthLabel } } = useI18n();
@@ -24,6 +38,12 @@ export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day
   const date = selectedDate ?? currentDay;
   const currentKey = periodKey(period, currentDay);
   const current = periodKey(period, date) === currentKey;
+  // Today is already here: the live link keeps it.
+  const today = period === "day" && current && liveDay?.date === date ? liveDay : null;
+  const { data, failed, reload } = useLoad(`${period}:${periodKey(period, date)}`, today ? null : () => loadPeriod(period, date),
+    { everyMs: current && period !== "day" ? RELOAD_CURRENT_MS : 0 });
+  const wanted = useMemo<Shown | undefined>(() => (today ? { kind: "day", date, day: today } : data), [today, date, data]);
+  const { shown, outgoing } = useOutgoing(wanted, failed);
   const title = period === "day" ? dayLabelWeek(date) : period === "month" ? monthLabel(date) : date.slice(0, 4);
 
   function step(by: -1 | 1) {
@@ -38,19 +58,11 @@ export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day
         <Stepper title={title} prevLabel={msg("period.previous")} nextLabel={msg("period.next")} canNext={!current}
           onPrev={() => step(-1)} onNext={() => step(1)} />
       </header>
-      <div className="history-content">
-        {period === "day"
-          ? <DayView date={date} now={now} live={current} liveDay={liveDay} />
-          : <PeriodView kind={period} date={date} currentDay={currentDay} live={current} rate={settings?.rate ?? null} />}
+      <div className="history-content" data-outgoing={outgoing} aria-busy={!wanted && !failed}>
+        {!shown ? (failed ? <FailedCard retry={reload} /> : <PeriodPlaceholder />)
+          : shown.kind === "day" ? <DayActivity day={shown.day} now={now} history live={shown.date === currentDay} />
+          : <PeriodView data={shown} currentDay={currentDay} rate={settings?.rate ?? null} />}
       </div>
     </div>
   );
-}
-
-function DayView({ date, now, live, liveDay }: { date: string; now: number; live: boolean; liveDay: Day | null }) {
-  const sharedDay = live && liveDay?.date === date ? liveDay : null;
-  const { data, error, reload } = useLoad(`day:${date}`, sharedDay ? null : () => getDay(date));
-  const day = sharedDay ?? data;
-  if (!day) return error ? <FailedCard retry={reload} /> : <LoadingCard height={360} />;
-  return <DayActivity day={day} now={now} history live={live} />;
 }

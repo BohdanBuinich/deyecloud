@@ -10,7 +10,9 @@ import type { MessageId } from "../../i18n/catalog";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
 import { KeyValues } from "../../ui/Measure";
-import { Empty, Failed, Skeleton } from "../../ui/States";
+import { Bone, Placeholder } from "../../ui/Placeholder";
+import { Empty, Failed } from "../../ui/States";
+import { useOutgoing } from "../../hooks/useOutgoing";
 import { useLoad } from "../../hooks/useLoad";
 
 type Metric = {
@@ -26,13 +28,14 @@ const METRICS: Metric[] = [
 const KEYS = [...METRICS.flatMap((metric) => metric.key ? [metric.key] : GRID_PHASES.map(voltageKey)), "Temperature- Battery"];
 const RANGES = [[1, "trend.lastDay"], [7, "trend.lastWeek"], [30, "trend.lastMonth"]] as const;
 
-export function TrendsTab({ sn, refreshVersion = 0 }: { sn: string; refreshVersion?: number }) {
+export function TrendsTab({ sn, now, refreshVersion = 0 }: { sn: string; now: number; refreshVersion?: number }) {
   const { t: msg, format: { k0, k1 } } = useI18n();
-  const [days, setDays] = useState<number>(1);
+  const [range, setRange] = useState<number>(1);
   const [id, setId] = useState<Metric["id"]>("soc");
   const [visiblePhases, setVisiblePhases] = useState<readonly GridPhase[]>(GRID_PHASES);
-  const { data, error, reload } = useLoad(`trend:${sn}:${days}`, () => getDeviceHistory(sn, days, KEYS),
-    { everyMs: days === 1 ? 10 * 60_000 : 0, version: refreshVersion });
+  const { data: wanted, failed, reload } = useLoad(`trend:${sn}:${range}`, () => getDeviceHistory(sn, range, KEYS),
+    { everyMs: range === 1 ? 10 * 60_000 : 0, version: refreshVersion });
+  const { shown: data, outgoing } = useOutgoing(wanted, failed), days = data?.days ?? range;
   const m = METRICS.find((x) => x.id === id)!;
   const name = msg(m.name), unit = m.unit === "volts" ? msg("unit.v") : m.unit;
   const s = (key: string) => data?.series[key];
@@ -57,7 +60,7 @@ export function TrendsTab({ sn, refreshVersion = 0 }: { sn: string; refreshVersi
       <Card className="span-all" title={name}>
         <div className="chart-controls">
           <Segmented label={msg("trend.metric")} options={METRICS.map((x) => [x.id, x.wide ? <><span className="label-wide">{msg(x.wide)}</span><span className="label-narrow">{msg(x.chip)}</span></> : msg(x.chip)] as const)} value={id} onChange={setId} className="is-quiet" />
-          <Segmented label={msg("common.period")} options={RANGES.map(([days, label]) => [days, msg(label)] as const)} value={days} onChange={setDays} className="is-quiet" />
+          <Segmented label={msg("common.period")} options={RANGES.map(([days, label]) => [days, msg(label)] as const)} value={range} onChange={setRange} className="is-quiet" />
         </div>
         {m.id === "grid" && (
           <div className="trend-phase-controls" role="group" aria-label={msg("trend.phaseFilter")}>
@@ -68,11 +71,11 @@ export function TrendsTab({ sn, refreshVersion = 0 }: { sn: string; refreshVersi
             ))}
           </div>
         )}
-        {!data ? (error ? <Failed retry={reload} /> : <Skeleton height={260} />) : (
-          m.id === "grid" && !visiblePhases.length ? <Empty>{msg("trend.selectPhase")}</Empty>
-            : <TrendChart name={name} unit={unit} timeWindow={data} traces={traces}
+        {!data ? (failed ? <Failed retry={reload} /> : <Placeholder><Bone height={260} /></Placeholder>) : (
+          <div data-outgoing={outgoing}>{m.id === "grid" && !visiblePhases.length ? <Empty>{msg("trend.selectPhase")}</Empty>
+            : <TrendChart name={name} unit={unit} timeWindow={data} now={now} traces={traces}
                 fmt={(v) => (m.decimals ? k1 : k0).format(v)} days={days} range={m.range} offBelow={m.offBelow}
-                interval={stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })} />
+                interval={stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })} />}</div>
         )}
       </Card>
       {summary && (

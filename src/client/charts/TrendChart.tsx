@@ -31,16 +31,16 @@ function plotTrace(values: (number | null)[], x: (i: number) => number, y: (valu
 }
 
 /** The selected interval: one large value, or one per phase. */
-function TrendReadout({ time, unit, fmt, multi, readings, badge }: {
-  time: number; unit: string; fmt: (v: number) => string; multi: boolean;
+function TrendReadout({ when, time, unit, fmt, multi, readings, badge }: {
+  when: string; time: number; unit: string; fmt: (v: number) => string; multi: boolean;
   readings: { phase?: GridPhase; value: number | null }[]; badge: ComponentChildren;
 }) {
-  const { t: msg, format: { whenText } } = useI18n();
+  const { t: msg } = useI18n();
   const single = readings.at(0)?.value ?? null;
   return (
     <div className="trend-readout">
       <div className="readout-top">
-        <time className="readout-title num" dateTime={new Date(time * 1000).toISOString()}>{whenText(time)}</time>
+        <time className="readout-title num" dateTime={new Date(time * 1000).toISOString()}>{when}</time>
         {badge}
       </div>
       {multi ? (
@@ -62,13 +62,14 @@ function TrendReadout({ time, unit, fmt, multi, readings, badge }: {
   );
 }
 
-export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, offBelow, interval }: {
-  name: string; unit: string; timeWindow: TrendWindow; traces: TrendTrace[]; fmt: (v: number) => string; days: number;
+export function TrendChart({ name, unit, timeWindow, now, traces, fmt, days, range, offBelow, interval }: {
+  name: string; unit: string; timeWindow: TrendWindow; now: number; traces: TrendTrace[]; fmt: (v: number) => string; days: number;
   range?: [number, number];
   offBelow?: number;
   interval: string;
 }) {
   const { t: msg, format: { axisN, dayShort, whenText } } = useI18n();
+  const when = (time: number) => whenText(time, dayOf(now));
   const plot = usePlot(38);
   const { box, w, x0, x1, roomy } = plot;
   const gapId = useId();
@@ -103,7 +104,7 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
     const belowGrid = offBelow != null && values.length === GRID_PHASES.length && values.every((value) => value != null && value < offBelow)
       ? msg("trend.allPhasesBelow", { threshold: axisN.format(offBelow), unit }) : undefined;
     if (belowGrid) readings.push(belowGrid);
-    return { time, text: `${whenText(time)}. ${readings.join(". ")}.`, belowGrid, dotY: !multi && values[0] != null ? y(values[0]) : null };
+    return { time, text: `${when(time)}. ${readings.join(". ")}.`, belowGrid, dotY: !multi && values[0] != null ? y(values[0]) : null };
   });
 
   const divisions = roomy ? 6 : 3;
@@ -122,7 +123,7 @@ export function TrendChart({ name, unit, timeWindow, traces, fmt, days, range, o
           const { time, values } = timeline[i];
           const { belowGrid } = slots[i];
           return (
-            <TrendReadout time={time} unit={unit} fmt={fmt} multi={multi} readings={shown.map(({ index, phase }) => ({ phase, value: values[index] }))}
+            <TrendReadout when={when(time)} time={time} unit={unit} fmt={fmt} multi={multi} readings={shown.map(({ index, phase }) => ({ phase, value: values[index] }))}
               badge={belowGrid ? <Pill icon="pylonOff" tone="batt">{belowGrid}</Pill> : i === latest && <Pill>{msg("trend.latestInterval")}</Pill>} />
           );
         }}

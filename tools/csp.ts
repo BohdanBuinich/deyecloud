@@ -1,6 +1,6 @@
 /* The page's Content-Security-Policy, written into the built `_headers` after the build:
-   scripts only from the app's origin, plus the inline theme script by its hash, so a
-   change to that script changes the policy with it. */
+   scripts only from the app's origin, plus the page's inline scripts by their hashes, so
+   a change to one changes the policy with it. */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

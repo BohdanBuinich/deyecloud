@@ -53,7 +53,7 @@ describe("what the Now screen says", () => {
 
   it("does not draw zero consumption or claim a grid supply without readings", () => {
     const s = { ...nowState(base(), now), gridOn: null, gridW: null, battW: null, loadW: null };
-    const html = renderToStaticMarkup(createElement(PowerFlow, { s }));
+    const html = renderToStaticMarkup(createElement(PowerFlow, { s, checking: false }));
     expect(html).toContain("Стан мережі невідомий");
     expect(html).not.toContain("0,0 кВт");
     expect(html).not.toContain("Мережа живить будинок");

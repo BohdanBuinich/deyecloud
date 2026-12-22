@@ -12,13 +12,16 @@
      reconnects, or checks the open socket and asks for what it missed.
 
    Everything outside it is injected, so it is tested in Node with fake timers. */
-import { batch, signal } from "@preact/signals";
+import { batch, signal, type Signal } from "@preact/signals";
 import * as v from "valibot";
 import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type Status } from "../../shared/contract";
 import type { ReportEvent } from "../app/report";
 import type { ServerClock } from "./clock";
 
-export type Conn = "connecting" | "live" | "polling" | "offline";
+/** What the page knows about reaching the station. checking: it has not answered since the
+ *  page opened, or came back after a while in the background · ok: it answered · lost: the
+ *  last try failed. A dropped socket alone changes nothing: the next try tells. */
+export type Contact = "checking" | "ok" | "lost";
 export type RefreshResult = "new" | "same" | "failed";
 export interface Saved { status: Status; day: Day | null }
 
@@ -53,27 +56,32 @@ const NamesBuild = v.object({ build: v.string() });
 type Timer = "sync" | "retry" | "poll" | "ping" | "pong" | "hidden";
 
 export class StationLink {
-  readonly status = signal<Status | null>(null);
-  readonly day = signal<Day | null>(null);
-  /** live: socket healthy · polling: HTTP answered while the socket is down ·
-   *  offline: the last attempt failed · connecting: no answer yet. */
-  readonly conn = signal<Conn>("connecting");
+  readonly status: Signal<Status | null>;
+  readonly day: Signal<Day | null>;
+  readonly contact = signal<Contact>("checking");
 
   private socket: SocketLike | null = null;
   private socketLive = false;
   private fails = 0;
   private polling = false;
-  private hidden = false;
+  /** When the page went to the background; null while it is shown. */
+  private hiddenAt: number | null = null;
   private paused = false;
   private stopped = true;
   private fetching: Promise<boolean> | null = null;
   private startedAt = 0;
-  private hadCache = false;
+  private readonly hadCache: boolean;
   private reportedFirst = false;
   private waiters: ((ok: boolean) => void)[] = [];
   private readonly timers = new Map<Timer, ReturnType<typeof setTimeout>>();
 
-  constructor(private readonly deps: LinkDeps) {}
+  /** The saved data is there before the first paint. */
+  constructor(private readonly deps: LinkDeps) {
+    const saved = deps.load();
+    this.hadCache = saved != null;
+    this.status = signal(saved?.status ?? null);
+    this.day = signal(saved?.day ?? null);
+  }
 
   /** What the page holds of the station's day, for the station to send the rest. */
   holding(): Holding {
@@ -85,11 +93,6 @@ export class StationLink {
     if (!this.stopped) return;
     this.stopped = false;
     this.startedAt = this.deps.elapsedNow();
-    const saved = this.deps.load();
-    if (saved) {
-      this.hadCache = true;
-      batch(() => { this.status.value = saved.status; this.day.value = saved.day; });
-    }
     this.connect();
   }
 
@@ -101,7 +104,7 @@ export class StationLink {
 
   /** The page went to the background. */
   hide(): void {
-    this.hidden = true;
+    this.hiddenAt = Date.now();
     this.clear("pong");
     this.clear("hidden");
     this.timers.set("hidden", setTimeout(() => {
@@ -112,15 +115,24 @@ export class StationLink {
     }, HIDDEN_CLOSE_MS));
   }
 
-  /** The page is visible again. */
+  /** The page is visible again. A page that was never hidden has nothing to catch up on. */
   show(): void {
-    this.hidden = false;
+    if (this.hiddenAt == null) return;
+    const away = Date.now() - this.hiddenAt;
+    this.hiddenAt = null;
     this.clear("hidden");
+    if (away >= HIDDEN_CLOSE_MS) {
+      // What is on screen may be old by now, and a request from before says nothing about
+      // the connection there is now.
+      this.fetching = null;
+      if (this.contact.value === "lost") void this.fetchHttp();
+      this.contact.value = "checking";
+    }
     const ws = this.socket;
     if (this.paused || !ws) {
       // Closed in the background, or waiting to retry: try now rather than after the wait.
       this.paused = false;
-      this.resumeNow();
+      void this.resumeNow();
       return;
     }
     if (this.socketLive && ws.readyState === OPEN) {
@@ -133,13 +145,12 @@ export class StationLink {
    *  within 8 s rather than at the next heartbeat, up to 33 s later. */
   check(): void {
     const ws = this.socket;
-    if (!this.hidden && ws && this.socketLive && ws.readyState === OPEN) this.ping(ws);
+    if (this.hiddenAt == null && ws && this.socketLive && ws.readyState === OPEN) this.ping(ws);
   }
 
-  /** The network came back, or the person asked to try now. */
-  retryNow(): void {
-    if (this.stopped || this.paused) return;
-    this.resumeNow();
+  /** The network came back, or the person asked: try now rather than after the wait. */
+  async retryNow(): Promise<void> {
+    if (!this.stopped && !this.paused) await this.resumeNow();
   }
 
   /** Asks for news now; tells whether a newer reading arrived. */
@@ -162,11 +173,11 @@ export class StationLink {
     });
   }
 
-  private resumeNow() {
+  private async resumeNow() {
     this.clear("retry");
     if (!this.socket) this.connect();
-    if (this.polling || this.conn.value === "offline") void this.fetchHttp();
     if (this.polling) this.schedulePoll();
+    if (this.polling || this.contact.value === "lost") await this.fetchHttp();
   }
 
   private connect() {
@@ -197,6 +208,7 @@ export class StationLink {
       this.clear("sync");
       this.becameLive(ws);
     }
+    this.contact.value = "ok";
     if (out === "resync") this.askResync(ws);
     this.settle(true);
   }
@@ -232,9 +244,8 @@ export class StationLink {
       this.clear("poll");
       this.deps.report({ k: "mode", mode: "live", t: this.elapsed() });
     }
-    this.conn.value = "live";
     this.clear("ping");
-    this.timers.set("ping", setInterval(() => { if (!this.hidden) this.ping(ws); }, PING_EVERY_MS));
+    this.timers.set("ping", setInterval(() => { if (this.hiddenAt == null) this.ping(ws); }, PING_EVERY_MS));
   }
 
   private ping(ws: SocketLike) {
@@ -254,7 +265,6 @@ export class StationLink {
     this.deps.report({ k: "ws", t: this.elapsed(), code, n: this.fails, live: wasLive });
     if (wasLive) {
       // A drop after a healthy session (a deploy, a network switch): reconnect quietly.
-      this.conn.value = "connecting";
       this.timers.set("retry", setTimeout(() => this.connect(), RETRY_MS[0]));
       return;
     }
@@ -292,22 +302,23 @@ export class StationLink {
   /** One HTTP sync (a second, whole one when the first could not be applied); resolves
    *  whether the station answered. */
   private fetchHttp(): Promise<boolean> {
+    if (this.fetching) return this.fetching;
     const once = async (holding: Holding) => {
       const out = this.receive(await this.deps.fetchSync(holding), "http");
       if (out === "invalid") throw new Error("invalid answer");
       return out;
     };
-    this.fetching ??= once(this.holding())
+    const mine: Promise<boolean> = once(this.holding())
       .then((out) => (out === "resync" ? once({ date: null, after: null }) : out))
-      .then(() => {
-        if (!this.socketLive && !this.stopped) this.conn.value = "polling";
-        return true;
-      }, () => {
-        if (!this.socketLive && !this.stopped) this.conn.value = "offline";
-        return false;
-      })
-      .finally(() => { this.fetching = null; });
-    return this.fetching;
+      .then(() => true, () => false)
+      .then((ok) => {
+        if (this.fetching !== mine) return ok;
+        this.fetching = null;
+        if (!this.socketLive && !this.stopped) this.contact.value = ok ? "ok" : "lost";
+        return ok;
+      });
+    this.fetching = mine;
+    return mine;
   }
 
   private settle(ok: boolean) {

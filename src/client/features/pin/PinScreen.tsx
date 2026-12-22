@@ -18,7 +18,8 @@ const ERRORS: Record<LoginError, MessageId> = {
   operator_not_configured: "auth.notConfigured",
 };
 
-export function PinScreen({ onDone }: { onDone: () => void }) {
+/** `onTry` is called when a PIN is sent: time to fetch the screen behind it. */
+export function PinScreen({ onTry, onDone }: { onTry: () => void; onDone: () => void }) {
   const { t: msg } = useI18n();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,6 +37,7 @@ export function PinScreen({ onDone }: { onDone: () => void }) {
   const submit = async () => {
     if (disabled || pin.length < MIN) return;
     setBusy(true); setError(null);
+    onTry();
     try {
       const r = await postLogin(pin);
       if (r?.ok) { onDone(); return; }

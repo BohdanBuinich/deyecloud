@@ -55,9 +55,9 @@ function PhaseTable({ title, phases, columns = ALL_COLUMNS, notes, reverseLabel,
   );
 }
 
-export function PhasesTab({ model }: { model: InverterModel }) {
+export function PhasesTab({ model, offline }: { model: InverterModel; offline: boolean }) {
   const { t: msg, format: { k2, k1, kw } } = useI18n();
-  if (!model.live) return <Card><Empty icon="offline">{msg("phase.stale")}</Empty></Card>;
+  if (offline) return <Card><Empty icon="offline">{msg("phase.stale")}</Empty></Card>;
   const { grid, load, output } = model;
   const hasReadings = (phases: Phase[]) => phases.some(({ v, a, w }) => v != null || a != null || w != null);
   const total = (watts: number | null) => watts == null ? null : msg("phase.total", { power: kw.format(watts / 1000) });

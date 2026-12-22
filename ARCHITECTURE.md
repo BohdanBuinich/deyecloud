@@ -101,7 +101,9 @@ The wire format lives in [`src/shared/contract/`](src/shared/contract/) and is v
 It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status?date=…&after=…` returns the same `sync` over plain HTTP.
 
 The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)) keeps the status and today in signals and needs no session:
-- **First paint.** It shows the data saved on the device at once.
+- **First paint.** The data saved on the device is read before the first paint, so a returning page starts with what it last knew; the saved day only while it is still today. The server's clock is saved with it, so the age of a reading is right even offline. Until the station answers, an old reading is shown with its date and time ("Power was on"). `contact` says what is known about reaching the station: `checking` at the start and after a minute or more in the background, then `ok` or `lost`. The page says the server cannot be reached only when it is `lost`.
+- **Splash.** `index.html` draws a splash over the main page. [`splash.ts`](src/client/app/splash.ts) removes it once the station has answered, after 0.8 s at the earliest and 2.5 s at the latest. When the app's own files do not load, a script in `index.html` shows a message with another try instead.
+- **Loading.** Every other wait follows the same rules ([`Placeholder.tsx`](src/client/ui/Placeholder.tsx), [`useLoad.ts`](src/client/hooks/useLoad.ts)): a screen opened again starts with what it had, the period on screen stays until the next one is ready ([`useOutgoing.ts`](src/client/hooks/useOutgoing.ts)), and placeholders take the content's places and appear only after 0.3 s. Signing out empties what screens have loaded, and an answer still on its way is dropped.
 - **Socket.** It opens the socket, which must bring a `sync` within 5 s. Each `sync` is validated; the server's time sets the page's clock.
 - **Falling back to HTTP.** A socket that fails first fetches `/api/status` and retries after 1, 2, then 4 s. After three failures in a row the page polls `/api/status` every minute and tries the socket every 5 minutes.
 - **Heartbeat.** A live socket is pinged every 25 s while visible and dropped if nothing comes back within 8 s.
@@ -152,8 +154,8 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`), when to alert about them (`alerts.ts`) and Telegram delivery (`outbox.ts`). |
 | [`src/worker/deye/`](src/worker/deye/) | Deye client: transport, pauses, login, and one module each for the station, the inverter and the history. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
-| [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, the server's clock, the operator role. |
-| [`src/client/app/`](src/client/app/) | The page itself: routes, device storage, page events, service worker, version check, browser reports. |
+| [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, what screens have loaded, the server's clock, the operator role. |
+| [`src/client/app/`](src/client/app/) | The page itself: the splash, routes, device storage, page events, service worker, version check, browser reports. |
 | [`src/client/domain/`](src/client/domain/) | Screen models without UI: now, a day, forecast, inverter, diagnostics. |
 | [`src/client/features/`](src/client/features/) | One folder per screen, and the bar around them (`shell/`). |
 | [`src/client/charts/`](src/client/charts/), [`ui/`](src/client/ui/), [`hooks/`](src/client/hooks/) | Charts on one shared frame, common components, hooks. |
@@ -184,7 +186,7 @@ The status carries the battery capacity, the charge the inverter shuts down at (
 - **ui** (`*.ui.test.tsx`): components in happy-dom with Testing Library, answering `fetch` with fixtures.
 - **worker** (`*.worker.test.ts`): the real Worker and station object in the Workers runtime ([`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/)), with every outbound request answered by the mock Deye. They cover the sockets, the HTTP API, sessions, the PIN guard and the Telegram webhook.
 
-`npm run e2e` runs [Playwright](https://playwright.dev) in the installed Chrome ([`e2e/`](e2e/)). The dev server with the mock Deye and an empty in-memory station covers the live socket and its HTTP fallback, a returning page asking only for what it lacks, History, operator sign-in, the settings dialog and the language switch. The built app covers the service worker: pages from the network, and the saved app without one.
+`npm run e2e` runs [Playwright](https://playwright.dev) in the installed Chrome ([`e2e/`](e2e/)). The dev server with the mock Deye and an empty in-memory station covers the live socket and its HTTP fallback, a returning page asking only for what it lacks, History, operator sign-in, the settings dialog and the language switch. The built app covers what is on screen frame by frame while it opens, the update screen, and the service worker: pages from the network, and the saved app without one.
 
 ## Page delivery
 

@@ -27,3 +27,4 @@
 @import "./components/pin.css" layer(components);
 @import "./components/toast.css" layer(components);
 @import "./components/update.css" layer(components);
+@import "./components/splash.css" layer(components);

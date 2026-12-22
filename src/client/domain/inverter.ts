@@ -24,7 +24,6 @@ export interface InverterModel {
   model: string;               // "Three-phase hybrid inverter"
   ratedW: number | null;
   collectedAt: number;
-  live: boolean;               // reporting, and the snapshot is fresh
   alarmsKnown: boolean;
   grid: { on: boolean | null; hz: number | null; totalW: number | null; phases: Phase[]; importToday: number | null; importTotal: number | null };
   load: { totalW: number | null; loadShare: number | null; phases: Phase[]; imbalancePct: number | null; today: number | null; total: number | null };
@@ -44,7 +43,18 @@ const ABC = ["A", "B", "C"];
 const OUT_V = ["ACVoltageRUA", "ACVoltageSVB", "ACVoltageTWC"];
 const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];
 
-export function readInverter(dev: DeviceSnapshot, now: number, locale: AppLocale = APP_LOCALE): InverterModel {
+/** live: reporting, with a fresh snapshot · checking: the snapshot was fresh when it came and
+ *  has only grown old since, and a newer one is on its way · offline: not reporting. */
+export type Reporting = "live" | "checking" | "offline";
+
+export function reporting(dev: DeviceSnapshot, now: number, { at, loading, failed }: { at?: number; loading: boolean; failed: boolean }): Reporting {
+  if (dev.availability?.status === "offline") return "offline";
+  const freshAt = (time: number) => time - dev.collectionTime < STALE_AFTER_S;
+  if (freshAt(now)) return "live";
+  return loading && !failed && at != null && freshAt(at) ? "checking" : "offline";
+}
+
+export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE): InverterModel {
   const r = readMeasures(dev.dataList);
   const gridPhases = PH.map((i): Phase => ({ name: name(i), v: r(`GridVoltageL${i}`), a: r(`GridCurrentL${i}`), w: pick(r, `GridPowerL${i}`, `ExternalCT${i}Power`) }));
   const volts = gridPhases.map((p) => p.v).filter((v): v is number => v != null);
@@ -59,7 +69,6 @@ export function readInverter(dev: DeviceSnapshot, now: number, locale: AppLocale
     model: inverterType(dev.type, locale),
     ratedW,
     collectedAt: dev.collectionTime,
-    live: dev.availability?.status !== "offline" && now - dev.collectionTime < STALE_AFTER_S,
     alarmsKnown: dev.alarms != null,
     grid: {
       on: volts.length ? volts.some((v) => v >= GRID_ON_V) : null,

@@ -10,7 +10,7 @@ import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
   const language = selectLocale(env.VITE_APP_LOCALE);
-  const shell = localized(shellCatalog, language).app;
+  const { app: shell, notOpened } = localized(shellCatalog, language);
   const { name, description } = shell;
   // Home-screen label; a building-specific one stays in an ignored .env.local.
   const shortName = env.VITE_APP_SHORT_NAME?.trim() || shell.shortName;
@@ -43,9 +43,10 @@ export default defineConfig(({ mode }) => {
         name: "app-language",
         transformIndexHtml: {
           order: "pre",
-          handler: (html) => html.replace("%APP_LANGUAGE%", language)
-            .replace("%APP_SHORT_NAME%", shortName)
-            .replace("%APP_NAME%", name),
+          handler: (html) => Object.entries({
+            APP_LANGUAGE: language, APP_SHORT_NAME: shortName, APP_NAME: name,
+            NOT_OPENED_TITLE: notOpened.title, NOT_OPENED_TEXT: notOpened.text, NOT_OPENED_RETRY: notOpened.retry,
+          }).reduce((page, [key, text]) => page.replaceAll(`%${key}%`, text), html),
         },
       },
       precompiledMessages(MESSAGE_TABLES),

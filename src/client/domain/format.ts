@@ -1,4 +1,3 @@
-import { serverClock } from "../state/clock";
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
 import { addDays, dayAt, hourSlots, selectSiteTimeZone, siteParts } from "../../shared/siteTime";
 
@@ -59,11 +58,13 @@ function createFormat(locale: AppLocale) {
     monthLabel: (day: string) => capital(monthYear(dayDate(day))),
     monthName: (m: number) => capital(monthLong(Date.UTC(2000, m - 1, 1))),
     monthShort: (m: number) => monthAbbr(Date.UTC(2000, m - 1, 1)).replace(/\.$/, ""),
-    relDay: (day: string) => day === today() ? capital(relative.format(0, "day"))
-      : day === addDays(today(), -1) ? capital(relative.format(-1, "day")) : dayLabel(day),
-    whenText: (ts: number, referenceDay = today()) => {
+    /** "Today", "Yesterday" or the date. */
+    relDay: (day: string, currentDay: string) => day === currentDay ? capital(relative.format(0, "day"))
+      : day === addDays(currentDay, -1) ? capital(relative.format(-1, "day")) : dayLabel(day),
+    /** The clock time, with the date on any other day than `currentDay`. */
+    whenText: (ts: number, currentDay: string) => {
       const day = dayOf(ts);
-      return day === referenceDay ? hhmm(ts) : `${dayLabel(day)}, ${hhmm(ts)}`;
+      return day === currentDay ? hhmm(ts) : `${dayLabel(day)}, ${hhmm(ts)}`;
     },
   };
 }
@@ -80,7 +81,6 @@ export const share = (value: number | null | undefined, max: number | null | und
 export const hhmm = (ts: number) => siteParts(ts, TZ).time.slice(0, 5);
 /** Station-local day of a timestamp: "2026-12-19". */
 export const dayOf = (ts: number) => dayAt(ts, TZ);
-export const today = () => dayOf(serverClock.now());
 export const shiftDay = addDays;
 
 const ymd = (day: string) => day.split("-").map(Number) as [number, number, number];

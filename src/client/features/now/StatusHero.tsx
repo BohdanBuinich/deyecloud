@@ -1,92 +1,83 @@
-/* The answer first: is there power, since when, and how long the battery lasts. */
-import type { ComponentChildren } from "preact";
-import { useId } from "preact/hooks";
+/* The answer first: is there power, since when, and how long the battery lasts. A reading
+   that is not current is always dated, and never worded as if it were. */
+import { dayOf } from "../../domain/format";
 import type { NowState } from "../../domain/now";
-import { dayOf, hhmm } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
-import { Icon, type IconName } from "../../ui/Icon";
-import { Ring } from "../../ui/Ring";
-import { Skeleton } from "../../ui/States";
+import type { Contact } from "../../state/link";
+import { Icon } from "../../ui/Icon";
+import { RetryButton } from "../../ui/States";
 import { BatteryForecast, Fact } from "./BatteryForecast";
+import { ChargeRing, Hero, HeroPlaceholder } from "./Hero";
 
-function ChargeRing({ soc, caption, dim }: { soc: number | null; caption: string; dim?: boolean }) {
-  const { t: msg } = useI18n();
-  const pct = soc == null ? null : Math.round(soc);
-  return (
-    <div className={`ring${dim ? " is-dim" : ""}`} role="img" aria-label={pct == null ? msg("now.unknownCharge") : msg("now.charge", { charge: pct })}>
-      <Ring percent={pct} size={124} radius={52} />
-      <div className="ring-label" aria-hidden="true">
-        <strong className={`num${pct != null && pct >= 100 ? " is-3" : ""}`}>{pct != null ? <>{pct}<small>%</small></> : "—"}</strong>
-        <span>{caption}</span>
-      </div>
-    </div>
-  );
+interface Shown { s: NowState; now: number }
+
+const gridIcon = (s: NowState) => (s.gridOn === false ? "pylonOff" : "pylon");
+
+function useWhen({ s, now }: Shown): string {
+  const { format: { whenText } } = useI18n();
+  return s.observedAt == null ? "—" : whenText(s.observedAt, dayOf(now));
 }
 
-/** Why there is nothing to show yet: still connecting, or no answer at all. */
-export type Pending = "connecting" | "offline" | null;
-
-function Hero({ tone, icon, title, subtitle, busy, children }: {
-  tone: NowState["tone"]; icon: IconName; title: string; subtitle?: ComponentChildren;
-  busy?: boolean; children: ComponentChildren;
-}) {
-  const id = useId();
+/** What was last known, while the page asks for news. */
+function CheckingHero({ s, now }: Shown) {
+  const { t: msg, format: { dur } } = useI18n();
+  const time = useWhen({ s, now });
   return (
-    <section className="hero" data-tone={tone} aria-labelledby={id} aria-busy={busy}>
-      <header className="hero-head">
-        <span className="hero-icon"><Icon name={icon} /></span>
-        <div>
-          <h2 className="hero-title" id={id}>{title}</h2>
-          {subtitle && <p className="hero-sub">{subtitle}</p>}
-        </div>
-      </header>
-      {children}
-    </section>
-  );
-}
-
-export function StatusHero({ s, now, pending, onRetry }: { s: NowState; now: number; pending: Pending; onRetry: () => void }) {
-  const { t: msg, format: { whenText, dur } } = useI18n();
-  if (s.kind === "empty") {
-    const offline = pending === "offline";
-    const [title, sub] = offline ? ["now.offline", "now.serverUnavailable"] as const
-      : pending === "connecting" ? ["now.connecting", "now.connectingSub"] as const
-      : ["now.waiting", "now.firstReading"] as const;
-    return (
-      <Hero tone="stale" icon={offline ? "offline" : "clock"} title={msg(title)} subtitle={msg(sub)} busy={!offline}>
-        {offline
-          ? <p className="hero-note"><button type="button" className="btn-link" onClick={onRetry}><Icon name="refresh" />{msg("now.retryNow")}</button></p>
-          : <Skeleton height={124} />}
-      </Hero>
-    );
-  }
-
-  const at = s.observedAt != null ? hhmm(s.observedAt) : "—";
-  if (s.kind === "stale") {
-    return (
-      <Hero tone="stale" icon="offline" title={msg("now.offline")} subtitle={<>{msg("now.lastPrefix")}<b>{at}</b></>}>
-        <div className="hero-body">
-          <ChargeRing soc={s.soc} caption={msg("common.atTime", { time: at })} dim />
-          <Fact label={msg("now.currentGrid")} value={msg("now.unknown")} note={s.gridOn == null ? undefined : msg(s.gridOn ? "now.gridWasOn" : "now.gridWasOff", { time: at })} />
-        </div>
-        <p className="hero-note"><Icon name="refresh" /><span>{msg("now.retryWhenInverterOnline")}</span></p>
-      </Hero>
-    );
-  }
-
-  const title = s.gridOn == null ? "now.unknownGrid" : s.gridOn ? "now.gridOn" : "now.gridOff";
-  const subtitle = s.since == null ? undefined : msg("now.since", {
-    time: whenText(s.since, dayOf(now)), duration: dur((now - s.since) / 60),
-  });
-  return (
-    <Hero tone={s.tone} icon={s.gridOn === false ? "pylonOff" : "pylon"} title={msg(title)} subtitle={subtitle}>
+    <Hero tone="stale" icon={gridIcon(s)} title={msg(s.gridOn == null ? "now.wasUnknown" : s.gridOn ? "now.wasOn" : "now.wasOff")}
+      subtitle={msg("common.updating", { time })}>
       <div className="hero-body">
-        <ChargeRing soc={s.soc} caption={msg("chart.charge")} />
+        <ChargeRing soc={s.soc} old />
+        {s.observedAt != null && <Fact label={msg("now.lastData")} value={`${dur((now - s.observedAt) / 60)}${msg("app.ago")}`} />}
+      </div>
+    </Hero>
+  );
+}
+
+/** The inverter has stopped reporting. */
+function StaleHero({ s, now }: Shown) {
+  const { t: msg } = useI18n();
+  const time = useWhen({ s, now });
+  return (
+    <Hero tone="stale" icon="offline" title={msg("now.offline")} subtitle={<>{msg("now.lastPrefix")}<b>{time}</b></>}>
+      <div className="hero-body">
+        <ChargeRing soc={s.soc} old />
+        <Fact label={msg("now.currentGrid")} value={msg("now.unknown")} note={s.gridOn == null ? undefined : msg(s.gridOn ? "now.gridWasOn" : "now.gridWasOff")} />
+      </div>
+      <p className="hero-note"><Icon name="refresh" /><span>{msg("now.retryWhenInverterOnline")}</span></p>
+    </Hero>
+  );
+}
+
+function LiveHero({ s, now }: Shown) {
+  const { t: msg, format: { whenText, dur } } = useI18n();
+  const { empty } = s.forecast;
+  return (
+    <Hero tone={s.tone} icon={gridIcon(s)} title={msg(s.gridOn == null ? "now.unknownGrid" : s.gridOn ? "now.gridOn" : "now.gridOff")}
+      subtitle={s.since == null ? undefined : msg("now.since", { time: whenText(s.since, dayOf(now)), duration: dur((now - s.since) / 60) })}>
+      <div className="hero-body">
+        <ChargeRing soc={s.soc} />
         <BatteryForecast status={s} now={now} />
       </div>
       {s.tone === "low" && (
-        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {s.forecast.empty && !s.forecast.empty.from.beyond ? msg("now.lowChargeEta", { duration: dur(s.forecast.empty.from.hours * 60) }) : msg("now.saveEnergy")}</span></p>
+        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {empty && !empty.from.beyond ? msg("now.lowChargeEta", { duration: dur(empty.from.hours * 60) }) : msg("now.saveEnergy")}</span></p>
       )}
     </Hero>
   );
+}
+
+export function StatusHero({ s, now, contact, onRetry }: Shown & { contact: Contact; onRetry: () => Promise<unknown> }) {
+  const { t: msg } = useI18n();
+  switch (s.kind) {
+    case "live": return <LiveHero s={s} now={now} />;
+    case "stale": return contact === "checking" ? <CheckingHero s={s} now={now} /> : <StaleHero s={s} now={now} />;
+    case "empty": switch (contact) {
+      case "checking": return <HeroPlaceholder />;
+      case "ok": return <Hero tone="stale" icon="clock" title={msg("now.waiting")} subtitle={msg("now.firstReading")} />;
+      case "lost": return (
+        <Hero tone="stale" icon="offline" title={msg("now.offline")} subtitle={msg("now.serverUnavailable")}>
+          <p className="hero-note"><RetryButton label={msg("now.retryNow")} retry={onRetry} /></p>
+        </Hero>
+      );
+    }
+  }
 }

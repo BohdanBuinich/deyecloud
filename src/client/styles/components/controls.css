@@ -8,7 +8,7 @@
   padding: 0 var(--s-6);
   border: 0; border-radius: var(--r-md);
   background: var(--ink); color: var(--bg);
-  font-weight: 650; font-size: var(--text-md);
+  font-weight: 650; font-size: var(--text-md); text-decoration: none;
   transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .btn:active:not(:disabled) { transform: scale(.98); }

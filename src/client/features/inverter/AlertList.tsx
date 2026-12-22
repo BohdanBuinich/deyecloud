@@ -1,5 +1,6 @@
 /* Inverter alerts: the overview card and one expandable row. */
 import { isActiveAlert, type AlertItem } from "../../domain/alerts";
+import { dayOf } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
@@ -10,7 +11,7 @@ const TONE = { fault: "low", warn: "batt", info: "accent", done: "stale" } as co
 
 function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean }) {
   const { t: msg, format: { dur, whenText } } = useI18n();
-  const when = a.start == null ? null : msg("alarm.started", { time: whenText(a.start), duration: dur((now - a.start) / 60) });
+  const when = a.start == null ? null : msg("alarm.started", { time: whenText(a.start, dayOf(now)), duration: dur((now - a.start) / 60) });
   const row = <>
     <span className="alert-icon"><Icon name={a.sev === "info" ? "info" : a.sev === "done" ? "check" : "alert"} /></span>
     <span className="alert-text">
@@ -33,7 +34,7 @@ function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean 
   </li>;
 }
 
-export function AlertsCard({ live, alarmsKnown, alerts, ended, now, openLog }: { live: boolean; alarmsKnown: boolean; alerts: AlertItem[]; ended: number; now: number; openLog: () => void }) {
+export function AlertsCard({ offline, alarmsKnown, alerts, ended, now, openLog }: { offline: boolean; alarmsKnown: boolean; alerts: AlertItem[]; ended: number; now: number; openLog: () => void }) {
   const { t: msg } = useI18n();
   const faults = alerts.some((a) => a.sev === "fault");
   const active = alerts.filter(isActiveAlert).length;
@@ -48,7 +49,7 @@ export function AlertsCard({ live, alarmsKnown, alerts, ended, now, openLog }: {
   );
   return (
     <Card title={msg("common.alerts")} aside={count || undefined}>
-      {!live ? <Empty icon="offline">{msg("alarm.stale")}</Empty>
+      {offline ? <Empty icon="offline">{msg("alarm.stale")}</Empty>
         : alerts.length ? <ul className="alerts">{alerts.map((a, i) => <AlertRow key={a.id} a={a} now={now} open={i === 0} />)}</ul>
         : alarmsKnown && (
           <div className="all-clear">
@@ -56,8 +57,8 @@ export function AlertsCard({ live, alarmsKnown, alerts, ended, now, openLog }: {
             <div><b>{msg("alarm.noneActive")}</b></div>
           </div>
         )}
-      {live && !alarmsKnown && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
-      {live && link}
+      {!offline && !alarmsKnown && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
+      {!offline && link}
     </Card>
   );
 }

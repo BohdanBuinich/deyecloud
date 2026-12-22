@@ -1,12 +1,22 @@
 /* Loading, failure, empty and attention states. */
 
-.skeleton {
-  inline-size: 100%;
-  border-radius: var(--r-md);
-  background: linear-gradient(90deg, var(--surface-2) 25%, var(--track) 50%, var(--surface-2) 75%) 0 0 / 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
-@keyframes shimmer { to { background-position: -200% 0; } }
+/* Hidden for a moment first: most answers come sooner, and then nothing flashes. */
+.placeholder { display: grid; gap: var(--s-4); animation: placeholder-in var(--t-base) .3s var(--ease) both; }
+@keyframes placeholder-in { from { opacity: 0; } }
+.bone { display: block; border-radius: var(--r-md); background: var(--bone, var(--surface-2)); animation: breathe 1.8s ease-in-out infinite alternate; }
+.bone[data-round="true"] { border-radius: 50%; }
+@keyframes breathe { to { opacity: .55; } }
+.hero-head .bone { --bone: var(--surface); }
+
+/* About as high as a day's chart with its scale and legend. */
+.bone-chart { display: block; block-size: 408px; }
+@container (min-width: 560px) { .bone-chart { block-size: 484px; } }
+.placeholder.is-rows { padding-block: var(--s-2); }
+.placeholder.is-hero { gap: var(--s-6); }
+
+/* Content of the period or range before, until the chosen one is ready. */
+[data-outgoing] { transition: opacity var(--t-base) var(--ease); }
+[data-outgoing="true"] { opacity: .45; transition-delay: .3s; }
 
 .state { display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-6) var(--s-2); text-align: center; color: var(--ink-2); }
 .state > .i { inline-size: 28px; block-size: 28px; color: var(--ink-3); }

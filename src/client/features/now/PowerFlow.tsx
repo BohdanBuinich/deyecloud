@@ -6,6 +6,7 @@ import { batteryFlow, FLOW_W } from "../../../shared/power";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
+import { Bone, Placeholder } from "../../ui/Placeholder";
 import { SvgIcon, type IconName } from "../../ui/Icon";
 
 type FlowTone = "ok" | "batt" | "low";
@@ -37,9 +38,10 @@ function Amount({ x, y, w, tone }: { x: number; y: number; w: number; tone: Flow
   return <text className="amount" data-tone={tone} x={x} y={y}>{kw.format(Math.abs(w) / 1000)}{msg("flow.kwSuffix")}</text>;
 }
 
-export function PowerFlow({ s }: { s: NowState }) {
+/** Without a current reading, the same diagram has no flows or numbers. */
+export function PowerFlow({ s, checking }: { s: NowState; checking: boolean }) {
   const { t: msg, format: { kwText } } = useI18n();
-  if (s.kind !== "live") return null;
+  const live = s.kind === "live";
   const gridW = s.gridOn === false ? 0 : Math.max(0, s.gridW ?? 0);
   const battW = s.battW ?? 0, loadW = s.loadW;
   const flow = batteryFlow(battW), importing = gridW > FLOW_W;
@@ -66,15 +68,15 @@ export function PowerFlow({ s }: { s: NowState }) {
         <Wire d="M174 92 H232" w={loadW ?? 0} tone={homeTone} />
         <circle className="hub" cx="162" cy="92" r="12" />
         <SvgIcon name="inverter" x={153} y={83} size={18} />
-        <Node x={48} y={42} r={26} icon={s.gridOn === false ? "pylonOff" : "pylon"} on={importing} tone="ok" label={msg("common.grid")} sub={s.gridOn === false ? msg("flow.noVoltage") : undefined} />
-        <Node x={48} y={142} r={26} icon={s.tone === "low" ? "batteryLow" : "battery"} on={battOn} tone={battTone} label={msg("common.battery")} sub={s.soc != null ? `${Math.round(s.soc)}%` : undefined} />
+        <Node x={48} y={42} r={26} icon={live && s.gridOn === false ? "pylonOff" : "pylon"} on={importing} tone="ok" label={msg("common.grid")} sub={live && s.gridOn === false ? msg("flow.noVoltage") : undefined} />
+        <Node x={48} y={142} r={26} icon={s.tone === "low" ? "batteryLow" : "battery"} on={battOn} tone={battTone} label={msg("common.battery")} sub={live && s.soc != null ? `${Math.round(s.soc)}%` : undefined} />
         <Node x={270} y={92} r={34} icon="building" on={(loadW ?? 0) > FLOW_W} tone={homeTone} label={msg("flow.building")} />
         {importing && <Amount x={114} y={30} w={gridW} tone="ok" />}
         {battOn && <Amount x={114} y={164} w={battW} tone={battTone} />}
         {loadW != null && <Amount x={270} y={161} w={loadW} tone={homeTone} />}
       </svg>
-      <p className="flow-caption">{caption}</p>
-      <p className="sr">{spoken}</p>
+      {live ? <><p className="flow-caption">{caption}</p><p className="sr">{spoken}</p></>
+        : <div className="flow-caption">{checking ? <Placeholder silent><Bone width="70%" height="1.5em" /></Placeholder> : msg("flow.noReadings")}</div>}
     </Card>
   );
 }

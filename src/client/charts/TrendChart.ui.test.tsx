@@ -16,7 +16,7 @@ describe("TrendChart gaps", () => {
     ];
     expect(trendTimeline(timeWindow, [points]).map(({ values }) => values[0])).toEqual([0, null, null, 38, 39]);
 
-    render(<TrendChart name="Температура" unit="°C" timeWindow={timeWindow} traces={[{ points }]} fmt={String} days={1} interval="15 хв" />);
+    render(<TrendChart name="Температура" unit="°C" timeWindow={timeWindow} now={timeWindow.to} traces={[{ points }]} fmt={String} days={1} interval="15 хв" />);
     const slider = screen.getByRole("slider");
     expect(slider.getAttribute("aria-valuenow")).toBe("4");
     expect(slider.querySelectorAll(".trend-gap")).toHaveLength(1);
@@ -37,7 +37,7 @@ describe("TrendChart gaps", () => {
       { phase: "L2" as const, points: [point(0, 230), point(1, 0), point(2, 230)] },
       { phase: "L3" as const, points: [point(0, 230), point(1, 0)] },
     ];
-    const props = { name: "Мережа", unit: "В", timeWindow, fmt: String, days: 1, offBelow: 150, interval: "15 хв" };
+    const props = { name: "Мережа", unit: "В", timeWindow, now: timeWindow.to, fmt: String, days: 1, offBelow: 150, interval: "15 хв" };
     const { rerender } = render(<TrendChart {...props} traces={traces} />);
     const slider = screen.getByRole("slider");
     fireEvent.keyDown(slider, { key: "Home" });

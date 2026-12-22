@@ -1,7 +1,7 @@
 /* Browser tests in the installed Chrome: `npm run e2e`. The screens run on the dev server
-   with the mock Deye (mock/) and an empty station kept in memory; the service worker runs
-   on the built app, against the same mock. Both need .dev.vars (placeholders are fine: the Deye values
-   go to the mock). */
+   with the mock Deye (mock/) and an empty station kept in memory; the opening of
+   the app, updates and the service worker run on the built app, against the same mock. Both
+   need .dev.vars (placeholders are fine: the Deye values go to the mock). */
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5198, PREVIEW_PORT = 5199;

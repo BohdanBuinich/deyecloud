@@ -25,9 +25,9 @@ function Vital({ icon, label, value, visual, note }: { icon: IconName; label: st
   );
 }
 
-function Vitals({ model }: { model: InverterModel }) {
+function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) {
   const { t: msg, format: { axisN, k2, kw, k0 } } = useI18n();
-  if (!model.live) return <Empty icon="offline">{msg("inverter.stale")}</Empty>;
+  if (offline) return <Empty icon="offline">{msg("inverter.stale")}</Empty>;
   const { grid, battery, inverterTempC: temperature } = model;
   const mode = battery.w == null ? null : batteryFlow(battery.w);
   const temperatureState = temperature == null ? null : HEAT[heat(temperature)];
@@ -56,15 +56,15 @@ function Vitals({ model }: { model: InverterModel }) {
   );
 }
 
-export function OverviewTab({ model, alerts, resolvedCount, now, openLog }: {
-  model: InverterModel; alerts: AlertItem[]; resolvedCount: number; now: number; openLog: () => void;
+export function OverviewTab({ model, offline, alerts, resolvedCount, now, openLog }: {
+  model: InverterModel; offline: boolean; alerts: AlertItem[]; resolvedCount: number; now: number; openLog: () => void;
 }) {
   const { t: msg, format: { kwh, measurement } } = useI18n();
   const energy = (value: number | null) => value == null ? "—" : kwh(value);
   return (
     <>
-      <Card title={msg("common.now")} className="span-all"><Vitals model={model} /></Card>
-      <AlertsCard live={model.live} alarmsKnown={model.alarmsKnown} alerts={alerts} ended={resolvedCount} now={now} openLog={openLog} />
+      <Card title={msg("common.now")} className="span-all"><Vitals model={model} offline={offline} /></Card>
+      <AlertsCard offline={offline} alarmsKnown={model.alarmsKnown} alerts={alerts} ended={resolvedCount} now={now} openLog={openLog} />
       <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")}>
         <KeyValues rows={[
           { k: msg("common.used"), v: energy(model.load.today) },

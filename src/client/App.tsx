@@ -1,5 +1,5 @@
-/* The app: the bar, and one of three screens; or only the update screen when this page is outdated. Building data never waits for a session;
-   only the Inverter screen asks for one. */
+/* The app: the bar, and one of three screens; or only the update screen when this page is
+   outdated. Building data never waits for a session; only the Inverter screen asks for one. */
 import { useEffect } from "preact/hooks";
 import { postLogout } from "./api/endpoints";
 import { TABS, useRoute } from "./app/router";
@@ -25,10 +25,12 @@ function Dashboard() {
   const now = useNow();
   const [tab, go] = useRoute();
   useEffect(startStation, []);
+  // An operator is likely to open their screen: have it ready.
+  useEffect(() => { if (role.value === "operator") InverterScreen.preload(); }, []);
 
-  const status = station.status.value, day = station.day.value, conn = station.conn.value;
+  const status = station.status.value, day = station.day.value, contact = station.contact.value;
   const state = nowState(status, now);
-  const offline = conn === "offline";
+  const offline = contact === "lost";
   const name = useBuildingName(status);
   const label = msg(TABS.find(({ id }) => id === tab)!.label);
   useEffect(() => { document.title = `${label} · ${name}`; }, [label, name]);
@@ -48,10 +50,9 @@ function Dashboard() {
 
   function screen() {
     switch (tab) {
-      case "now": return <NowScreen s={state} now={now} day={day} onRetry={() => station.retryNow()}
-        pending={status ? null : conn === "offline" || conn === "connecting" ? conn : null} />;
+      case "now": return <NowScreen s={state} now={now} day={day} contact={contact} onRetry={() => station.retryNow()} />;
       case "history": return <HistoryScreen now={now} today={day} />;
-      case "inverter": return role.value === "operator" ? <InverterScreen now={now} onLogout={() => void signOut()} /> : <PinScreen onDone={signedIn} />;
+      case "inverter": return role.value === "operator" ? <InverterScreen now={now} onLogout={() => void signOut()} /> : <PinScreen onTry={InverterScreen.preload} onDone={signedIn} />;
     }
   }
 

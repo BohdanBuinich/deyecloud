@@ -7,9 +7,11 @@ import { ApiError } from "../../api/http";
 import type { MessageId } from "../../i18n/catalog";
 import { useI18n } from "../../i18n/useI18n";
 import { useLoad } from "../../hooks/useLoad";
+import { keeper } from "../../state/loaded";
 import { Icon } from "../../ui/Icon";
 import { Sheet } from "../../ui/Sheet";
-import { Failed, Skeleton } from "../../ui/States";
+import { RowsPlaceholder } from "../../ui/Placeholder";
+import { Failed } from "../../ui/States";
 import { toast } from "../../ui/Toast";
 
 type FieldKey = keyof Settings;
@@ -39,11 +41,12 @@ interface SettingsActions { measuredCap: number | null; onClose: () => void; }
 
 export function SettingsSheet(props: SettingsActions) {
   const { t: msg } = useI18n();
-  const { data, error, reload } = useLoad("settings", getSettings);
+  const { data, failed, loading, reload } = useLoad("settings", getSettings);
   return (
     <Sheet title={msg("common.settings")} onClose={props.onClose}>
-      {data ? <SettingsForm initial={data} {...props} />
-        : error ? <Failed text={msg("settings.loadFailed")} retry={reload} /> : <Skeleton height={280} />}
+      {/* The form is filled once, so it waits for the current values. */}
+      {loading && !failed ? <RowsPlaceholder rows={8} />
+        : failed || !data ? <Failed text={msg("settings.loadFailed")} retry={reload} /> : <SettingsForm initial={data} {...props} />}
     </Sheet>
   );
 }
@@ -68,7 +71,8 @@ function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { ini
     if (!checked.success || !dirty || saving) return;
     setSaving(true);
     try {
-      await saveSettings(checked.output);
+      const keep = keeper();
+      keep("settings", await saveSettings(checked.output)); // History shows the cost at once
       toast("settings.saved");
       onClose();
     } catch (error) {

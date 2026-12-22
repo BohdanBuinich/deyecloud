@@ -1,4 +1,5 @@
-/* The update screen: one card in the middle of an otherwise empty page. */
+/* One card in the middle of an otherwise empty page: the update screen, and index.html
+   when the app did not open. */
 .update {
   min-block-size: 100dvh;
   display: grid; place-items: center;
@@ -30,5 +31,5 @@
 .update h1 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; text-wrap: balance; }
 .update p { font-size: var(--text-md); line-height: 1.45; color: var(--ink-2); text-wrap: balance; }
 .update .btn { inline-size: 100%; margin-block-start: var(--s-3); background: var(--accent); color: var(--surface); }
-.update .btn:disabled { opacity: .7; }
+.update .btn[aria-disabled="true"] { opacity: .7; }
 .update .update-error { min-block-size: 1.45em; color: var(--low); font-weight: 600; }

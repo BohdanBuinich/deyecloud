@@ -6,7 +6,6 @@ import { onPage } from "../app/pageEvents";
 import { report } from "../app/report";
 import { device } from "../app/storage";
 import { seenBuild } from "../app/version";
-import { today } from "../domain/format";
 import { loadSaved, save } from "./cache";
 import { serverClock } from "./clock";
 import { StationLink } from "./link";
@@ -19,8 +18,8 @@ export const station = new StationLink({
     return ws;
   },
   fetchSync: (holding) => get<unknown>(`${STATUS_PATH}${holdingQuery(holding)}`),
-  load: () => loadSaved(device, today()),
-  save: (saved) => save(device, saved),
+  load: () => loadSaved(device, serverClock),
+  save: (saved) => save(device, serverClock, saved),
   onBuild: seenBuild,
   report,
   clock: serverClock,
@@ -32,7 +31,7 @@ export function startStation(): () => void {
   station.start();
   const stops = [
     onPage(["visibilitychange", "pageshow"], () => { if (document.hidden) station.hide(); else station.show(); }),
-    onPage(["online"], () => station.retryNow()),
+    onPage(["online"], () => void station.retryNow()),
     onPage(["offline"], () => station.check()),
   ];
   return () => { for (const stop of stops) stop(); station.stop(); };

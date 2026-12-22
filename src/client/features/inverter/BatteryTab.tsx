@@ -7,7 +7,8 @@ import { Card } from "../../ui/Card";
 import type { Loaded } from "../../hooks/useLoad";
 import { KeyValues, Meter, Value } from "../../ui/Measure";
 import { Ring } from "../../ui/Ring";
-import { Empty, Failed, Skeleton } from "../../ui/States";
+import { RowsPlaceholder } from "../../ui/Placeholder";
+import { Empty, Failed } from "../../ui/States";
 
 type Battery = InverterModel["battery"];
 const formatReading = (value: number | null, format: Intl.NumberFormat) => value == null ? "—" : format.format(value);
@@ -45,7 +46,7 @@ function BatteryStatus({ battery }: { battery: Battery }) {
   );
 }
 
-function BatteryWear({ result: { data: health, error, loading, reload } }: { result: Loaded<BatteryHealth | null> }) {
+function BatteryWear({ result: { data: health, failed, reload } }: { result: Loaded<BatteryHealth | null> }) {
   const { t: msg, format: { k1, k0 } } = useI18n();
   const soh = health?.soh == null ? null : Math.round(health.soh);
   const wear = soh == null ? null : msg(soh >= 90 ? "battery.good" : soh >= 75 ? "battery.wear" : "battery.heavyWear");
@@ -69,7 +70,7 @@ function BatteryWear({ result: { data: health, error, loading, reload } }: { res
           ]} />
           <p className="foot">{msg("battery.estimation")}</p>
         </>
-      ) : error ? <Failed retry={reload} /> : loading ? <Skeleton height={120} /> : <Empty>{msg("battery.noEstimate")}</Empty>}
+      ) : failed ? <Failed retry={reload} /> : health === undefined ? <RowsPlaceholder /> : <Empty>{msg("battery.noEstimate")}</Empty>}
     </Card>
   );
 }
@@ -105,16 +106,16 @@ function BatteryChannels({ battery }: { battery: Battery }) {
   );
 }
 
-export function BatteryTab({ model, health }: { model: InverterModel; health: Loaded<BatteryHealth | null> }) {
+export function BatteryTab({ model, offline, health }: { model: InverterModel; offline: boolean; health: Loaded<BatteryHealth | null> }) {
   const { t: msg, format: { kwh, k0 } } = useI18n();
   const { battery } = model;
   return (
     <>
-      {model.live ? <BatteryStatus battery={battery} />
-        : <Card title={msg("battery.status")}><Empty icon="offline">{msg("battery.stale")}</Empty></Card>}
+      {offline ? <Card title={msg("battery.status")}><Empty icon="offline">{msg("battery.stale")}</Empty></Card>
+        : <BatteryStatus battery={battery} />}
       <BatteryWear result={health} />
-      {model.live && battery.channels.length > 1 && <BatteryChannels battery={battery} />}
-      {model.live && (
+      {!offline && battery.channels.length > 1 && <BatteryChannels battery={battery} />}
+      {!offline && (
         <Card title={msg("battery.counters")} aside={msg("unit.kwh")}>
           <KeyValues rows={[
             { k: msg("battery.chargeToday"), v: battery.chargeToday == null ? "—" : kwh(battery.chargeToday) },

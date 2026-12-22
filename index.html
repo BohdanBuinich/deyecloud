@@ -14,17 +14,41 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta name="googlebot" content="noindex, nofollow" />
     <title>%APP_NAME%</title>
+    <script>
+      /* The saved theme, before anything is drawn. */
+      try { var t = localStorage.getItem("deye_theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
   </head>
   <body>
-    <script>
-      /* Apply the saved theme before the first paint (no flash of the wrong theme). */
-      try { var t = localStorage.getItem("deye_theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
-    </script>
+    <!-- The splash (src/client/app/splash.ts) is part of the page, so it is drawn before any script loads. -->
+    <div id="splash" class="splash" aria-hidden="true">
+      <span class="splash-mark"><svg class="i" viewBox="0 0 24 24"><path pathLength="1" d="M4 20.5V9.2L12 4l8 5.2v11.3" /><path class="splash-bolt" pathLength="1" d="m12.8 9.2-2.6 4h3.6l-2.6 4" /><path pathLength="1" d="M2.5 20.5h19" /></svg></span>
+      <span class="splash-charge"></span>
+    </div>
+    <!-- Shown when the app's own files do not load. -->
+    <div id="not-opened" class="update" role="alert" hidden>
+      <div class="update-card">
+        <h1>%NOT_OPENED_TITLE%</h1>
+        <p>%NOT_OPENED_TEXT%</p>
+        <a class="btn" href="">%NOT_OPENED_RETRY%</a>
+      </div>
+    </div>
     <div id="root"></div>
+    <script>
+      /* The splash belongs to the main page. */
+      if (location.pathname !== "/") document.getElementById("splash").remove();
+      /* A script that is missing, or fails before it has drawn anything, leaves nothing else on screen. */
+      addEventListener("error", function (e) {
+        if ((e.target !== window && e.target.tagName !== "SCRIPT") || document.getElementById("root").hasChildNodes()) return;
+        var splash = document.getElementById("splash");
+        if (splash) splash.remove();
+        document.getElementById("not-opened").hidden = false;
+      }, true);
+    </script>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

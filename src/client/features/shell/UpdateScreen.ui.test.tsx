@@ -9,11 +9,14 @@ it("offers one button, which waits for the download and can be pressed again aft
   let fail = (_: Error) => {};
   vi.mocked(openLatest).mockImplementation(() => new Promise((_, reject) => { fail = reject; }));
   render(<UpdateScreen />);
-  const button = screen.getByRole<HTMLButtonElement>("button");
+  expect(document.activeElement).toBe(screen.getByRole("heading"));
+  const button = screen.getByRole("button");
   fireEvent.click(button);
-  await vi.waitFor(() => expect(button.disabled).toBe(true));
+  await vi.waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
+  fireEvent.click(button);
+  expect(openLatest).toHaveBeenCalledTimes(1);
   fail(new Error("offline"));
-  await vi.waitFor(() => expect(button.disabled).toBe(false));
+  await vi.waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("false"));
   expect(screen.getByRole("status").textContent).not.toBe("");
   fireEvent.click(button);
   expect(openLatest).toHaveBeenCalledTimes(2);

@@ -7,7 +7,8 @@ import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
 import { useLoad } from "../../hooks/useLoad";
 import { Icon, type IconName } from "../../ui/Icon";
-import { Empty, Failed, Skeleton } from "../../ui/States";
+import { RowsPlaceholder } from "../../ui/Placeholder";
+import { Empty, Failed } from "../../ui/States";
 
 export type LogFilter = "all" | "alerts" | "events";
 const FILTERS = [["all", "log.all"], ["alerts", "common.alerts"], ["events", "log.grid"]] as const;
@@ -34,14 +35,15 @@ function groupByDay(entries: LogEntry[]) {
   return days;
 }
 
-export function LogTab({ active, ended, alarmsKnown, initialFilter = "all", refreshVersion = 0 }: {
-  active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean; initialFilter?: LogFilter; refreshVersion?: number;
+export function LogTab({ now, active, ended, alarmsKnown, initialFilter = "all", refreshVersion = 0 }: {
+  now: number; active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean; initialFilter?: LogFilter; refreshVersion?: number;
 }) {
   const { t: msg, format: { dur, relDay, dayLabel, whenText } } = useI18n();
   const [filter, setFilter] = useState<LogFilter>(initialFilter);
+  const currentDay = dayOf(now);
   const showGrid = filter !== "alerts";
   const showAlarms = filter !== "events";
-  const { data, error, reload } = useLoad("events", showGrid ? () => getEvents(7) : null, { everyMs: 5 * 60_000, version: refreshVersion });
+  const { data, failed, reload } = useLoad("events", showGrid ? () => getEvents(7) : null, { everyMs: 5 * 60_000, version: refreshVersion });
   const waitingForGrid = showGrid && !data;
   const unknownAlarms = showAlarms && !alarmsKnown;
 
@@ -73,18 +75,18 @@ export function LogTab({ active, ended, alarmsKnown, initialFilter = "all", refr
     for (const alarm of ended) {
       if (alarm.start == null || alarm.end == null) continue;
       entries.push({ id: `resolved-${alarm.id}`, at: alarm.end, icon: "check", tone: "stale", code: alarm.code, title: alarm.title,
-        detail: msg("log.resolved", { start: whenText(alarm.start), duration: dur((alarm.end - alarm.start) / 60) }) });
+        detail: msg("log.resolved", { start: whenText(alarm.start, currentDay), duration: dur((alarm.end - alarm.start) / 60) }) });
     }
   }
 
   return (
     <Card title={msg("common.log")} className="log-card">
       <Segmented label={msg("log.filter")} options={FILTERS.map(([id, label]) => [id, msg(label)] as const)} value={filter} onChange={setFilter} className="is-quiet" />
-      {waitingForGrid && (error ? <Failed text={msg("log.loadFailed")} retry={reload} /> : <Skeleton height={100} />)}
+      {waitingForGrid && (failed ? <Failed text={msg("log.loadFailed")} retry={reload} /> : <RowsPlaceholder />)}
       {unknownAlarms && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
       {!waitingForGrid && !unknownAlarms && !entries.length && <Empty icon="check">{msg(EMPTY[filter])}</Empty>}
       {[...groupByDay(entries)].map(([day, items]) => {
-        const label = relDay(day);
+        const label = relDay(day, currentDay);
         const date = dayLabel(day);
         return (
           <section key={day} className="log-day">

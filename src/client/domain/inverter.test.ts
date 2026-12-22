@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { DeviceSnapshot } from "../../shared/contract";
 import { OverviewTab } from "../features/inverter/OverviewTab";
 import { PhasesTab } from "../features/inverter/PhasesTab";
-import { readInverter } from "./inverter";
+import { readInverter, reporting } from "./inverter";
 import { formatFor } from "./format";
 import { activeAlerts, splitAlarm } from "./alerts";
 
@@ -13,12 +13,12 @@ const device = (points: Record<string, string>): DeviceSnapshot => ({
   sn: "test", type: "INVERTER", online: true, collectionTime: now - 60,
   dataList: Object.entries(points).map(([key, value]) => ({ key, value, unit: "" })),
 });
-const read = (points: Record<string, string>) => readInverter(device(points), now);
+const read = (points: Record<string, string>) => readInverter(device(points));
 
 it("keeps the battery energy counters without treating their ratio as a diagnostic", () => {
   const dev = device({ TotalChargeEnergy: "118", TotalDischargeEnergy: "81" });
   expect(activeAlerts(dev, "uk")).toEqual([]);
-  expect(readInverter(dev, now).battery).toMatchObject({ chargeTotal: 118, dischargeTotal: 81 });
+  expect(readInverter(dev).battery).toMatchObject({ chargeTotal: 118, dischargeTotal: 81 });
 });
 
 describe("inverter phase readings", () => {
@@ -33,7 +33,7 @@ describe("inverter phase readings", () => {
     expect(m.output.phases[1].w).toBe(-231);
     expect(m.load.phases[2].w).toBe(-75);
     expect(m.load.imbalancePct).toBeNull();
-    const html = renderToStaticMarkup(createElement(PhasesTab, { model: m }));
+    const html = renderToStaticMarkup(createElement(PhasesTab, { model: m, offline: false }));
     expect(html).toContain("-0,23\u00a0кВт");
     expect(html).toContain("мінус — фаза віддає енергію в інвертор");
   });
@@ -46,10 +46,29 @@ describe("inverter phase readings", () => {
 
   it("shows individual readings, including zero and a missing phase, instead of an average", () => {
     const m = read({ GridVoltageL1: "218", GridVoltageL2: "0", GridFrequency: "50.04" });
-    const html = renderToStaticMarkup(createElement(OverviewTab, { model: m, alerts: [], resolvedCount: 0, now, openLog() {} }));
+    const html = renderToStaticMarkup(createElement(OverviewTab, { model: m, offline: false, alerts: [], resolvedCount: 0, now, openLog() {} }));
     expect(html).toMatch(/<dt>L1<\/dt><dd[^>]*>218\u00a0В<\/dd>/);
     expect(html).toMatch(/<dt>L2<\/dt><dd[^>]*>0\u00a0В<\/dd>/);
     expect(html).toMatch(/<dt>L3<\/dt><dd[^>]*>—<\/dd>/);
     expect(html).toContain("Частота: 50,04\u00a0Гц");
+  });
+});
+
+describe("whether the inverter reports", () => {
+  const dev = device({}), taken = dev.collectionTime, later = taken + 3600;
+  const settled = { at: taken + 10, loading: false, failed: false };
+
+  it("is live while its snapshot is fresh, also during a reload", () => {
+    expect(reporting(dev, now, settled)).toBe("live");
+    expect(reporting(dev, now, { ...settled, loading: true })).toBe("live");
+  });
+  it("is being checked when a snapshot that was fresh grew old in the background", () => {
+    expect(reporting(dev, later, { ...settled, loading: true })).toBe("checking");
+  });
+  it("is offline once a try failed, or when the answer was old already", () => {
+    expect(reporting(dev, later, settled)).toBe("offline");
+    expect(reporting(dev, later, { ...settled, loading: true, failed: true })).toBe("offline");
+    expect(reporting(dev, later, { at: later, loading: true, failed: false })).toBe("offline");
+    expect(reporting({ ...dev, availability: { status: "offline" } }, now, settled)).toBe("offline");
   });
 });
