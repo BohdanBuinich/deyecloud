@@ -37,7 +37,7 @@ Use `npm run tail` for logs. The deploy command updates the supplied secrets and
 
 ### Roll back
 
-A release may change the storage, and an older build then finds tables and columns missing. The latest change is migration 6 in [`schema.ts`](src/worker/station/storage/schema.ts), which replaces the table of wrong PINs and drops four unused columns. A build from before it still collects and serves residents on the upgraded storage, but the operator cannot sign in. Fix forward when you can; roll back to restore the public screens.
+A release may change the storage, and an older build then finds tables and columns missing. The latest changes are migrations 6 and 7 in [`schema.ts`](src/worker/station/storage/schema.ts). Migration 6 replaces the table of wrong PINs and drops four unused columns; 7 only adds storage for pauses in calling Deye. A build from before them still collects and serves residents on the upgraded storage, but the operator cannot sign in. Fix forward when you can; roll back to restore the public screens.
 
 1. `npx cf workers deployments list --worker deyecloud-building` lists recent deployments and their version ids.
 2. `npx cf workers deployments create --worker deyecloud-building --strategy percentage --versions '[{"version_id":"<previous id>","percentage":100}]'` sends all traffic back to that version.

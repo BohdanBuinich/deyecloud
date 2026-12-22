@@ -26,7 +26,7 @@ The Worker sends `/api/*`, including the WebSocket upgrade, to the station named
 
 Every minute the alarm re-arms itself first, so an error never stops collection. Then it:
 
-1. reads `station/latest` and `device/latest`; the device inventory is cached for an hour, the alarm list and today's energy totals for five minutes, and inverter history is stored every fifteen minutes;
+1. reads the inverter (`device/latest`), and `station/latest` only when the inverter's reading is missing, incomplete or over five minutes old; the device list is cached for an hour, the alarm list and today's energy totals for five minutes, and inverter history is stored every fifteen minutes;
 2. stores the reading, today's totals, the inverter snapshot and collection health in one transaction; a reading with a stale timestamp only marks the station frozen;
 3. rebuilds grid state (on or off mains) from the new sample;
 4. schedules a gap refill when the previous sample is more than 12 minutes old;
@@ -34,19 +34,28 @@ Every minute the alarm re-arms itself first, so an error never stops collection.
 6. assesses collection health (collection failing, Deye login on hold, frozen readings) and queues and sends Telegram alerts, also after a failed collection;
 7. pushes a `tick` to open dashboards.
 
-The adapter normalizes offset-bearing timestamps and Unix seconds or milliseconds to Unix seconds. For power and charge it uses inverter readings when available and station readings as a fallback; sources more than five minutes apart are not combined. Missing power stays `null`; a measured zero stays zero.
+Each power and charge value comes from the inverter, else from the station; sources more than five minutes apart are not combined. Missing power stays `null`; a measured zero stays zero.
 
 Grid presence uses the highest reported phase voltage, above 150 V, when available; otherwise power flow can provide evidence in a backup-only installation. A sample holds its state for at most ten minutes; longer gaps are unknown time, not outages.
 
 | Deye endpoint | Purpose |
 | --- | --- |
-| `POST /account/token` | Obtain a bearer token. The password is sent hashed. Failed sign-ins back off from 60 s to 6 h. |
-| `POST /station/latest` | The station's current measurements. |
+| `POST /account/token` | Obtain a bearer token, good for 60 days. The password is sent hashed. Refused sign-ins back off from 60 s to 6 h. |
+| `POST /station/latest` | The station's current measurements, to fill in for the inverter's. |
 | `POST /station/history` | Intraday frames (granularity 1) and daily energy totals for a day or a month (granularity 2). |
 | `POST /station/device` | The station's devices. |
 | `POST /device/latest` | Inverter measurements, at most ten serial numbers per call. |
 | `POST /station/alertList` | The inverter's alarms. |
 | `POST /config/battery` | Battery reserve settings, when the application has access. |
+
+### Calls to Deye
+
+[`src/worker/deye/`](src/worker/deye/) follows Deye's [API reference](https://developer.deyecloud.com/api) and [best practices](https://developer.deyecloud.com/best-practices). Every answer is read by a schema of its documented fields; a call answers or throws one of three errors:
+- **`DeyeRefusal`**: Deye understood the call and declines it. Only the codes about the token (`2101017`, `2101019`) lead to a new login; the other `2101…` codes are about the call.
+- **`DeyeUnavailable`**: no connection, a server error, HTTP 429, or a page instead of JSON.
+- **`DeyeHold`**: the call was not made. After failures in a row a path is left alone for 1, 2, 4, then 5 minutes. HTTP 429 stops every path, for up to 15 minutes or as long as `Retry-After` says. The pauses are stored in `deye_pauses`.
+
+Deye plans a base quota of about 100,000 requests a month and 60 a minute per application. The station makes about 61,000 a month: the inverter every minute (43,200), alarms and today's totals every five minutes (17,280), and the hourly and daily calls. Each collection logs its count as `tick.deyeRequests`; the [usage page](https://developer.deyecloud.com/usage) shows Deye's own.
 
 ## Jobs
 
@@ -73,7 +82,8 @@ All tables live in the object's SQLite database and are created by ordered migra
 | `device_samples`, `device` | Inverter history (180 days), the latest snapshot, battery channels seen, battery settings. |
 | `reading`, `health`, `live_status` | The latest building reading; collection health and caches; the status pages are sent. |
 | `jobs` | Periodic work. |
-| `deye_auth`, `auth`, `pin_failures`, `settings` | Deye token and sign-in backoff; session epoch; wrong PINs, each with its time and hashed client; operator settings. |
+| `deye_pauses` | Deye paths left alone after failures. |
+| `deye_auth`, `auth`, `pin_failures`, `settings` | Deye token, sign-in backoff and relay use; session epoch; wrong PINs, each with its time and hashed client; operator settings. |
 | `alert_state`, `alert_outbox` | Alert baselines and the collection problems already reported; pending and recent Telegram deliveries (kept 180 days). |
 
 The database is bound to its station and time zone; a mismatch fails every request. Imports fill gaps without replacing stored readings and rebuild grid state from the earliest imported sample.
@@ -128,7 +138,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | --- | --- |
 | [`src/worker/index.ts`](src/worker/index.ts) | Worker: routing, cron watchdog, exports `Station`. |
 | [`src/worker/station/Station.ts`](src/worker/station/Station.ts) | The Durable Object shell: storage, alarm, WebSockets. |
-| [`src/worker/station/collection/`](src/worker/station/collection/) | One collection cycle (`collector.ts`): reading Deye and storing the answer (`reading.ts`), combining its sources (`observation.ts`). |
+| [`src/worker/station/collection/`](src/worker/station/collection/) | One collection cycle (`collector.ts`): asking Deye (`fetch.ts`), combining its sources (`observation.ts`), storing the result (`store.ts`). |
 | [`src/worker/station/storage/`](src/worker/station/storage/) | The SQL interface, the schema and its migrations, and the only writers of `samples` and `daily`. |
 | [`src/worker/station/grid/`](src/worker/station/grid/) | Whether mains is there: stored spans and outage minutes (`spans.ts`), the state now (`power.ts`), losses and returns (`events.ts`). |
 | [`src/worker/station/device/`](src/worker/station/device/) | The inverter: latest snapshot, trends, battery channels, voltage at mid charge, battery settings. |
@@ -137,7 +147,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono): one module each for the public, sign-in, operator and maintenance routes; request validation, sessions, PIN guard. |
 | [`src/worker/station/live/`](src/worker/station/live/) | The status and day patches (`view.ts`); the sockets (`hub.ts`). |
 | [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`), when to alert about them (`alerts.ts`) and Telegram delivery (`outbox.ts`). |
-| [`src/worker/deye/`](src/worker/deye/) | Deye client: transport and relay, login, and what each answer means. A call answers or throws. |
+| [`src/worker/deye/`](src/worker/deye/) | Deye client: transport and relay, pauses, login, and one module each for the station, the inverter and the history. |
 | [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
 | [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, the server's clock, the operator role. |
 | [`src/client/app/`](src/client/app/) | The page itself: routes, device storage, page events, service worker, build check, browser reports. |
