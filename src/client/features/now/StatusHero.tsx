@@ -3,21 +3,18 @@ import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
 import type { NowState } from "../../domain/now";
 import { dayOf, hhmm } from "../../domain/format";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Icon, type IconName } from "../../ui/Icon";
+import { Ring } from "../../ui/Ring";
 import { Skeleton } from "../../ui/States";
 import { BatteryForecast, Fact } from "./BatteryForecast";
 
 function ChargeRing({ soc, caption, dim }: { soc: number | null; caption: string; dim?: boolean }) {
   const { t: msg } = useI18n();
-  const R = 52, C = 2 * Math.PI * R;
   const pct = soc == null ? null : Math.round(soc);
   return (
     <div className={`ring${dim ? " is-dim" : ""}`} role="img" aria-label={pct == null ? msg("now.unknownCharge") : msg("now.charge", { charge: pct })}>
-      <svg viewBox="0 0 124 124" aria-hidden="true">
-        <circle className="ring-track" cx="62" cy="62" r={R} />
-        {pct != null && pct > 0 && <circle className="ring-fill" cx="62" cy="62" r={R} stroke-dasharray={`${(C * pct) / 100} ${C}`} />}
-      </svg>
+      <Ring percent={pct} size={124} radius={52} />
       <div className="ring-label" aria-hidden="true">
         <strong className={`num${pct != null && pct >= 100 ? " is-3" : ""}`}>{pct != null ? <>{pct}<small>%</small></> : "—"}</strong>
         <span>{caption}</span>

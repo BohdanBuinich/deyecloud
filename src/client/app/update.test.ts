@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { storeOver } from "./storage";
 import { makeUpdater, type UpdaterDeps } from "./update";
 
 function setup(own = "b1") {
   const m = new Map<string, string>();
-  const storage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } };
+  const store = storeOver(() => ({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } }));
   const reload = vi.fn<UpdaterDeps["reload"]>(), report = vi.fn<UpdaterDeps["report"]>();
-  return { check: makeUpdater({ own, storage, reload, report }), reload, report };
+  return { check: makeUpdater({ own, store, reload, report }), reload, report };
 }
 
 describe("updating an outdated page", () => {

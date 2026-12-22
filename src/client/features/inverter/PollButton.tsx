@@ -3,8 +3,8 @@ import { useState } from "preact/hooks";
 import { postPoll } from "../../api/endpoints";
 import { retryAfterOf } from "../../api/http";
 import { hhmm } from "../../domain/format";
-import { useI18n } from "../../i18n/Locale";
-import { useCountdown } from "../../ui/hooks";
+import { useI18n } from "../../i18n/useI18n";
+import { useCountdown } from "../../hooks/useCountdown";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/Toast";
 

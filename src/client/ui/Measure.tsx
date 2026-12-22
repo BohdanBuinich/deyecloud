@@ -2,7 +2,7 @@
    pills. Every bar takes a 0…1 share and clamps it, so no value can draw outside. */
 import type { ComponentChildren } from "preact";
 import { share } from "../domain/format";
-import { useI18n } from "../i18n/Locale";
+import { useI18n } from "../i18n/useI18n";
 import { Icon, type IconName } from "./Icon";
 
 export type Tone = "ok" | "batt" | "low" | "stale" | "accent";

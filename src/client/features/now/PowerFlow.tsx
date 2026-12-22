@@ -2,9 +2,9 @@
    inverter into the building. A moving dash shows each live flow; its speed follows
    the power. Each number appears once: a source's power on its wire, the building's
    load under the building. Every number is also said in text for screen readers. */
-import { FLOW_W } from "../../../shared/power";
+import { batteryFlow, FLOW_W } from "../../../shared/power";
 import type { NowState } from "../../domain/now";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { SvgIcon, type IconName } from "../../ui/Icon";
 
@@ -42,8 +42,8 @@ export function PowerFlow({ s }: { s: NowState }) {
   if (s.kind !== "live") return null;
   const gridW = s.gridOn === false ? 0 : Math.max(0, s.gridW ?? 0);
   const battW = s.battW ?? 0, loadW = s.loadW;
-  const importing = gridW > FLOW_W, discharging = battW > FLOW_W;
-  const charging = battW < -FLOW_W, battOn = Math.abs(battW) > FLOW_W;
+  const flow = batteryFlow(battW), importing = gridW > FLOW_W;
+  const charging = flow === "charging", discharging = flow === "discharging", battOn = flow !== "idle";
   const battTone: FlowTone = charging ? "ok" : s.tone === "low" ? "low" : "batt";
   const homeTone: FlowTone = s.gridOn === false ? battTone : "ok";
 
@@ -66,7 +66,7 @@ export function PowerFlow({ s }: { s: NowState }) {
         <Wire d="M174 92 H232" w={loadW ?? 0} tone={homeTone} />
         <circle className="hub" cx="162" cy="92" r="12" />
         <SvgIcon name="inverter" x={153} y={83} size={18} />
-        <Node x={48} y={42} r={26} icon={s.gridOn === false ? "pylonOff" : "pylon"} on={gridW > FLOW_W} tone="ok" label={msg("common.grid")} sub={s.gridOn === false ? msg("flow.noVoltage") : undefined} />
+        <Node x={48} y={42} r={26} icon={s.gridOn === false ? "pylonOff" : "pylon"} on={importing} tone="ok" label={msg("common.grid")} sub={s.gridOn === false ? msg("flow.noVoltage") : undefined} />
         <Node x={48} y={142} r={26} icon={s.tone === "low" ? "batteryLow" : "battery"} on={battOn} tone={battTone} label={msg("common.battery")} sub={s.soc != null ? `${Math.round(s.soc)}%` : undefined} />
         <Node x={270} y={92} r={34} icon="building" on={(loadW ?? 0) > FLOW_W} tone={homeTone} label={msg("flow.building")} />
         {importing && <Amount x={114} y={30} w={gridW} tone="ok" />}

@@ -4,6 +4,7 @@
 import { effect, signal } from "@preact/signals";
 import { IntlMessageFormat, type PrimitiveType } from "intl-messageformat";
 import compiled from "virtual:messages";
+import { device } from "../app/storage";
 import { APP_LOCALE, localeSettings, selectLocale, type AppLocale } from "../../shared/locales/config";
 import { formatFor } from "../domain/format";
 import type { MessageId } from "./catalog";
@@ -11,17 +12,13 @@ import type { MessageId } from "./catalog";
 const STORAGE_KEY = "deye_language";
 export type MessageValues = Record<string, PrimitiveType>;
 
-function saved(): AppLocale {
-  try { return selectLocale(localStorage.getItem(STORAGE_KEY) ?? APP_LOCALE); } catch { return APP_LOCALE; }
-}
-
-const locale = signal<AppLocale>(typeof document === "undefined" ? APP_LOCALE : saved());
+const locale = signal<AppLocale>(selectLocale(device.get(STORAGE_KEY) ?? APP_LOCALE));
 const setLocale = (next: AppLocale) => { locale.value = next; };
 
 if (typeof document !== "undefined") {
   effect(() => {
     document.documentElement.lang = locale.value;
-    try { localStorage.setItem(STORAGE_KEY, locale.value); } catch { /* Storage is optional. */ }
+    device.set(STORAGE_KEY, locale.value);
   });
 }
 

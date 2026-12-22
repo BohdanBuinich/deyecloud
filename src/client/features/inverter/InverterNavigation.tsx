@@ -1,5 +1,5 @@
 import type { InverterModel } from "../../domain/inverter";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Pill } from "../../ui/Measure";
 import { PollButton } from "./PollButton";

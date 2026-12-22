@@ -3,36 +3,30 @@
    stored as columns, like on the wire. Anything that does not validate is dropped. */
 import * as v from "valibot";
 import { applyPatch, dayPatch, DayPatch, Status } from "../../shared/contract";
+import type { Store } from "../app/storage";
 import type { Saved } from "./link";
-
-export interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
 
 const KEY = "deye:station";
 const Stored = v.object({ v: v.literal(3), status: Status, day: v.nullable(DayPatch) });
 
-export function loadSaved(storage: StorageLike | null, today: string): Saved | null {
+function parse(json: string): v.InferOutput<typeof Stored> | null {
   try {
-    const raw = storage?.getItem(KEY);
-    if (!raw) return null;
-    const parsed = v.safeParse(Stored, JSON.parse(raw));
-    if (!parsed.success) {
-      storage?.removeItem(KEY);
-      return null;
-    }
-    const { status, day } = parsed.output;
-    const kept = day && day.date === today ? applyPatch(null, day) : null;
-    return { status, day: kept === "resync" ? null : kept };
-  } catch {
-    return null;
-  }
+    const parsed = v.safeParse(Stored, JSON.parse(json));
+    return parsed.success ? parsed.output : null;
+  } catch { return null; }
 }
 
-export function save(storage: StorageLike | null, { status, day }: Saved): void {
-  try {
-    storage?.setItem(KEY, JSON.stringify({ v: 3, status, day: day && dayPatch(day, null) }));
-  } catch { /* full or disabled storage: the next launch simply starts empty */ }
+export function loadSaved(store: Store, today: string): Saved | null {
+  const json = store.get(KEY);
+  const stored = json && parse(json);
+  if (!stored) {
+    if (json) store.set(KEY, null);
+    return null;
+  }
+  const day = stored.day?.date === today ? applyPatch(null, stored.day) : null;
+  return { status: stored.status, day: day === "resync" ? null : day };
 }
+
+export const save = (store: Store, { status, day }: Saved): void => {
+  store.set(KEY, JSON.stringify({ v: 3, status, day: day && dayPatch(day, null) }));
+};

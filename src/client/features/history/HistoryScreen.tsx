@@ -1,19 +1,22 @@
 import { useState } from "preact/hooks";
-import { getDay } from "../../api/endpoints";
+import { getDay, getSettings } from "../../api/endpoints";
 import type { Day } from "../../../shared/contract";
 import { dayOf } from "../../domain/format";
 import { periodKey, shiftPeriod, type Period } from "../../domain/period";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
+import { role } from "../../state/session";
 import { Segmented, Stepper } from "../../ui/Controls";
-import { useLoad } from "../../ui/hooks";
+import { useLoad } from "../../hooks/useLoad";
 import { FailedCard, LoadingCard } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";
 import { PeriodView } from "./PeriodView";
 
 const PERIODS = ["day", "month", "year"] as const;
 
-export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate: number | null; today: Day | null }) {
+export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day | null }) {
   const { t: msg, format: { dayLabelWeek, monthLabel } } = useI18n();
+  // The tariff is an operator setting: residents see no cost.
+  const { data: settings } = useLoad("settings", role.value === "operator" ? getSettings : null);
   const [period, setPeriod] = useState<Period>("day");
   // A null selection follows the station calendar across midnight.
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate
       <div className="history-content">
         {period === "day"
           ? <DayView date={date} now={now} live={current} liveDay={liveDay} />
-          : <PeriodView kind={period} date={date} currentDay={currentDay} live={current} rate={rate} />}
+          : <PeriodView kind={period} date={date} currentDay={currentDay} live={current} rate={settings?.rate ?? null} />}
       </div>
     </div>
   );
@@ -46,7 +49,7 @@ export function HistoryScreen({ now, rate, today: liveDay }: { now: number; rate
 
 function DayView({ date, now, live, liveDay }: { date: string; now: number; live: boolean; liveDay: Day | null }) {
   const sharedDay = live && liveDay?.date === date ? liveDay : null;
-  const { data, error, reload } = useLoad(sharedDay ? null : () => getDay(date), `day:${date}`);
+  const { data, error, reload } = useLoad(`day:${date}`, sharedDay ? null : () => getDay(date));
   const day = sharedDay ?? data;
   if (!day) return error ? <FailedCard retry={reload} /> : <LoadingCard height={360} />;
   return <DayActivity day={day} now={now} history live={live} />;

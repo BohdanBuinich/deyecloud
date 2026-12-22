@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { batteryFlow } from "../../../shared/power";
 import type { AlertItem } from "../../domain/alerts";
 import { heat, type InverterModel } from "../../domain/inverter";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Icon, type IconName } from "../../ui/Icon";
 import { KeyValues, Meter, Value } from "../../ui/Measure";

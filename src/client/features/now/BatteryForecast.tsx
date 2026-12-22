@@ -1,6 +1,7 @@
+import { batteryFlow } from "../../../shared/power";
 import { dayOf, hhmm } from "../../domain/format";
 import type { NowState } from "../../domain/now";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Icon, type IconName } from "../../ui/Icon";
 
 /** The forecast column: a label, one big value, one line of context. */
@@ -48,8 +49,9 @@ export function BatteryForecast({ status: s, now }: { status: NowState; now: num
     return <Fact icon="up" label={msg("now.fullAt")} value={ABOUT + hhmm(f.full.at)} note={note.filter(Boolean).join(" · ")} />;
   }
   if (reserve) return <Fact icon="battery" label={msg("now.reserve")} value={reserve} note={msg("now.atCurrentUsage")} />;
-  if (s.battW != null && Math.abs(s.battW) > 30) return (
-    <Fact icon="battery" label={msg(s.battW > 0 ? "flow.fromBattery" : "flow.toBattery")}
+  const flow = batteryFlow(s.battW ?? 0);
+  if (s.battW != null && flow !== "idle") return (
+    <Fact icon="battery" label={msg(flow === "discharging" ? "flow.fromBattery" : "flow.toBattery")}
       value={kwText(Math.abs(s.battW))} note={s.gridOn === false ? msg("now.noEstimate") : undefined} />
   );
   if (s.gridOn === false) return <Fact icon="battery" label={msg("flow.fromBattery")} value="—" note={msg("now.noEstimate")} />;

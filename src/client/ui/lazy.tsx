@@ -2,7 +2,7 @@
    that fails to load (a deploy replaced it, or the network dropped) offers a reload. */
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { useI18n } from "../i18n/Locale";
+import { useI18n } from "../i18n/useI18n";
 import { FailedCard, LoadingCard } from "./States";
 
 export function lazy<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {

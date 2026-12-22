@@ -1,6 +1,6 @@
 /* Loading, failure and empty states, the same everywhere. */
 import type { ComponentChildren } from "preact";
-import { useI18n } from "../i18n/Locale";
+import { useI18n } from "../i18n/useI18n";
 import { Icon, type IconName } from "./Icon";
 
 /** A placeholder block while data loads. */

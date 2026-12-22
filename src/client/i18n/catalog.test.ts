@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { availableLocales } from "../../shared/locales/config";
 import { messages, type MessageId } from "./catalog";
-import { translate } from "./Locale";
+import { translate } from "./useI18n";
 
 const parameters = (text: string) => [...new Set(Array.from(text.matchAll(/\{([A-Za-z]\w*)(?:,|\})/g), ([, name]) => name))].sort();
 

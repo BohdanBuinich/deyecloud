@@ -2,10 +2,10 @@ import { useState } from "preact/hooks";
 import { getEvents } from "../../api/endpoints";
 import type { AlertItem } from "../../domain/alerts";
 import { dayOf, hhmm } from "../../domain/format";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
-import { useLoad } from "../../ui/hooks";
+import { useLoad } from "../../hooks/useLoad";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Empty, Failed, Skeleton } from "../../ui/States";
 
@@ -41,7 +41,7 @@ export function LogTab({ active, ended, alarmsKnown, initialFilter = "all", refr
   const [filter, setFilter] = useState<LogFilter>(initialFilter);
   const showGrid = filter !== "alerts";
   const showAlarms = filter !== "events";
-  const { data, error, reload } = useLoad(showGrid ? () => getEvents(7) : null, "events", 5 * 60_000, refreshVersion);
+  const { data, error, reload } = useLoad("events", showGrid ? () => getEvents(7) : null, { everyMs: 5 * 60_000, version: refreshVersion });
   const waitingForGrid = showGrid && !data;
   const unknownAlarms = showAlarms && !alarmsKnown;
 

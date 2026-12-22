@@ -1,11 +1,10 @@
 import { useId, useMemo, useState } from "preact/hooks";
 import { getBatteryHealth, getDevice } from "../../api/endpoints";
-import type { Settings } from "../../../shared/contract";
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
 import { readInverter } from "../../domain/inverter";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import { useLoad } from "../../ui/hooks";
+import { useLoad } from "../../hooks/useLoad";
 import { Empty, FailedCard, LoadingCard } from "../../ui/States";
 import { BatteryTab } from "./BatteryTab";
 import { InverterHeader, InverterNavigation, type InverterSection } from "./InverterNavigation";
@@ -15,17 +14,15 @@ import { PhasesTab } from "./PhasesTab";
 import { SettingsSheet } from "./SettingsSheet";
 import { TrendsTab } from "./TrendsTab";
 
-export function InverterScreen({ now, onLogout, onSettings }: {
-  now: number; onLogout: () => void; onSettings: (settings: Settings) => void;
-}) {
+export function InverterScreen({ now, onLogout }: { now: number; onLogout: () => void }) {
   const { t: msg, locale } = useI18n();
   const panelId = useId();
   const [section, setSection] = useState<InverterSection>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const device = useLoad(getDevice, "device", 60_000);
-  const health = useLoad(getBatteryHealth, "battery-health");
+  const device = useLoad("device", getDevice, { everyMs: 60_000 });
+  const health = useLoad("battery-health", getBatteryHealth);
   const snapshot = device.data;
   const model = useMemo(() => snapshot ? readInverter(snapshot, now, locale) : null, [snapshot, now, locale]);
   const alerts = useMemo(() => snapshot ? activeAlerts(snapshot, locale) : [], [snapshot, locale]);
@@ -74,7 +71,7 @@ export function InverterScreen({ now, onLogout, onSettings }: {
       <section id={panelId} className="inverter-panel" aria-labelledby={`${panelId}-${section}`}>
         <div key={section} className={`section-body is-${model ? section : "loading"}`}>{renderSection()}</div>
       </section>
-      {settingsOpen && <SettingsSheet measuredCap={health.data?.capKwh ?? null} onClose={() => setSettingsOpen(false)} onSaved={onSettings} />}
+      {settingsOpen && <SettingsSheet measuredCap={health.data?.capKwh ?? null} onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

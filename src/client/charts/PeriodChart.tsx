@@ -1,9 +1,9 @@
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
 import type { PeriodItem } from "../domain/period";
-import { useI18n } from "../i18n/Locale";
+import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
-import { useWidth } from "../ui/hooks";
+import { useWidth } from "../hooks/useWidth";
 import { ScrubChart, StackedBar, niceAxis, type Slot } from "./ScrubChart";
 import { DataTable, EnergyReadout, Legend, OutagePill } from "./parts";
 

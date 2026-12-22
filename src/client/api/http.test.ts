@@ -29,7 +29,7 @@ describe("client: an open app returns to the PIN screen", () => {
   it("hands the server's build from every answer to the updater", async () => {
     const seen: string[] = [];
     const { installUpdater } = await import("../app/update");
-    installUpdater({ own: "test", storage: { getItem: () => null, setItem: (_k, v) => { seen.push(v); }, removeItem: () => {} }, reload: () => {}, report: () => {} });
+    installUpdater({ own: "test", store: { get: () => null, set: () => true }, reload: () => {}, report: ({ server }) => { seen.push(String(server)); } });
     vi.stubGlobal("fetch", async () => Response.json({ role: "public" }, { headers: { "X-App-Build": "newer" } }));
     try {
       const { getSettings } = await import("./endpoints");

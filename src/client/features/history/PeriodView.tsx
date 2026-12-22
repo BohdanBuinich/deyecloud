@@ -2,9 +2,9 @@ import { getMonth, getYear } from "../../api/endpoints";
 import { PeriodChart } from "../../charts/PeriodChart";
 import { share } from "../../domain/format";
 import { longestOutages, monthSummary, periodKey, yearSummary } from "../../domain/period";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import { useLoad } from "../../ui/hooks";
+import { useLoad } from "../../hooks/useLoad";
 import { Duration, Meter, SplitBar, Tile, Value } from "../../ui/Measure";
 import { Empty, FailedCard, LoadingCard } from "../../ui/States";
 
@@ -17,9 +17,7 @@ async function loadPeriod(kind: SummaryPeriod, date: string) {
 
 export function PeriodView({ kind, date, currentDay, live, rate }: { kind: "month" | "year"; date: string; currentDay: string; live: boolean; rate: number | null }) {
   const { t: msg, locale, format: { k0, money, tariff } } = useI18n();
-  const { data, error, reload } = useLoad(
-    () => loadPeriod(kind, date), `${kind}:${periodKey(kind, date)}`, live ? 10 * 60_000 : 0,
-  );
+  const { data, error, reload } = useLoad(`${kind}:${periodKey(kind, date)}`, () => loadPeriod(kind, date), { everyMs: live ? 10 * 60_000 : 0 });
   if (!data) return error ? <FailedCard retry={reload} /> : <LoadingCard height={360} />;
 
   const a = data.kind === "month"

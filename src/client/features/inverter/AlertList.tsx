@@ -1,6 +1,6 @@
 /* Inverter alerts: the overview card and one expandable row. */
 import { isActiveAlert, type AlertItem } from "../../domain/alerts";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { Empty } from "../../ui/States";

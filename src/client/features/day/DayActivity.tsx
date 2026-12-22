@@ -2,7 +2,7 @@ import type { Day } from "../../../shared/contract";
 import { DayChart } from "../../charts/DayChart";
 import { dayModel } from "../../domain/day";
 import { hourSlotsOf } from "../../domain/format";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Empty } from "../../ui/States";
 import { DailyEnergyTotals, DayTiles, OutageList } from "./DaySummary";

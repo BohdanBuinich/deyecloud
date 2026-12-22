@@ -15,11 +15,11 @@
 import { batch, signal } from "@preact/signals";
 import * as v from "valibot";
 import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type Status } from "../../shared/contract";
+import type { ReportEvent } from "../app/report";
 import type { ServerClock } from "./clock";
 
 export type Conn = "connecting" | "live" | "polling" | "offline";
 export type RefreshResult = "new" | "same" | "failed";
-type ClientEvent = { k: string } & Record<string, string | number | boolean>;
 export interface Saved { status: Status; day: Day | null }
 
 export interface SocketLike {
@@ -37,7 +37,7 @@ export interface LinkDeps {
   save(saved: Saved): void;
   build: string;
   onSkew(serverBuild: string): void;
-  report(event: ClientEvent): void;
+  report(event: ReportEvent): void;
   clock: ServerClock;
   /** Milliseconds, for timing reports. */
   elapsedNow(): number;

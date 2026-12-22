@@ -1,6 +1,6 @@
 import { share } from "../../domain/format";
 import type { InverterModel, Phase } from "../../domain/inverter";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Empty } from "../../ui/States";
 

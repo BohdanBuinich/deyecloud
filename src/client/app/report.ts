@@ -3,6 +3,7 @@
    seconds after the first data, and at once for a build mismatch (the page reloads next).
    At most 100 events a page, 20 a request. */
 import { BUILD } from "../../shared/build";
+import { onPage } from "./pageEvents";
 
 export type ReportEvent = { k: string } & Record<string, string | number | boolean>;
 
@@ -43,6 +44,6 @@ export function installReporter(): void {
   const text = (v: unknown) => String(v instanceof Error ? `${v.name}: ${v.message}` : v).slice(0, 120);
   window.addEventListener("error", (e) => reporter?.add({ k: "error", msg: text(e.error ?? e.message), at: `${e.filename?.split("/").pop() ?? ""}:${e.lineno ?? 0}` }));
   window.addEventListener("unhandledrejection", (e) => reporter?.add({ k: "error", msg: text(e.reason), at: "promise" }));
-  document.addEventListener("visibilitychange", () => { if (document.hidden) reporter?.flush(); });
-  window.addEventListener("pagehide", () => reporter?.flush());
+  onPage(["visibilitychange"], () => { if (document.hidden) reporter?.flush(); });
+  onPage(["pagehide"], () => reporter?.flush());
 }

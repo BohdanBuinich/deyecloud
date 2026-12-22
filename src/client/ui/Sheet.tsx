@@ -2,7 +2,7 @@
    browser keeps focus inside, closes it on Escape and returns focus to the opener. */
 import type { ComponentChildren } from "preact";
 import { useId, useLayoutEffect, useRef } from "preact/hooks";
-import { useI18n } from "../i18n/Locale";
+import { useI18n } from "../i18n/useI18n";
 import { Icon } from "./Icon";
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {

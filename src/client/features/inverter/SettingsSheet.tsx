@@ -5,8 +5,8 @@ import { DEFAULT_CUTOFF_SOC, Settings } from "../../../shared/contract";
 import { getSettings, saveSettings } from "../../api/endpoints";
 import { ApiError } from "../../api/http";
 import type { MessageId } from "../../i18n/catalog";
-import { useI18n } from "../../i18n/Locale";
-import { useLoad } from "../../ui/hooks";
+import { useI18n } from "../../i18n/useI18n";
+import { useLoad } from "../../hooks/useLoad";
 import { Icon } from "../../ui/Icon";
 import { Sheet } from "../../ui/Sheet";
 import { Failed, Skeleton } from "../../ui/States";
@@ -35,11 +35,11 @@ const FIELDS = [...BATTERY_FIELDS, TARIFF_FIELD];
 const parseField = (text: string) => (text.trim() ? Number(text.replace(/\s/g, "").replace(",", ".")) : null);
 const parseForm = (form: Form) => Object.fromEntries(FIELDS.map(({ key }) => [key, parseField(form[key])])) as Record<FieldKey, number | null>;
 
-interface SettingsActions { measuredCap: number | null; onClose: () => void; onSaved: (settings: Settings) => void }
+interface SettingsActions { measuredCap: number | null; onClose: () => void; }
 
 export function SettingsSheet(props: SettingsActions) {
   const { t: msg } = useI18n();
-  const { data, error, reload } = useLoad(getSettings, "inverter-settings");
+  const { data, error, reload } = useLoad("settings", getSettings);
   return (
     <Sheet title={msg("common.settings")} onClose={props.onClose}>
       {data ? <SettingsForm initial={data} {...props} />
@@ -48,7 +48,7 @@ export function SettingsSheet(props: SettingsActions) {
   );
 }
 
-function SettingsForm({ initial, measuredCap, onClose, onSaved }: SettingsActions & { initial: Settings }) {
+function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { initial: Settings }) {
   const { t: msg, format: { k1, inputNumber } } = useI18n();
   const [original] = useState<Form>(() => ({
     capKwh: initial.capKwh == null ? "" : inputNumber.format(initial.capKwh),
@@ -68,7 +68,7 @@ function SettingsForm({ initial, measuredCap, onClose, onSaved }: SettingsAction
     if (!checked.success || !dirty || saving) return;
     setSaving(true);
     try {
-      onSaved(await saveSettings(checked.output));
+      await saveSettings(checked.output);
       toast("settings.saved");
       onClose();
     } catch (error) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Day, Status } from "../../shared/contract";
-import { loadSaved, save, type StorageLike } from "./cache";
+import { storeOver } from "../app/storage";
+import { loadSaved, save } from "./cache";
 
 const T = 1_797_789_000;
 const status: Status = {
@@ -10,9 +11,10 @@ const status: Status = {
 };
 const day: Day = { date: "2026-12-20", points: [{ ts: T, use_power: 900, grid_power: 0, batt_power: 500, soc: 60, grid_v: 0 }], grid: [{ from: T, to: T + 60, on: false }], totals: null };
 
-function memory(): StorageLike & { data: Map<string, string> } {
+function memory() {
   const data = new Map<string, string>();
-  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); }, removeItem: (k) => { data.delete(k); } };
+  const area = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
+  return { data, area, ...storeOver(() => area) };
 }
 
 describe("saved station data", () => {
@@ -30,17 +32,17 @@ describe("saved station data", () => {
 
   it("drops and removes data of an older format", () => {
     const storage = memory();
-    storage.setItem("deye:station", JSON.stringify({ v: 1, status, day }));
+    storage.set("deye:station", JSON.stringify({ v: 1, status, day }));
     expect(loadSaved(storage, "2026-12-20")).toBeNull();
     expect(storage.data.size).toBe(0);
   });
 
   it("survives unreadable, full or missing storage", () => {
     const storage = memory();
-    storage.setItem("deye:station", "{not json");
+    storage.set("deye:station", "{not json");
     expect(loadSaved(storage, "2026-12-20")).toBeNull();
-    const full: StorageLike = { ...memory(), setItem: () => { throw new Error("quota"); } };
+    const full = storeOver(() => ({ ...memory().area, setItem: () => { throw new Error("quota"); } }));
     expect(() => save(full, { status, day })).not.toThrow();
-    expect(loadSaved(null, "2026-12-20")).toBeNull();
+    expect(loadSaved(storeOver(() => { throw new Error("blocked"); }), "2026-12-20")).toBeNull();
   });
 });

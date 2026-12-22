@@ -3,7 +3,7 @@
 import type { DayTotals } from "../../../shared/contract";
 import type { DayModel } from "../../domain/day";
 import { hhmm, share } from "../../domain/format";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
 import { Delta, Duration, KeyValues, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";

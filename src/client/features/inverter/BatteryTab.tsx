@@ -2,10 +2,11 @@ import type { BatteryHealth } from "../../../shared/contract";
 import { batteryFlow } from "../../../shared/power";
 import { share } from "../../domain/format";
 import type { InverterModel } from "../../domain/inverter";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import type { Loaded } from "../../ui/hooks";
+import type { Loaded } from "../../hooks/useLoad";
 import { KeyValues, Meter, Value } from "../../ui/Measure";
+import { Ring } from "../../ui/Ring";
 import { Empty, Failed, Skeleton } from "../../ui/States";
 
 type Battery = InverterModel["battery"];
@@ -13,15 +14,9 @@ const formatReading = (value: number | null, format: Intl.NumberFormat) => value
 
 function HealthRing({ soh }: { soh: number | null }) {
   const { t: msg } = useI18n();
-  const radius = 34;
-  const circumference = 2 * Math.PI * radius;
   return (
     <div className="soh" role="img" aria-label={soh == null ? msg("battery.unknownSoh") : `SOH ${soh}%`}>
-      <svg viewBox="0 0 80 80" aria-hidden="true">
-        <circle className="ring-track" cx="40" cy="40" r={radius} />
-        {soh != null && soh > 0 && <circle className="ring-fill" cx="40" cy="40" r={radius}
-          stroke-dasharray={`${circumference * share(soh, 100)} ${circumference}`} />}
-      </svg>
+      <Ring percent={soh} size={80} radius={34} />
       <span aria-hidden="true"><b className="num">{soh != null ? `${soh}%` : "—"}</b>SOH</span>
     </div>
   );

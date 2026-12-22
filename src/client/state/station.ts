@@ -3,14 +3,14 @@
 import { holdingQuery, LIVE_PATH, STATUS_PATH } from "../../shared/contract";
 import { BUILD } from "../../shared/build";
 import { get } from "../api/http";
+import { onPage } from "../app/pageEvents";
 import { report } from "../app/report";
+import { device } from "../app/storage";
 import { checkBuild } from "../app/update";
 import { today } from "../domain/format";
 import { loadSaved, save } from "./cache";
 import { serverClock } from "./clock";
 import { StationLink } from "./link";
-
-const storage = () => { try { return window.localStorage; } catch { return null; } };
 
 export const station = new StationLink({
   openSocket: (holding, on) => {
@@ -20,8 +20,8 @@ export const station = new StationLink({
     return ws;
   },
   fetchSync: (holding) => get<unknown>(`${STATUS_PATH}${holdingQuery(holding)}`),
-  load: () => loadSaved(storage(), today()),
-  save: (saved) => save(storage(), saved),
+  load: () => loadSaved(device, today()),
+  save: (saved) => save(device, saved),
   build: BUILD,
   onSkew: checkBuild,
   report,
@@ -29,22 +29,13 @@ export const station = new StationLink({
   elapsedNow: () => performance.now(),
 });
 
-/** Starts the link and follows the page's visibility and network. */
+/** Starts the link and follows the page's visibility and network; returns how to stop. */
 export function startStation(): () => void {
-  const visibility = () => { if (document.hidden) station.hide(); else station.show(); };
-  const online = () => station.retryNow();
-  const offline = () => station.check();
   station.start();
-  document.addEventListener("visibilitychange", visibility);
-  window.addEventListener("pageshow", visibility);
-  window.addEventListener("online", online);
-  window.addEventListener("offline", offline);
-  return () => {
-    document.removeEventListener("visibilitychange", visibility);
-    window.removeEventListener("pageshow", visibility);
-    window.removeEventListener("online", online);
-    window.removeEventListener("offline", offline);
-    station.stop();
-  };
+  const stops = [
+    onPage(["visibilitychange", "pageshow"], () => { if (document.hidden) station.hide(); else station.show(); }),
+    onPage(["online"], () => station.retryNow()),
+    onPage(["offline"], () => station.check()),
+  ];
+  return () => { for (const stop of stops) stop(); station.stop(); };
 }
-

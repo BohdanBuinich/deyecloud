@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Settings } from "../../../shared/contract";
 import { SettingsSheet } from "./SettingsSheet";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -12,8 +11,8 @@ describe("SettingsSheet", () => {
       if (init?.method === "POST") { posted.push(JSON.parse(typeof init.body === "string" ? init.body : "null")); return Response.json(posted.at(-1)); }
       return Response.json({ capKwh: null, lowSoc: 20, cutoffSoc: null, rate: null });
     }));
-    const onSaved = vi.fn<(s: Settings) => void>();
-    render(<SettingsSheet measuredCap={null} onClose={() => {}} onSaved={onSaved} />);
+    const onClose = vi.fn<() => void>();
+    render(<SettingsSheet measuredCap={null} onClose={onClose} />);
     const cutoff = await screen.findByLabelText<HTMLInputElement>("Вимкнення інвертора при");
 
     fireEvent.input(cutoff, { target: { value: "70" } });
@@ -22,7 +21,7 @@ describe("SettingsSheet", () => {
 
     fireEvent.input(cutoff, { target: { value: "15" } });
     fireEvent.click(screen.getByText("Зберегти"));
-    await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posted).toEqual([{ capKwh: null, lowSoc: 20, cutoffSoc: 15, rate: null }]);
   });
 });

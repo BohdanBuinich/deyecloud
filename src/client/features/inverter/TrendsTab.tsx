@@ -5,13 +5,13 @@ import { getDeviceHistory } from "../../api/endpoints";
 import { PhaseMark, TrendChart, type TrendTrace } from "../../charts/TrendChart";
 import { hhmm } from "../../domain/format";
 import { GRID_PHASES, summarizeTrends, voltageKey, type GridPhase } from "../../domain/trends";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import type { MessageId } from "../../i18n/catalog";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
 import { KeyValues } from "../../ui/Measure";
 import { Empty, Failed, Skeleton } from "../../ui/States";
-import { useLoad } from "../../ui/hooks";
+import { useLoad } from "../../hooks/useLoad";
 
 type Metric = {
   chip: MessageId; wide?: MessageId; name: MessageId; unit: "volts" | "%" | "°C";
@@ -31,7 +31,8 @@ export function TrendsTab({ sn, refreshVersion = 0 }: { sn: string; refreshVersi
   const [days, setDays] = useState<number>(1);
   const [id, setId] = useState<Metric["id"]>("soc");
   const [visiblePhases, setVisiblePhases] = useState<readonly GridPhase[]>(GRID_PHASES);
-  const { data, error, reload } = useLoad(() => getDeviceHistory(sn, days, KEYS), `trend:${sn}:${days}`, days === 1 ? 10 * 60_000 : 0, refreshVersion);
+  const { data, error, reload } = useLoad(`trend:${sn}:${days}`, () => getDeviceHistory(sn, days, KEYS),
+    { everyMs: days === 1 ? 10 * 60_000 : 0, version: refreshVersion });
   const m = METRICS.find((x) => x.id === id)!;
   const name = msg(m.name), unit = m.unit === "volts" ? msg("unit.v") : m.unit;
   const s = (key: string) => data?.series[key];

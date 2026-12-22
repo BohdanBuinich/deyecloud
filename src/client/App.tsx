@@ -1,115 +1,66 @@
-/* App shell: the bar (building, freshness, theme), the navigation, the screen. The
-   navigation is one element: a bottom tab bar on phones, a segmented control in the
-   bar on wide screens (CSS decides). */
-import { useEffect, useState } from "preact/hooks";
-import type { Settings } from "../shared/contract";
-import { shellCatalog } from "../shared/locales/shell";
-import { getSettings, postLogout } from "./api/endpoints";
-import { TABS, useRoute, type Tab } from "./app/router";
+/* The app: the bar, and one of three screens. Building data never waits for a session;
+   only the Inverter screen asks for one. */
+import { useEffect } from "preact/hooks";
+import { postLogout } from "./api/endpoints";
+import { TABS, useRoute } from "./app/router";
 import { nowState } from "./domain/now";
-import { useI18n } from "./i18n/Locale";
-import { role, setRole } from "./state/session";
-import { startStation, station } from "./state/station";
-import { useNow } from "./ui/hooks";
-import { Icon } from "./ui/Icon";
-import { Notice } from "./ui/States";
-import { ThemeMenu } from "./ui/ThemeMenu";
-import { toast, ToastRegion } from "./ui/Toast";
 import { HistoryScreen } from "./features/history/HistoryScreen";
 import { NowScreen } from "./features/now/NowScreen";
 import { PinScreen } from "./features/pin/PinScreen";
+import { AppBar, useBuildingName } from "./features/shell/AppBar";
+import { useNow } from "./hooks/useNow";
+import { useI18n } from "./i18n/useI18n";
+import { role, setRole } from "./state/session";
+import { startStation, station } from "./state/station";
 import { lazy } from "./ui/lazy";
+import { Notice } from "./ui/States";
+import { toast, ToastRegion } from "./ui/Toast";
 
 const InverterScreen = lazy(() => import("./features/inverter/InverterScreen").then((m) => m.InverterScreen));
 
 export default function App() {
-  const { t: msg, locale, format: { dur } } = useI18n();
-  const now = useNow(30_000);
+  const { t: msg } = useI18n();
+  const now = useNow();
   const [tab, go] = useRoute();
-  const operator = role.value === "operator";
-  const status = station.status.value, day = station.day.value, conn = station.conn.value;
-  const [refreshing, setRefreshing] = useState(false);
   useEffect(startStation, []);
+
+  const status = station.status.value, day = station.day.value, conn = station.conn.value;
+  const state = nowState(status, now);
   const offline = conn === "offline";
-  const s = nowState(status, now);
-
-  // The tariff for the History screen: operator-only setting.
-  const [settings, setSettings] = useState<Settings | null>(null);
-  useEffect(() => {
-    if (!operator) return;
-    let alive = true;
-    getSettings().then((x) => { if (alive) setSettings(x); }).catch(() => {});
-    return () => { alive = false; };
-  }, [operator]);
-
-  const name = status?.station.name ?? shellCatalog[locale].app.name;
-  const address = status?.station.address?.replace(/,\s+(\S{1,6})$/, ",\u00a0$1");
-  const label = msg(TABS.find((t) => t.id === tab)!.label);
+  const name = useBuildingName(status);
+  const label = msg(TABS.find(({ id }) => id === tab)!.label);
   useEffect(() => { document.title = `${label} · ${name}`; }, [label, name]);
 
-  const refresh = async () => {
-    if (refreshing) return;
-    setRefreshing(true);
-    const r = await station.refresh().finally(() => setRefreshing(false));
-    toast(r === "failed" ? "app.offlineToast" : r === "new" ? "app.refreshed" : "app.noNewReadings", { tone: r === "failed" ? "low" : "ok" });
-  };
-  const logout = async () => {
-    try { await postLogout(); setRole("public"); toast("auth.signedOut"); go("now"); } catch { toast("auth.signOutFailed", { tone: "low" }); }
-  };
+  function signedIn() {
+    setRole("operator");
+    toast("auth.signedIn");
+  }
 
-  const age = s.observedAt != null ? Math.max(0, Math.round((now - s.observedAt) / 60)) : null;
-  const old = s.kind === "stale" || offline;
-  const fresh = refreshing ? msg("app.refreshing") : age == null ? null : old ? dur(age) : age <= 1 ? msg("app.justNow") : msg("app.minutesShort", { minutes: age });
-  const freshSuffix = !refreshing && age != null && (old || age > 1) ? msg("app.ago") : "";
+  async function signOut() {
+    try {
+      await postLogout();
+      toast("auth.signedOut");
+      go("now");
+    } catch { toast("auth.signOutFailed", { tone: "low" }); }
+  }
 
-  const badge = (t: Tab) => {
-    if (t !== "inverter") return null;
-    if (!operator) return <span className="nav-badge" data-kind="lock"><Icon name="lockSolid" /></span>;
-    return s.kind === "live" && s.alerts ? <span className="nav-badge" data-tone={s.fault ? "low" : "batt"}>{s.alerts}</span> : null;
-  };
-
-  // Building data never waits for the session; only the Inverter tab does.
-  const needsPin = tab === "inverter" && !operator;
-  const pending = status ? null : offline ? "offline" : conn === "connecting" ? "connecting" : null;
-  const screen = needsPin ? <PinScreen onDone={() => { setRole("operator"); toast("auth.signedIn"); }} />
-    : tab === "inverter" ? <InverterScreen now={now} onLogout={() => void logout()} onSettings={(x) => setSettings(x)} />
-    : tab === "history" ? <HistoryScreen now={now} rate={operator ? settings?.rate ?? null : null} today={day} />
-    : <NowScreen s={s} now={now} pending={pending} onRetry={() => station.retryNow()} day={day} />;
+  function screen() {
+    switch (tab) {
+      case "now": return <NowScreen s={state} now={now} day={day} onRetry={() => station.retryNow()}
+        pending={status ? null : conn === "offline" || conn === "connecting" ? conn : null} />;
+      case "history": return <HistoryScreen now={now} today={day} />;
+      case "inverter": return role.value === "operator" ? <InverterScreen now={now} onLogout={() => void signOut()} /> : <PinScreen onDone={signedIn} />;
+    }
+  }
 
   return (
     <div className="app">
-      <header className="appbar">
-        <div className="brand">
-          <span className="brand-mark"><Icon name="logo" /></span>
-          <div className="brand-text">
-            <b role="heading" aria-level={1}>{name}</b>
-            {address && <small>{address}</small>}
-          </div>
-        </div>
-        <nav className="nav" aria-label={msg("app.navigation")}>
-          {TABS.map((t) => (
-            <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined}
-              aria-label={t.id === "inverter" && !operator ? msg("auth.pinRequired", { tab: msg(t.label) }) : undefined} onClick={() => go(t.id)}>
-              <span className="nav-icon"><Icon name={t.icon} />{badge(t.id)}</span>
-              <span className="nav-label">{msg(t.label)}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="appbar-tools">
-          {fresh && (
-            <button type="button" className="fresh" data-old={old} aria-label={msg("app.refreshA11y", { age: fresh, suffix: freshSuffix })} onClick={() => void refresh()}>
-              {refreshing ? <span className="spinner" aria-hidden="true" /> : <span className="fresh-dot" aria-hidden="true" />}
-              <span>{fresh}<span className="fresh-suffix">{freshSuffix}</span></span>
-            </button>
-          )}
-          <ThemeMenu />
-        </div>
-      </header>
+      <AppBar tab={tab} go={go} status={status} state={state} now={now} offline={offline} />
       <main className="screen" key={tab}>
         {offline && status && tab !== "inverter" && (
           <Notice tone="stale" icon="offline" role="status"><b>{msg("app.offline")}</b>{msg("app.offlineCached")}</Notice>
         )}
-        {screen}
+        {screen()}
       </main>
       <ToastRegion />
     </div>

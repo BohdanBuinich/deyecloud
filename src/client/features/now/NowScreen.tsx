@@ -2,7 +2,7 @@
 import type { Day } from "../../../shared/contract";
 import { dayOf } from "../../domain/format";
 import type { NowState } from "../../domain/now";
-import { useI18n } from "../../i18n/Locale";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { LoadingCard, Skeleton, Notice } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";
