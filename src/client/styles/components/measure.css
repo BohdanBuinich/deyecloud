@@ -28,7 +28,7 @@
 .tile { min-inline-size: 0; display: grid; gap: var(--s-2); align-content: start; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .tile-title { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
 .tile-icon { inline-size: 26px; block-size: 26px; flex: none; display: grid; place-items: center; border-radius: 9px; background: var(--tone-bg); color: var(--tone); --knock: var(--tone-bg); }
-.tile-icon .i { inline-size: 16px; block-size: 16px; }
+.tile-icon .i { --icon: var(--icon-sm); --icon-line: 2; }
 .tile-value { font: 700 var(--text-xl)/1.05 var(--font-display); letter-spacing: -.03em; }
 .tile-caption { font-size: var(--text-xs); line-height: 1.35; color: var(--ink-2); }
 
@@ -56,9 +56,9 @@
   font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
   --knock: var(--tone-bg, var(--surface));
 }
-.pill .i { inline-size: 14px; block-size: 14px; }
+.pill .i { --icon: var(--icon-xs); --icon-line: 2; }
 .pill b { color: var(--ink); font-weight: 650; }
 
 /* Charge change ↑ / ↓ */
 .delta { display: inline-flex; align-items: center; gap: 1px; color: var(--tone); font-weight: 650; }
-.delta .i { inline-size: 13px; block-size: 13px; stroke-width: 2.2; }
+.delta .i { --icon: var(--icon-xs); --icon-line: 2; }

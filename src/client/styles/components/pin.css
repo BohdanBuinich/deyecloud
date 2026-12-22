@@ -8,7 +8,7 @@
   text-align: center;
 }
 .pin-badge { inline-size: 52px; block-size: 52px; display: grid; place-items: center; margin-block-end: var(--s-1); border-radius: var(--r-full); background: var(--accent-bg); color: var(--accent); }
-.pin-badge .i { inline-size: 26px; block-size: 26px; stroke-width: 1.8; }
+.pin-badge .i { --icon: var(--icon-xl); }
 .pin h2 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; }
 .pin-lead { font-size: var(--text-md); color: var(--ink-2); }
 

@@ -25,7 +25,7 @@
   background: var(--accent); color: var(--surface);
   box-shadow: 0 0 0 10px var(--accent-bg);
 }
-.update-badge .i { inline-size: 36px; block-size: 36px; stroke-width: 1.9; }
+.update-badge .i { --icon: var(--icon-2xl); }
 .update-badge[data-busy="true"] .i { animation: spin 1s linear infinite; }
 
 .update h1 { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; text-wrap: balance; }

@@ -19,7 +19,7 @@
 [data-outgoing="true"] { opacity: .45; transition-delay: .3s; }
 
 .state { display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-6) var(--s-2); text-align: center; color: var(--ink-2); }
-.state > .i { inline-size: 28px; block-size: 28px; color: var(--ink-3); }
+.state > .i { --icon: var(--icon-xl); color: var(--ink-3); }
 
 .empty { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; font-size: var(--text-md); color: var(--ink-2); }
 .empty .i { color: var(--ink-3); }

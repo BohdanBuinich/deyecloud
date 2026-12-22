@@ -25,7 +25,7 @@ export function InverterHeader({ model, state, waiting, now, onSettings }: {
   const rating = model?.ratedW ? `${msg("inverter.ratedPower", { power: k0.format(model.ratedW / 1000) })} · ` : "";
   return (
     <header className="inverter-head">
-      <span className="device-icon"><Icon name="inverter" /></span>
+      <span className="device-icon"><Icon name="inverterUnit" /></span>
       <div className="device">
         <h2>{model?.model ?? msg("common.inverter")}</h2>
         {model ? <>

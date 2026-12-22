@@ -20,7 +20,7 @@
 .readout { display: grid; gap: 6px; align-content: start; padding: var(--s-3) 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .readout-top { min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .readout-title { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--text-sm) var(--font-text); color: var(--ink-2); }
-.readout-title .i { inline-size: 15px; block-size: 15px; }
+.readout-title .i { --icon: var(--icon-sm); --icon-line: 2; }
 .readout-value { min-block-size: 1.75rem; font: 700 1.75rem/1 var(--font-display); letter-spacing: -.03em; }
 .readout-value small { font-size: .5em; }
 .readout-none { font-size: var(--text-lg); color: var(--ink-3); font-weight: 600; letter-spacing: 0; }

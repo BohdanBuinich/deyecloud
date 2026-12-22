@@ -3,6 +3,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
+import { LOGO } from "./src/shared/logo.ts";
 import { buildId } from "./tools/buildId.ts";
 import { contentSecurityPolicyHeaders } from "./tools/csp.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
@@ -40,12 +41,13 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       {
-        name: "app-language",
+        name: "page-values",
         transformIndexHtml: {
           order: "pre",
           handler: (html) => Object.entries({
             APP_LANGUAGE: language, APP_SHORT_NAME: shortName, APP_NAME: name,
             NOT_OPENED_TITLE: notOpened.title, NOT_OPENED_TEXT: notOpened.text, NOT_OPENED_RETRY: notOpened.retry,
+            LOGO_HOUSE: LOGO.house, LOGO_BOLT: LOGO.bolt, LOGO_GROUND: LOGO.ground,
           }).reduce((page, [key, text]) => page.replaceAll(`%${key}%`, text), html),
         },
       },
@@ -55,7 +57,7 @@ export default defineConfig(({ mode }) => {
       cloudflare({ persistState: process.env.STATION_STATE !== "memory" }),
       VitePWA({
         injectRegister: false, // src/client/app/serviceWorker.ts registers it
-        includeAssets: ["icon.svg", "apple-touch-icon.png", "favicon-32.png", "favicon-16.png", "robots.txt"],
+        includeAssets: ["icon.svg", "favicon.svg", "apple-touch-icon.png", "favicon-32.png", "robots.txt"],
         manifest: {
           name,
           short_name: shortName,

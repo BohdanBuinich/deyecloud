@@ -3,10 +3,10 @@ import { Icon, type IconName } from "../../ui/Icon";
 
 const SECTIONS = [
   { id: "overview", icon: "now" },
-  { id: "phases", icon: "pylon" },
+  { id: "phases", icon: "phases" },
   { id: "battery", icon: "battery" },
-  { id: "trends", icon: "history" },
-  { id: "log", icon: "clock" },
+  { id: "trends", icon: "trend" },
+  { id: "log", icon: "journal" },
 ] as const satisfies readonly { id: string; icon: IconName }[];
 
 export type InverterSection = (typeof SECTIONS)[number]["id"];

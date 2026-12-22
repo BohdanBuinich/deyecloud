@@ -33,6 +33,8 @@
   --page-max: 1240px;     /* wide screens */
   --column-max: 560px;    /* phones and the single-column tablet layout */
   --tabbar-h: 0px;        /* set by layout.css on phones */
+  /* Icons. Small ones have heavier lines (--icon-line), or they would look thinner than the text. */
+  --icon-xs: 14px; --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px; --icon-xl: 28px; --icon-2xl: 36px;
   --tap: 44px;            /* smallest touch target */
   --card-pad: var(--s-5); /* density; layout.css raises it on wide screens */
   --card-title: var(--text-base);

@@ -19,7 +19,8 @@
     "test": "vitest run",
     "lint": "oxlint --deny-warnings",
     "e2e": "playwright test",
-    "backup": "node scripts/backup.ts"
+    "backup": "node scripts/backup.ts",
+    "icons": "node scripts/icons.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

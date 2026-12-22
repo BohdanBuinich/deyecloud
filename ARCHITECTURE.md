@@ -163,7 +163,7 @@ In Workers Observability they are the events whose `source` has a `client` field
 | [`src/sw.ts`](src/sw.ts) | Service worker: pages from the network, precache offline. |
 | [`src/shared/contract/`](src/shared/contract/) | Everything the station and pages exchange: types, and valibot schemas for what is validated. |
 | [`src/shared/`](src/shared/) | What both the station and the page use: power calculations, freshness, calendar, configuration rules, common locale catalogs. |
-| [`scripts/`](scripts/) | Deploy, backup, and Telegram setup, on the Worker's own rules and names. |
+| [`scripts/`](scripts/) | Deploy, backup, and Telegram setup, on the Worker's own rules and names; and `npm run icons`, which draws the browser and home-screen icons from the mark in [`src/shared/logo.ts`](src/shared/logo.ts). |
 | [`mock/`](mock/) | A mock Deye API for development and tests. |
 
 ## Forecast

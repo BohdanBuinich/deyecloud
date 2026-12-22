@@ -20,14 +20,13 @@
       try { var t = localStorage.getItem("deye_theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
   </head>
   <body>
     <!-- The splash (src/client/app/splash.ts) is part of the page, so it is drawn before any script loads. -->
     <div id="splash" class="splash" aria-hidden="true">
-      <span class="splash-mark"><svg class="i" viewBox="0 0 24 24"><path pathLength="1" d="M4 20.5V9.2L12 4l8 5.2v11.3" /><path class="splash-bolt" pathLength="1" d="m12.8 9.2-2.6 4h3.6l-2.6 4" /><path pathLength="1" d="M2.5 20.5h19" /></svg></span>
+      <span class="splash-mark"><svg class="i" viewBox="0 0 24 24"><path pathLength="1" d="%LOGO_HOUSE%" /><path class="splash-bolt" pathLength="1" d="%LOGO_BOLT%" /><path pathLength="1" d="%LOGO_GROUND%" /></svg></span>
       <span class="splash-charge"></span>
     </div>
     <!-- Shown when the app's own files do not load. -->

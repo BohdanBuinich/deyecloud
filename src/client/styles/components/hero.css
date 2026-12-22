@@ -25,7 +25,7 @@
   background: var(--surface); color: var(--tone);
   --knock: var(--surface);
 }
-.hero-icon .i { inline-size: 26px; block-size: 26px; }
+.hero-icon .i { --icon: var(--icon-xl); }
 .hero-title { font: 720 clamp(1.5rem, 8cqi, 2.25rem)/1.1 var(--font-display); letter-spacing: -.04em; text-wrap: balance; }
 .hero-sub { margin-block-start: 4px; font-size: var(--text-md); color: var(--ink-2); }
 .hero-sub b { color: var(--ink); font-weight: 650; }
@@ -44,7 +44,7 @@
 
 .fact { min-inline-size: 0; display: grid; gap: var(--s-1); padding-inline-start: clamp(12px, 4cqi, 24px); border-inline-start: 1px solid var(--line); }
 .fact-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
-.fact-label .i { inline-size: 16px; block-size: 16px; color: var(--tone); }
+.fact-label .i { --icon: var(--icon-sm); --icon-line: 2; color: var(--tone); }
 .fact-value { font: 700 clamp(1.1rem, 5.5cqi, 1.625rem)/1.15 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .fact-note { font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 

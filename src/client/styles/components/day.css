@@ -18,7 +18,7 @@
 .outage-head > :last-child { color: var(--batt); }
 .outage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s-4); font-size: var(--text-sm); color: var(--ink-2); }
 .outage-meta > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.outage-meta .i { inline-size: 15px; block-size: 15px; color: var(--ink-3); }
+.outage-meta .i { --icon: var(--icon-sm); --icon-line: 2; color: var(--ink-3); }
 .outage-meta b { color: var(--ink); font-weight: 650; }
 
 .live-chip {

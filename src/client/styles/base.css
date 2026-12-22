@@ -34,7 +34,7 @@ table { border-collapse: collapse; }
 [data-tone="accent"] { --tone: var(--accent); --tone-fill: var(--accent);      --tone-bg: var(--accent-bg); }
 
 /* Icons: 24 grid, 1.75 stroke. Decorative; the text next to them carries meaning. */
-.i { inline-size: 1.25em; block-size: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.22em; }
+.i { inline-size: var(--icon, var(--icon-md)); block-size: var(--icon, var(--icon-md)); flex: none; fill: none; stroke: currentColor; stroke-width: var(--icon-line, 1.75); stroke-linecap: round; stroke-linejoin: round; vertical-align: -.22em; }
 
 /* Numbers line up in columns and use the display face. */
 .num { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
