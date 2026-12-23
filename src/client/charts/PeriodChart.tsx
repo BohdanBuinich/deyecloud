@@ -1,9 +1,9 @@
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
-import type { PeriodItem } from "../domain/period";
+import { averageTotal, type PeriodItem } from "../domain/period";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
-import { DataTable, EnergyReadout, Legend, OutagePill } from "./parts";
+import { DataTable, EnergyReadout, Legend, type LegendKey, OutagePill } from "./parts";
 import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
 import { niceAxis } from "./scale";
 import { ScrubChart, type Slot } from "./ScrubChart";
@@ -25,7 +25,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
   const y = (v: number) => base - (v / max) * (base - top);
   const cx = (i: number) => x0 + (i + 0.5) * slot;
   const bw = Math.min(slot * 0.64, roomy ? 28 : 16);
-  const avg = real.length ? real.reduce((s, o) => s + o.total, 0) / real.length : 0;
+  const avg = averageTotal(items);
 
   // Labels that fit: every month or every other day when there is room.
   const ticks: [number, string][] = kind === "year"
@@ -57,13 +57,17 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
                 <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} grid={o.total - o.batt} batt={o.batt} />
               </g>
             ))}
-            <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />
-            <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">{msg("chart.averageShort")}{k0.format(avg)}</text>
+            {avg != null && (
+              <>
+                <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />
+                <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">{msg("chart.averageShort")}{k0.format(avg)}</text>
+              </>
+            )}
             {ticks.map(([i, t]) => <TimeLabel key={i} x={cx(i)} base={base}>{t}</TimeLabel>)}
           </>
         )}
       </ScrubChart>
-      <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ["avg", msg("chart.average")]]} unit={msg("period.axisUnit", { period: kind === "month" ? msg("period.perDay") : msg("period.perMonth") })} />
+      <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ...(avg == null ? [] : [["avg", msg("chart.average")] as [LegendKey, string]])]} unit={msg("period.axisUnit", { period: kind === "month" ? msg("period.perDay") : msg("period.perMonth") })} />
       <DataTable summary={msg("chart.table")} head={[kind === "month" ? msg("period.day") : msg("period.month"), msg("common.used"), msg("common.fromBattery"), msg("period.outageTable")]}
         rows={real.map((o) => [o.label, k0.format(o.total), k0.format(o.batt), o.outMin == null ? "—" : o.outMin ? k1.format(o.outMin / 60) : "0"])} />
     </div>

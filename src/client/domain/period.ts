@@ -27,6 +27,7 @@ export interface PeriodItem {
   batt: number;            // of which from the battery
   outMin: number | null;   // minutes without mains, null = unknown
   current: boolean;        // the period still running (numbers grow)
+  whole: boolean;          // over, and every day of it is on record
 }
 
 export interface PeriodSummary {
@@ -39,11 +40,11 @@ export interface PeriodSummary {
   withOutages: number;             // days / months that had an outage
 }
 
-const item = (label: string, { use, discharge, outage_min, known_min }: MonthRow | YearRow, current: boolean): PeriodItem | null => {
+const item = (label: string, { use, discharge, outage_min, known_min }: MonthRow | YearRow, current: boolean, whole: boolean): PeriodItem | null => {
   const outMin = outage_min != null && (outage_min > 0 || (known_min ?? 0) > 0) ? Math.round(outage_min) : null;
   if (use == null && outMin == null) return null;
   const total = use == null ? null : Math.max(0, use);
-  return { label, total, batt: Math.min(total ?? 0, Math.max(0, discharge ?? 0)), outMin, current };
+  return { label, total, batt: Math.min(total ?? 0, Math.max(0, discharge ?? 0)), outMin, current, whole };
 };
 
 function summarize(items: (PeriodItem | null)[], rows: { known_min: number | null; buy: number | null }[]): PeriodSummary {
@@ -67,7 +68,7 @@ export function monthSummary(date: string, rows: MonthRow[], todayStr: string, l
   const items = Array.from({ length: daysInMonth(date) }, (_, i) => {
     const day = `${ym}-${String(i + 1).padStart(2, "0")}`;
     const r = by.get(day);
-    return r ? item(dayLabel(day), r, day === todayStr) : null;
+    return r ? item(dayLabel(day), r, day === todayStr, day < todayStr) : null;
   });
   return summarize(items, [...by.values()]);
 }
@@ -79,9 +80,15 @@ export function yearSummary(date: string, rows: YearRow[], todayStr: string, loc
   const items = Array.from({ length: 12 }, (_, i) => {
     const ym = `${y}-${String(i + 1).padStart(2, "0")}`;
     const r = by.get(ym);
-    return r ? item(monthName(i + 1), r, ym === cur) : null;
+    return r ? item(monthName(i + 1), r, ym === cur, ym < cur && r.days >= daysInMonth(ym)) : null;
   });
   return summarize(items, [...by.values()]);
+}
+
+/** Average use of the whole days or months. One still running, or with days missing, would pull it down. */
+export function averageTotal(items: (PeriodItem | null)[]): number | null {
+  const totals = items.flatMap((o) => o?.whole && o.total != null ? [o.total] : []);
+  return totals.length ? totals.reduce((s, v) => s + v, 0) / totals.length : null;
 }
 
 /** The periods with the longest outages, longest first. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MonthRow, YearRow } from "../../shared/contract";
-import { longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary } from "./period";
+import { averageTotal, longestOutages, monthSummary, periodKey, shiftPeriod, yearSummary } from "./period";
 
 const day = (day: string, values: Partial<MonthRow> = {}): MonthRow =>
   ({ day, use: null, buy: null, charge: null, discharge: null, outage_min: null, known_min: null, ...values });
@@ -49,5 +49,23 @@ describe("history periods", () => {
     expect(a.items[0]).toMatchObject({ outMin: null, current: false });
     expect(a.items[2]).toMatchObject({ label: "Березень", current: true });
     expect(a.items[3]).toBeNull();
+  });
+
+  it("averages whole days only: today is still filling up", () => {
+    const rows = [day("2026-12-01", { use: 30 }), day("2026-12-02", { use: 20 }), day("2026-12-03", { outage_min: 60 }), day("2026-12-04", { use: 1 })];
+    expect(averageTotal(monthSummary("2026-12-01", rows, "2026-12-04").items)).toBe(25);
+    expect(averageTotal(monthSummary("2026-12-01", rows, "2026-12-05").items)).toBe(17);
+    expect(averageTotal(monthSummary("2026-12-01", [day("2026-12-01", { use: 3 })], "2026-12-01").items)).toBeNull();
+  });
+
+  it("averages whole months only: neither the running month nor one with missing days", () => {
+    const rows = [
+      month("2028-01", { use: 90, days: 12 }), month("2028-02", { use: 580, days: 29 }),
+      month("2028-03", { use: 620, days: 31 }), month("2028-04", { use: 40, days: 30 }),
+    ];
+    const a = yearSummary("2028-01-01", rows, "2028-04-30");
+    expect(averageTotal(a.items)).toBe(600);
+    expect(a.total).toBe(1330);
+    expect(averageTotal(yearSummary("2028-01-01", rows.slice(0, 1), "2028-04-30").items)).toBeNull();
   });
 });
