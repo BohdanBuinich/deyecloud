@@ -2,9 +2,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 const scale = (page: Page) => page.evaluate(() => visualViewport!.scale);
 
-async function pinch(page: Page, scaleFactor = 2) {
+/** Two fingers moving apart (`factor` over 1) or together. Chrome's own pinch command does nothing on Linux. */
+async function pinch(page: Page, factor = 2) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.synthesizePinchGesture", { x: 200, y: 400, scaleFactor, gestureSourceType: "touch" });
+  const fingers = (apart: number) => [{ id: 0, x: 200, y: 400 - apart }, { id: 1, x: 200, y: 400 + apart }];
+  const start = factor > 1 ? 60 : 200, steps = 10;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(start) });
+  for (let step = 1; step <= steps; step++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(start * (1 + (factor - 1) * step / steps)) });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
 /** By script, as a zoomed page has moved its buttons. */

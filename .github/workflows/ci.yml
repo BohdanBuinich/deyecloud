@@ -1,22 +1,68 @@
+# Checks the app: every push on its own, and every pull request merged with main.
+# Nothing here deploys; a release is `npm run deploy` (DEPLOY.md).
 name: ci
 on:
   push:
-    branches: [main, "room/**"]
+    branches: ["**"]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+# A newer push replaces the run of an older one, except on main, where every commit keeps its result.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  ci:
+  check:
+    name: Types, lint, tests and build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm run build
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The tests talk to the mock Deye, so these values open nothing. Chrome comes with the runner.
+      - name: Configure the local station
+        run: |
+          cat > .dev.vars <<'VARS'
+          DEYE_APP_ID=ci
+          DEYE_APP_SECRET=ci
+          DEYE_EMAIL=ci@example.test
+          DEYE_PASSWORD=ci
+          DEYE_STATION_ID=1
+          APP_PIN=123456
+          SESSION_SECRET=not-a-secret-only-for-the-browser-tests
+          VARS
+      - run: npm run e2e -- --reporter=list,github --trace=retain-on-failure
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-traces
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
