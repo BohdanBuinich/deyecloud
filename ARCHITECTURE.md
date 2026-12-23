@@ -2,198 +2,202 @@
 
 [Overview](README.md) · [Deployment](DEPLOY.md)
 
-One Durable Object, `Station`, monitors one Deye station. It owns the station's SQLite storage, collects from its own alarm, serves the whole HTTP API with Hono, and holds the dashboards' WebSockets. The Worker in front of it only routes. Preact with signals renders the dashboard.
+One Durable Object, the **station**, does all the work for one building: it collects readings, stores them, answers the API and holds the dashboards' connections. The Worker in front of it only routes requests.
 
 ```mermaid
-flowchart TD
-    Alarm["Alarm, every 60 s"] --> Collect["Collection"]
-    Collect --> Deye["Deye Open API v1.0"]
-    Collect --> Store[("Station SQLite")]
-    Collect --> Push["WebSocket push"]
-    Collect --> Jobs["Due jobs"]
-    Collect --> Alerts["Telegram alerts"]
-    Visitor["Dashboard"] -->|/api/live, /api/history| Station["Station routes"]
-    Bot["Telegram webhook"] --> Station
-    Station --> Store
-    Cron["Cron, every 30 min"] -->|restart a lost alarm| Alarm
+flowchart LR
+    Clients["Dashboards<br>Telegram"] <--> Worker["Worker"]
+    subgraph Cloudflare
+        Worker <-->|"/api/*"| Station["Station<br>Durable Object"]
+        Cron["Cron"] -.->|watchdog| Station
+        Station <--> DB[("SQLite")]
+    end
+    Station -->|asks| Deye["Deye Cloud"]
 ```
 
-## Request path
+The cron runs every 30 minutes and only restarts the station's alarm if it was lost.
 
-The Worker sends `/api/*`, including the WebSocket upgrade, to the station named by `DEYE_STATION_ID` (`ctx.exports.Station.getByName`). Everything else is the app's static files. The Worker's cron only checks that the station's alarm is set. Input gates hold other events only while storage is awaited; while the station waits for Deye, a request can run. So every write is an idempotent upsert inside a synchronous transaction, and the Deye login is shared by concurrent callers.
+**Built with:** Preact and signals for the dashboard, Hono for the API, Valibot to check everything that comes from outside, Vite for the build.
 
 ## Collection
 
-Every minute the alarm re-arms itself first, so an error never stops collection. Then it:
+The station's alarm fires every minute. It schedules the next one first, so an error never stops collection.
 
-1. asks Deye, when a new reading can be there (the stored one is over 3 min 15 s old): the inverter (`device/latest`), and `station/latest` only when the inverter's reading is missing, incomplete or over five minutes old; the device list is cached for an hour, the alarm list and today's energy totals for five minutes, and inverter history is stored every fifteen minutes;
-2. stores the reading, today's totals, the inverter snapshot and collection health in one transaction; a reading with a stale timestamp only marks the station frozen;
-3. rebuilds grid state (on or off mains) from the new sample;
-4. schedules a gap refill when the previous sample is more than 12 minutes old;
-5. runs the jobs that are due, each recording its own error;
-6. assesses collection health (collection failing, Deye login on hold, frozen readings) and queues and sends Telegram alerts, also after a failed collection;
-7. pushes a `tick` to open dashboards.
+```mermaid
+flowchart LR
+    Ask["Ask Deye,<br>if a reading is due"] --> Store["Store it,<br>update outages"]
+    Store --> Jobs["Run<br>due jobs"]
+    Jobs --> Alerts["Send<br>alerts"]
+    Alerts --> Push["Update<br>dashboards"]
+```
 
-Each power and charge value comes from the inverter, else from the station; sources more than five minutes apart are not combined. Missing power stays `null`; a measured zero stays zero.
+The inverter publishes a reading every 3 minutes, and Deye has it within another minute. The station therefore asks once the stored reading is 3 min 15 s old. It asks the inverter first, and Deye's figures for the whole station only when the inverter's are missing, incomplete or old.
 
-Grid presence uses the highest reported phase voltage, above 150 V, when available; otherwise power flow can provide evidence in a backup-only installation. A sample holds its state for at most ten minutes; longer gaps are unknown time, not outages.
+### Reading the data
 
-| Deye endpoint | Purpose |
-| --- | --- |
-| `POST /account/token` | Obtain a bearer token, good for 60 days. The password is sent hashed. Refused sign-ins back off from 60 s to 6 h. |
-| `POST /station/latest` | The station's current measurements, to fill in for the inverter's. |
-| `POST /device/historyRaw` | The inverter's past readings, grid voltage included, to refill missing samples. |
-| `POST /station/history` | Energy totals of a day or of a month's days. |
-| `POST /station/device` | The station's devices. |
-| `POST /device/latest` | Inverter measurements, at most ten serial numbers per call. |
-| `POST /station/alertList` | The inverter's alarms. |
-| `POST /config/battery` | Battery reserve settings, when the application has access. |
+- **Missing is not zero.** A value Deye does not give is stored as `null`.
+- **Sources are not mixed** when they are more than 5 minutes apart.
+- **The grid is on** when any phase has at least 150 V. Without a voltage, the power flow decides: buying from the grid or charging the battery means on, running on the battery alone means off.
+- **Silence is not an outage.** A reading counts for at most 10 minutes. After that the grid state is unknown until the next one.
 
-### Calls to Deye
+### Talking to Deye
 
-[`src/worker/deye/`](src/worker/deye/) follows Deye's [API reference](https://developer.deyecloud.com/api) and [best practices](https://developer.deyecloud.com/best-practices). Every answer is read by a schema of its documented fields; a call answers or throws one of three errors:
-- **`DeyeRefusal`**: Deye understood the call and declines it. Only the codes about the token (`2101017`, `2101019`) lead to a new login; the other `2101…` codes are about the call.
-- **`DeyeUnavailable`**: no connection, a server error, HTTP 429, or a page instead of JSON.
-- **`DeyeHold`**: the call was not made. After failures in a row a path is left alone for 1, 2, 4, then 5 minutes. HTTP 429 stops every path, for up to 15 minutes or as long as `Retry-After` says. The pauses are stored in `deye_pauses`.
+The client in [`src/worker/deye/`](src/worker/deye/) follows Deye's [API reference](https://developer.deyecloud.com/api). A call returns checked data or throws one of three errors:
 
-Deye plans a base quota of about 100,000 requests a month and 60 a minute per application. The inverter publishes a reading every three minutes, and it arrives within a minute (measured in December 2026), so the station asks one or two times per reading: 14,000 to 29,000 requests a month. Alarms and today's totals add about 14,000, the device list and the daily jobs about 1,000. That makes 30,000 to 45,000 a month. While the logger is offline the station asks both sources every minute, about 2,900 a day. Each collection logs its count as `tick.deyeRequests`; the [usage page](https://developer.deyecloud.com/usage) shows Deye's own.
-
-## Jobs
-
-Periodic work is a row in the `jobs` table with its next run time and state.
-
-| Job | Does | Next run |
+| Error | Means | Then |
 | --- | --- | --- |
-| `prune` | Deletes samples older than 90 days and inverter history older than 180. | Next station midnight |
-| `gap` | Refills a hole in the samples from Deye's history; gives up after 24 h. | Hourly while pending |
-| `settle` | Re-reads yesterday's totals after midnight and once more after 08:00. | Hourly until done |
-| `month` | Compares last month with Deye's month list on days 2–8 after 09:00. | Hourly until done |
-| `battery` | Battery health over 60 days of samples (about 29k rows read at Deye's three-minute cadence). The battery voltage at mid charge, which rates the pack in kWh, is kept as inverter reports arrive. | Daily |
-| `batteryConfig` | Reads the battery reserve settings. | Daily |
+| `DeyeRefusal` | Deye understood and said no | Signs in again if the token was the reason |
+| `DeyeUnavailable` | No connection, a server error or a rate limit | Pauses that call for 1, 2, 4, then 5 minutes. A rate limit pauses all calls, for up to 15 minutes |
+| `DeyeHold` | The call was not made because of a pause | Waits |
+
+Refused sign-ins wait from 1 minute up to 6 hours. In normal work the station makes 30,000–45,000 calls a month; Deye plans about 100,000 for an application.
+
+<details>
+<summary>Deye endpoints in use</summary>
+
+| Endpoint | For |
+| --- | --- |
+| `/account/token` | Signing in; a token lasts 60 days |
+| `/device/latest` | The inverter's current reading |
+| `/station/latest` | The station's figures, to fill in for the inverter's |
+| `/station/device` | The list of devices |
+| `/station/alertList` | The inverter's alarms |
+| `/device/historyRaw` | Past readings, to refill gaps |
+| `/station/history` | Energy totals by day |
+| `/config/battery` | Battery settings, when the account may read them |
+
+</details>
+
+### Jobs
+
+Each job keeps its next run in the `jobs` table. One that fails is tried again in 10 minutes and does not hold up the others.
+
+| Job | Does | Runs |
+| --- | --- | --- |
+| `gap` | Refills a gap of more than 12 minutes from Deye's history | Hourly for up to a day |
+| `settle` | Re-reads yesterday's totals, which Deye finishes late | After midnight and after 08:00 |
+| `month` | Compares last month with Deye's totals | Days 2–8, until they agree |
+| `battery` | Measures battery health over 60 days | Daily |
+| `batteryConfig` | Reads the inverter's battery settings | Daily |
+| `prune` | Deletes data past its keeping time | Daily |
 
 ## Storage
 
-All tables live in the object's SQLite database and are created from one schema; a later change to it comes with one upgrade step.
+Everything is in the station's own SQLite database, defined in [`schema.ts`](src/worker/station/storage/schema.ts).
 
-| Table | Contents |
-| --- | --- |
-| `samples` | Minute samples: power, charge, grid voltage. 90 days. |
-| `daily` | Station-local energy totals and outage minutes. Kept forever. |
-| `grid_spans` | Stretches of known grid state (`start`, `end`, `on_grid`). Kept forever. |
-| `device_samples`, `device` | Inverter history (180 days), the latest snapshot, battery channels seen, battery settings. |
-| `reading`, `health`, `live_status` | The latest building reading; collection health and caches; the status pages are sent. |
-| `jobs` | Periodic work. |
-| `deye_pauses` | Deye paths left alone after failures. |
-| `deye_auth`, `auth`, `pin_failures`, `settings` | Deye token, sign-in backoff; session epoch; wrong PINs, each with its time and hashed client; operator settings. |
-| `alert_state`, `alert_outbox` | Alert baselines and the collection problems already reported; pending and recent Telegram deliveries (kept 180 days). |
+| Data | Tables | Kept |
+| --- | --- | --- |
+| Outages and daily totals | `grid_spans`, `daily` | Forever |
+| Readings | `samples` | 90 days |
+| Inverter history | `device_samples` | 180 days |
+| Alert deliveries | `alert_outbox` | 180 days |
+| Current state | `reading`, `device`, `live_status`, `health`, `alert_state` | Latest only |
+| Settings, sign-in and work in progress | `settings`, `auth`, `pin_failures`, `deye_auth`, `deye_pauses`, `jobs` | While needed |
 
-The database is bound to its station and time zone; a mismatch fails every request. Imports fill gaps without replacing stored readings and rebuild grid state from the earliest imported sample.
+While the station waits for Deye, it can serve other requests. So every write is one transaction that is safe to repeat.
 
-## Live data
+## Live dashboard
 
-The wire format lives in [`src/shared/contract/`](src/shared/contract/) and is version 3. Every message from the station is one shape, a `sync`: the server's build and time, the status, and optionally a day patch. A patch carries today's samples from a given second on (`since`), or the whole day (`since: null`), as columns with one time base, plus today's grid spans and totals.
+The station sends one kind of message, a `sync`: the current status and the part of today the page does not have yet. The same message comes over the WebSocket (`/api/live`) and over HTTP (`/api/status`). Its format is in [`src/shared/contract/`](src/shared/contract/).
 
-- **Connect.** `GET /api/live?date=…&after=…` upgrades to a WebSocket. The page says which day it holds and its newest sample, and the first `sync` brings only what it lacks. Pages of another site get 403, and past 300 open sockets 503 with `Retry-After`.
-- **Collection.** After each collection every socket gets one `sync` with the samples since the newest one the station held before; after a day change or an import, the whole day.
-- **Resync.** A page that cannot apply a patch (another day, a gap) sends `resync` with what it holds. A second resync within 10 s gets the status only; more than 30 messages a minute closes the socket with 1008.
-- **Status row.** The status is cached in memory and in the `live_status` row, so a connect after hibernation reads one row instead of rebuilding it.
+```mermaid
+stateDiagram-v2
+    [*] --> Connecting: show saved data
+    Connecting --> Live: first sync within 5 s
+    Connecting --> Retrying: socket failed
+    Live --> Retrying: connection lost
+    Retrying --> Connecting: after 1, 2, 4 s
+    Retrying --> Polling: 3 failures in a row
+    Polling --> Live: socket works again
+    Live --> Paused: 1 min in the background
+    Paused --> Connecting: page shown again
+```
 
-It answers `ping` with `pong` by the runtime's auto-response, so heartbeats never wake it. `GET /api/status?date=…&after=…` returns the same `sync` over plain HTTP.
+- **Retrying** also fetches the status over HTTP, so data arrives even where sockets are blocked.
+- **Polling** asks over HTTP every minute and tries the socket every 5 minutes.
+- **A live socket** is pinged every 25 s. The runtime answers, so pings do not wake the station.
 
-The page's `StationLink` ([`src/client/state/link.ts`](src/client/state/link.ts)) keeps the status and today in signals and needs no session:
-- **First paint.** The data saved on the device is read before the first paint, so a returning page starts with what it last knew; the saved day only while it is still today. The server's clock is saved with it, so the age of a reading is right even offline. Until the station answers, an old reading is shown with its date and time ("Power was on"). `contact` says what is known about reaching the station: `checking` at the start and after a minute or more in the background, then `ok` or `lost`. The page says the server cannot be reached only when it is `lost`.
-- **Splash.** `index.html` draws a splash over the main page. [`splash.ts`](src/client/app/splash.ts) removes it once the station has answered, after 0.8 s at the earliest and 2.5 s at the latest. When the app's own files do not load, a script in `index.html` shows a message with another try instead.
-- **Loading.** Every other wait follows the same rules ([`Placeholder.tsx`](src/client/ui/Placeholder.tsx), [`useLoad.ts`](src/client/hooks/useLoad.ts)): a screen opened again starts with what it had, the period on screen stays until the next one is ready ([`useOutgoing.ts`](src/client/hooks/useOutgoing.ts)), and placeholders take the content's places and appear only after 0.3 s. Signing out empties what screens have loaded, and an answer still on its way is dropped.
-- **Socket.** It opens the socket, which must bring a `sync` within 5 s. Each `sync` is validated; the server's time sets the page's clock.
-- **Falling back to HTTP.** A socket that fails first fetches `/api/status` and retries after 1, 2, then 4 s. After three failures in a row the page polls `/api/status` every minute and tries the socket every 5 minutes.
-- **Heartbeat.** A live socket is pinged every 25 s while visible and dropped if nothing comes back within 8 s.
-- **Background.** After a minute in the background the socket closes. Coming back reconnects at once (also when a retry was pending), or pings the open socket and asks for a resync.
+### Loading
 
-## Deploys and outdated pages
+A returning page shows its saved data at once, with the reading's date and time until the station answers. Only the main page has a splash, for 0.8 to 2.5 s. Elsewhere the old content stays until the new is ready, and placeholders appear only after 0.3 s.
 
-- **Build id.** Vite stamps one build id (UTC time and commit) into the app and the Worker. The station names it in `X-App-Build` on every `/api` answer and in every `sync`. The page reads it before the rest of a message, so a changed format cannot hide it ([`version.ts`](src/client/app/version.ts)).
-- **Update screen.** A page that sees another build gives way to a screen with one button, **Refresh**, and closes its live link: an outdated page is never used. The button waits until the service worker has stored the new version, then reloads. A failed download is reported, and the button works again.
-- **Service worker.** The worker ([`src/sw.ts`](src/sw.ts)) loads pages from the network and falls back to the saved app only when the network fails, answers with a server error or takes over 3 s. An app opened online is therefore the current one. A new worker takes over as soon as it has stored its files.
-- **Missing files.** After a deploy a page can ask for a file before it has reached every Cloudflare location. The Worker answers 404 with `no-store`, never the page, so no browser keeps a wrong copy under a file's name. `npm run deploy` waits until the page and its files are served.
-- **Unknown API paths** answer 404 before the session check, so an outdated page never takes a removed endpoint for a lost session.
+### Updates
 
-## Browser reports
+An outdated page is never used. Every answer names the station's build, and a page of another build gives way to a screen with a single **Refresh** button. The button waits until the [service worker](src/sw.ts) has stored the new version, then reloads.
 
-The Worker itself (not the station) takes `POST /api/_client` and only logs it as `{ client: { build, events } }`. Events are capped at 20 a request and must be short scalars. Pages report:
-- `boot`;
-- `first` (time to first data and whether it came over the socket or HTTP);
-- `ws` (socket failures);
-- `mode` (polling on or off);
-- `skew` (the page is outdated);
-- `error`.
+The service worker takes pages from the network. It uses the saved app only when the network fails, returns a server error or takes over 3 s.
 
-In Workers Observability they are the events whose `source` has a `client` field (filter on `$workers.scriptName`, then select `source.client`).
+## Runtime forecast
+
+During an outage the page gives a range: the earlier time assumes the high load of the last hour, the later one the average of the last 15 minutes. It counts down to the charge at which the inverter shuts down, not to 0 %. That charge comes from Deye's battery settings, else from the operator's setting, else it is 10 %. The code is in [`forecast.ts`](src/client/domain/forecast.ts).
 
 ## Access
 
-- **Public:** `GET /api/live`, `GET /api/status`, `GET /api/history`, `GET /api/ping`, and `POST /api/_client` for browser reports. Anyone with the dashboard URL can read building data.
-- **Operator:** a signed session cookie, given for the PIN and valid for a year, for inverter reads, settings, events, health, imports, exports and purges. Its key includes the PIN, so a new PIN signs everyone out; so does `POST /api/_logout_all`. The app itself has no sign-out. The session is checked route by route, and unknown API paths answer 404 to everyone.
-- **PIN guard.** Wrong PINs are counted per client (an HMAC of its address, never the address) in `pin_failures`: three are free, then each waits 5 s, doubling to 15 minutes. Each counts for an hour, or until that client enters the right PIN. After 100 wrong PINs within 15 minutes from all clients together, everyone waits until the oldest of them is 15 minutes old.
-- **Telegram:** the Worker checks the webhook's secret before it wakes the station; a request without it gets 404. The private menu shows the same building data as the dashboard. The group card answers only in its configured private group and shows the charge to the person who pressed. Alerts go to the configured user IDs in private chats; Telegram retries stop two hours after an alert was recorded.
-- **Monitoring:** `GET /api/ping` is public and answers 200, or 503 with the kinds of the current problems, for an outside uptime monitor. It reveals no readings.
+| Who | Can | Protected by |
+| --- | --- | --- |
+| Anyone with the address | See **Now** and **History** | Nothing: this data is public |
+| Operators | See the inverter, change settings, manage data | A PIN, then a signed cookie for a year |
+| Telegram | Call the bot's webhook | A secret, checked before the station wakes |
+
+After three wrong PINs, each further try waits: 5 s at first, doubling up to 15 minutes. If 100 wrong PINs come within 15 minutes from all visitors together, everyone waits. Addresses are stored only as keyed hashes.
+
+## Health
+
+| Problem | Means |
+| --- | --- |
+| `collection` | No successful collection for over 5 minutes |
+| `frozen` | Deye answers, but its newest reading is over 12 minutes old |
+| `stalled` | Nothing was even tried for 5 minutes: the alarm has stopped |
+
+`/api/ping` names them for an uptime monitor, and `/api/_health` adds the details for operators. [Alerts](DEPLOY.md#telegram-bot) report the first two; a stopped station cannot report itself, so `stalled` needs the outside monitor.
+
+Browsers report failed connections, loading times and errors to `/api/_client`. The Worker only logs them.
 
 ## Source map
 
-| Path | Responsibility |
-| --- | --- |
-| [`src/worker/index.ts`](src/worker/index.ts) | Worker: routing, cron watchdog, exports `Station`. |
-| [`src/worker/station/Station.ts`](src/worker/station/Station.ts) | The Durable Object shell: storage, alarm, WebSockets. |
-| [`src/worker/station/collection/`](src/worker/station/collection/) | One collection cycle (`collector.ts`): asking Deye (`fetch.ts`), combining its sources (`observation.ts`), storing the result (`store.ts`). |
-| [`src/worker/station/storage/`](src/worker/station/storage/) | The SQL interface, the schema and its upgrades, and the only writers of `samples` and `daily`. |
-| [`src/worker/station/grid/`](src/worker/station/grid/) | Whether mains is there: stored spans and outage minutes (`spans.ts`), the state now (`power.ts`), losses and returns (`events.ts`). |
-| [`src/worker/station/device/`](src/worker/station/device/) | The inverter: latest snapshot, trends, battery channels, voltage at mid charge, battery settings. |
-| [`src/worker/station/jobs/`](src/worker/station/jobs/) | The job runner and each job. |
-| [`src/worker/station/history/`](src/worker/station/history/) | Day, month and year reads (`read.ts`); refills from Deye (`refill.ts`, `month.ts`); export and import of tables (`transfer.ts`); purge. |
-| [`src/worker/station/http/`](src/worker/station/http/) | HTTP API (Hono): one module each for the public, sign-in, operator and maintenance routes; request validation, sessions, PIN guard. |
-| [`src/worker/station/live/`](src/worker/station/live/) | The status and day patches (`view.ts`); the sockets (`hub.ts`). |
-| [`src/worker/station/monitor/`](src/worker/station/monitor/) | Collection problems (`problems.ts`), when to alert about them (`alerts.ts`) and Telegram delivery (`outbox.ts`). |
-| [`src/worker/deye/`](src/worker/deye/) | Deye client: transport, pauses, login, and one module each for the station, the inverter and the history. |
-| [`src/worker/telegram/`](src/worker/telegram/) | Bot API calls, webhook, messages. |
-| [`src/client/state/`](src/client/state/) | The station link (socket, HTTP fallback, heartbeat), saved data, what screens have loaded, the server's clock, the operator role. |
-| [`src/client/app/`](src/client/app/) | The page itself: the splash, routes, device storage, page events, service worker, version check, browser reports. |
-| [`src/client/domain/`](src/client/domain/) | Screen models without UI: now, a day, forecast, inverter, diagnostics. |
-| [`src/client/features/`](src/client/features/) | One folder per screen, and the bar around them (`shell/`). |
-| [`src/client/charts/`](src/client/charts/), [`ui/`](src/client/ui/), [`hooks/`](src/client/hooks/) | Charts on one shared frame, common components, hooks. |
-| [`src/worker/clientReport.ts`](src/worker/clientReport.ts) | Browser loading reports, logged by the Worker. |
-| [`src/sw.ts`](src/sw.ts) | Service worker: pages from the network, precache offline. |
-| [`src/shared/contract/`](src/shared/contract/) | Everything the station and pages exchange: types, and valibot schemas for what is validated. |
-| [`src/shared/`](src/shared/) | What both the station and the page use: power calculations, freshness, calendar, configuration rules, common locale catalogs. |
-| [`scripts/`](scripts/) | Deploy, backup, and Telegram setup, on the Worker's own rules and names; and `npm run icons`, which draws the browser and home-screen icons from the mark in [`src/shared/logo.ts`](src/shared/logo.ts). |
-| [`mock/`](mock/) | A mock Deye API for development and tests. |
-
-## Forecast
-
-The status carries the battery capacity, the charge the inverter shuts down at (`cutoffSoc`) and where that came from: Deye's battery settings when the account may read them (this one may not: Deye answers `2101042`), else the operator's setting, else 10 %. The page ([`src/client/domain/forecast.ts`](src/client/domain/forecast.ts)) counts down to the cutoff, never to 0 %. Off mains it shows a range: sooner at the high draw of the last hour (the 90th percentile of discharging samples, `highBattW`), later at the 15-minute average. Past 18 hours it gives hours instead of a clock time.
-
-## Collection health
-
-[`monitor/problems.ts`](src/worker/station/monitor/problems.ts) derives the current problems from what the station already stores:
-- **collection**: no successful collection for over five minutes, caused by a Deye login hold (with when logins resume) or by Deye not answering;
-- **frozen**: Deye answers, but the newest reading is older than 12 minutes;
-- **stalled**: no collection was even tried for 5 minutes, so the alarm is not running. Only a request can see this; the cron watchdog restarts the alarm within 30 minutes.
-
-`GET /api/_health` lists them for the operator and `GET /api/ping` for an outside monitor. Each collection tells the alert recipients about a collection or frozen problem once it has lasted 15 minutes, and once more when it ends. With no recipients configured nothing is evaluated or stored.
+```text
+src/
+├── worker/
+│   ├── index.ts        routing, the cron watchdog
+│   ├── deye/           the Deye client
+│   ├── telegram/       the bot: webhook, messages
+│   └── station/
+│       ├── Station.ts  the Durable Object: alarm, sockets
+│       ├── collection/ one collection, from asking to storing
+│       ├── grid/       outages
+│       ├── device/     the inverter: snapshot, trends, battery
+│       ├── history/    reading, refilling, export and import
+│       ├── jobs/       the job runner and each job
+│       ├── live/       what open dashboards get
+│       ├── monitor/    problems and alerts
+│       ├── http/       API routes, sign-in, PIN guard
+│       └── storage/    schema and SQL access
+├── client/
+│   ├── features/       one folder per screen
+│   ├── domain/         what the screens show, without UI
+│   ├── state/          the live link, saved data, session
+│   ├── app/            splash, routes, updates
+│   ├── charts/ ui/ hooks/ styles/
+│   └── i18n/           Ukrainian and English texts
+├── shared/             rules and types both sides use
+└── sw.ts               the service worker
+mock/                   a mock Deye for development and tests
+scripts/                deploy, backup, Telegram setup, icons
+site/                   builds this documentation
+```
 
 ## Tests
 
-`npm test` runs three Vitest projects:
-- **unit** (`*.test.ts`): pure modules in Node; station modules take a small synchronous `Sql` interface and run on Node's built-in SQLite ([`test/support/sql.ts`](test/support/sql.ts)).
-- **ui** (`*.ui.test.tsx`): components in happy-dom with Testing Library, answering `fetch` with fixtures.
-- **worker** (`*.worker.test.ts`): the real Worker and station object in the Workers runtime ([`@cloudflare/vitest-plugin`](https://developers.cloudflare.com/workers/testing/vitest-integration/)), with every outbound request answered by the mock Deye. They cover the sockets, the HTTP API, sessions, the PIN guard and the Telegram webhook.
+| Command | Runs |
+| --- | --- |
+| `npm test` | **unit**: plain modules and SQL in Node<br>**ui**: components in happy-dom<br>**worker**: the real Worker and station in the Workers runtime |
+| `npm run e2e` | Playwright in Chrome: live updates, history, sign-in, loading, updates, offline use |
 
-`npm run e2e` runs [Playwright](https://playwright.dev) in the installed Chrome ([`e2e/`](e2e/)). The dev server with the mock Deye and an empty in-memory station covers the live socket and its HTTP fallback, a returning page asking only for what it lacks, History, operator sign-in, the settings dialog and the language switch. The built app covers what is on screen frame by frame while it opens, the update screen, and the service worker: pages from the network, and the saved app without one.
+All of them use the mock Deye. On GitHub, [`ci`](.github/workflows/ci.yml) runs them for every push and pull request, and [`docs`](.github/workflows/docs.yml) publishes this documentation from `main`. Neither releases the app; that is [`npm run deploy`](DEPLOY.md#publish-the-dashboard).
 
-## Page delivery
+## Adding a language
 
-Residents load the app chunk and a `vendor` chunk (Preact, signals, the message runtime, valibot). A deploy that changes only app code leaves `vendor` cached. The operator's **Inverter** screen is a separate chunk loaded after sign-in; if it fails to load, the page offers a reload. Messages are parsed at build time by [`tools/messages.ts`](tools/messages.ts); the page carries `intl-messageformat` without its ICU parser.
+1. Add it to [`localeSettings`](src/shared/locales/config.ts).
+2. Translate the [dashboard texts](src/client/i18n/) and the [shared texts](src/shared/locales/).
 
-## Languages
-
-Ukrainian and English use the same components. The browser stores its language choice in a signal; changing it re-renders messages, charts and diagnostics without reloading data. Login responses carry an error code and retry interval, and the dashboard renders the message in the selected language. The Telegram bot uses Ukrainian.
-
-To add a language, extend [`localeSettings`](src/shared/locales/config.ts), add a [dashboard catalog](src/client/i18n/), and translate the [shared catalogs](src/shared/locales/). `VITE_APP_LOCALE` sets the build default and the installable app's manifest language, not the calendar or the user's saved choice. `VITE_APP_SHORT_NAME` overrides the home-screen label; keep a building-specific value in an ignored `.env.local`.
+The app opens in Ukrainian unless `VITE_APP_LOCALE` says otherwise, and remembers each visitor's choice. The Telegram bot speaks Ukrainian only.

@@ -4,7 +4,7 @@ import { marked, Renderer, TextRenderer } from "marked";
 
 const root = path.resolve(import.meta.dirname, "..");
 const output = path.join(import.meta.dirname, "_site");
-const [owner, repo] = (process.env.GITHUB_REPOSITORY || "botnick/deyecloud").split("/");
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || "BohdanBuinich/deyecloud").split("/");
 const repository = `https://github.com/${owner}/${repo}`;
 const site = new URL((process.env.SITE_URL || `https://${owner}.github.io/${repo}/`).replace(/\/?$/, "/"));
 const sources = "https://repo.invalid";
@@ -15,6 +15,8 @@ const pages = [
 ];
 const assets = new Set();
 const mermaidBundle = "node_modules/mermaid/mermaid.min.js";
+/** GitHub's note boxes: a quote that starts with [!NOTE] and so on. */
+const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/;
 
 const escapeHtml = (text) => text.replace(/[&<>"]/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
@@ -60,6 +62,13 @@ function renderGuide({ file, route }) {
     image(token) {
       const href = rewriteLink(token.href, file, route);
       return href == null ? escapeHtml(token.text) : super.image({ ...token, href });
+    }
+
+    blockquote(token) {
+      const [, kind] = ALERT.exec(token.text) ?? [];
+      if (!kind) return super.blockquote(token);
+      const body = this.parser.parse(marked.lexer(token.text.replace(ALERT, "")));
+      return `<aside class="alert ${kind.toLowerCase()}"><p class="alert-title">${kind[0]}${kind.slice(1).toLowerCase()}</p>\n${body}</aside>\n`;
     }
 
     html({ text }) {
@@ -110,18 +119,22 @@ ${content}
   ${hasDiagram ? `<script defer src="${url("")}${mermaidBundle}"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
-      const code = document.querySelector("code.language-mermaid");
-      if (!code || !window.mermaid) return;
-      try {
-        window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: "neutral" });
-        const { svg } = await window.mermaid.render("architecture-diagram", code.textContent);
-        const figure = document.createElement("figure");
-        figure.className = "diagram";
-        figure.tabIndex = 0;
-        figure.innerHTML = svg;
-        code.parentElement.replaceWith(figure);
-      } catch (error) {
-        console.warn("Could not render the Mermaid diagram:", error);
+      if (!window.mermaid) return;
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: "neutral" });
+      for (const [i, code] of document.querySelectorAll("code.language-mermaid").entries()) {
+        try {
+          const { svg } = await window.mermaid.render("diagram-" + i, code.textContent);
+          const figure = document.createElement("figure");
+          figure.className = "diagram";
+          figure.tabIndex = 0;
+          figure.innerHTML = svg;
+          // A wide diagram scrolls on a phone; a narrow one keeps its own size.
+          const drawing = figure.firstElementChild;
+          drawing.style.minWidth = "min(" + drawing.style.maxWidth + ", 36rem)";
+          code.parentElement.replaceWith(figure);
+        } catch (error) {
+          console.warn("Could not render a Mermaid diagram:", error);
+        }
       }
     });
   </script>` : ""}

@@ -2,100 +2,149 @@
 
 [Overview](README.md) · [Architecture](ARCHITECTURE.md)
 
-## Run locally
+You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account (the Free plan is enough), a Deye Cloud account with access to the station, and Node.js 24.2 or newer. To try the app first without any account, see [Get started](README.md#get-started).
 
-1. Install Node.js 24.2 or newer. Install dependencies and create the local configuration if it does not exist.
+## Publish the dashboard
+
+1. **Create a Deye application.** In the [Deye developer portal](https://developer.deyecloud.com/), enable **Station Monitoring** and **Device Monitoring**. Leave the control permissions off.
+
+2. **Fill in the production settings.** Copy the template and set the [required values](#settings).
 
    ```sh
    npm ci
-   test -f .dev.vars || install -m 600 .dev.vars.example .dev.vars
+   install -m 600 .dev.vars.example .env.vars
    ```
 
-2. Fill in [`.dev.vars`](.dev.vars.example). In the [Deye developer portal](https://developer.deyecloud.com/), enable **Station Monitoring** and **Device Monitoring**. Do not enable control permissions.
+3. **Sign in to Cloudflare.**
 
-   | Variable | Value |
-   | --- | --- |
-   | `DEYE_APP_ID`, `DEYE_APP_SECRET` | Credentials for the developer application. |
-   | `DEYE_EMAIL`, `DEYE_PASSWORD` | Deye account with access to the station. |
-   | `DEYE_STATION_ID` | The numeric **Plants ID** in **Plant List → your plant → Basic Info**. Not the inverter serial number. |
-   | `APP_PIN` | A random 6–8 digit PIN for operators. Residents do not use it. |
-   | `SESSION_SECRET` | An independent secret of at least 32 characters. Generate one with `openssl rand -hex 32`. |
+   ```sh
+   npx cf auth login
+   npx cf auth whoami
+   ```
 
-3. Run `npm run dev` and open [http://127.0.0.1:5174](http://127.0.0.1:5174). The local station collects from a mock Deye ([`mock/`](mock/)) with a made-up building, so the Deye values in `.dev.vars` may be placeholders. To work against the real Deye, run `DEYE_BASE_URL=https://eu1-developer.deyecloud.com/v1.0 npm run dev` with real values. The station starts collecting within a second of its first request and then with each new reading; the **Now** screen updates without a reload. The mock building has no mains 06:00–08:00 and 18:00–22:00 Kyiv time; to see an outage at another hour, set the hours, e.g. `MOCK_OUTAGES=0-3,18-22 npm run dev`.
-4. Select **Inverter**, enter the PIN, and compare the observation time and charge with Deye Cloud. Open a private window and confirm **Now** and **History** are public and **Inverter** requires the PIN.
+4. **Publish.** The first command is a rehearsal: it checks the settings and builds, but uploads nothing.
 
-The local station keeps its own SQLite storage under `.cloudflare/state`. Delete that folder to start over. The mock inverter includes one resolved F13 alarm from the previous Kyiv calendar day. Its trend history fills as the local station collects readings.
+   ```sh
+   npm run deploy:check
+   npm run deploy
+   ```
 
-## Deploy to Cloudflare
+5. **Compare with Deye Cloud.** Open **Inverter**, enter the PIN, and compare the time and the charge. Then open a private window: **Now** and **History** must open without a PIN, **Inverter** must ask for it.
 
-1. Run `npx cf auth login` and `npx cf auth whoami` to confirm the Cloudflare account.
-2. Create `.env.vars` from the same [template](.dev.vars.example). Set `WORKER_URL` to the public HTTPS dashboard origin and set the production `APP_PIN`. Both `.env.vars` and `.dev.vars` are ignored by Git.
-3. Check [`cloudflare.config.ts`](cloudflare.config.ts): the Worker exports the `Station` Durable Object with SQLite storage, and its cron runs every 30 minutes only to restart a lost alarm.
-4. Run `npm run deploy:check` to validate `.env.vars` and build a dry-run deployment. Run `npm run deploy` to publish. The release runs the quality checks, builds under a new build id (UTC time and commit), uploads the Worker and configured secrets, waits until the page and its files are served and `/api/ping` answers with that id in `X-App-Build` (the previous build answers for a minute or so), and then verifies the dashboard, operator sign-in and Telegram webhook. If a check after the upload fails, it prints how to roll back.
+A release goes through these steps and stops at the first that fails:
 
-Use `npm run tail` for logs. The deploy command updates the supplied secrets and keeps existing Cloudflare secrets that are omitted.
+```mermaid
+flowchart LR
+    Check["Types, lint, tests"] --> Build["Build"]
+    Build --> Upload["Upload the Worker<br>and its secrets"]
+    Upload --> Wait["Wait until the<br>new page is served"]
+    Wait --> Verify["Verify dashboard,<br>sign-in, Telegram"]
+```
 
-### Roll back
+> [!IMPORTANT]
+> `.env.vars` holds real passwords. Git ignores it; keep it that way.
 
-A release may change the storage ([`schema.ts`](src/worker/station/storage/schema.ts)), and an older build may then miss a table or column. The latest change, version 8, only drops a column that no build in use reads, so rolling back across it is safe for builds from `06dcb57` on.
+## Settings
 
-1. `npx cf workers deployments list --worker deyecloud-building` lists recent deployments and their version ids.
-2. `npx cf workers deployments create --worker deyecloud-building --strategy percentage --versions '[{"version_id":"<previous id>","percentage":100}]'` sends all traffic back to that version.
-3. Check `X-App-Build` on `/api/ping`. Open pages reload once when they see the other build.
+Production reads `.env.vars`, local work reads `.dev.vars`. Both follow [the same template](.dev.vars.example).
 
-### Backups
-
-`npm run backup` signs in with `APP_PIN` from `.env.vars` and saves every exportable table as NDJSON under `backups/<time>/` (ignored by Git). The building's history is private: keep backups off this public repository. `npm run backup -- restore backups/<time>` sends a backup back in parts under the import limit; stored samples are kept and only missing rows are added. Cloudflare also keeps 30 days of point-in-time recovery for Durable Object storage, but outage spans and day totals are kept for ever and exist only there, so take a backup now and then.
-
-### Free plan
-
-One station fits the Workers Free plan: 100,000 requests, 5 million rows read and 100,000 rows written a day. Measured in the Workers runtime by the tests ([`budget.worker.test.ts`](src/worker/station/live/budget.worker.test.ts), [`battery.worker.test.ts`](src/worker/station/jobs/battery.worker.test.ts)):
-
-| Work | Rows read | Rows written | A day |
-| --- | --- | --- | --- |
-| One collection, mains on / off | 79 / 123 | 11 | 1,440 alarms: about 130,000 read and 17,000 written with the alarm itself |
-| A page connecting with today saved | 5 | 0 | most connects |
-| A page connecting with nothing saved | about 1,200 at 20 h of samples | 0 | first visits |
-| Battery analysis | about 29,000 | 0 | once |
-
-Every collection logs one line, `{"tick":{"outcome","rowsRead","rowsWritten","bytes","sockets","ms"}}`: whether it stored a new sample, saw the one already stored, found Deye's reading frozen or failed; its storage use; the open pages; and its wall time. The observability logs show production's numbers at any time. Each open dashboard holds one WebSocket; messages to it do not count as requests. A request is one alarm, one page load's API calls or one socket connect.
-
-## Station time zone
-
-The default Deye endpoint is EU. For another region set `DEYE_BASE_URL` in `cloudflare.config.ts` to that region's `/v1.0` endpoint. Organization accounts can add `DEYE_COMPANY_ID` to `.env.vars`.
-
-The default calendar is `Europe/Kyiv`. Check that it agrees with Deye's station calendar, especially at midnight and during a daylight-saving change. If you change it before setup, align `SITE_TIME_ZONE` on the Worker and `VITE_SITE_TIME_ZONE` for the dashboard build. A station's storage is bound to its station ID and time zone; it refuses requests after either changes.
-
-## Operator API
-
-All of these need the operator session cookie from `POST /api/login`.
-
-| Request | Does |
+| Required | Value |
 | --- | --- |
-| `GET /api/_health` | Current problems, collection time, last error, Deye sign-in backoff, and every job's state. |
-| `POST /api/_backfill?from=YYYY-MM-DD&to=YYYY-MM-DD` | Refills up to 31 days inside the 90-day sample window from Deye's history. |
-| `POST /api/_refresh_month?month=YYYY-MM` | Compares stored day totals with Deye's month list. Add `confirm=1` to store Deye's figures after reviewing the differences. |
-| `POST /api/_purge?from=&to=` | Counts samples and inverter history in a window of Unix seconds (up to 31 days); add `confirm=1` to delete them. Day totals are kept. |
-| `GET /api/_export?table=` | Streams a table as NDJSON: `samples`, `daily`, `device_samples`, `settings` or `channels`. |
-| `POST /api/_import?table=` | Stores NDJSON rows from an export, at most 16 MB a request. Existing samples are kept; only their empty fields are filled. A malformed row is named in a 400 answer and nothing of its request is stored. |
-| `POST /api/_logout_all` | Signs every device out. The app has no sign-out of its own: use this, or change the PIN, when a device is lost. |
+| `DEYE_APP_ID`, `DEYE_APP_SECRET` | The Deye application's credentials |
+| `DEYE_EMAIL`, `DEYE_PASSWORD` | The Deye account |
+| `DEYE_STATION_ID` | The numeric **Plants ID** from **Plant List → your plant → Basic Info**, not the inverter's serial number |
+| `APP_PIN` | A random PIN of 6–8 digits for operators |
+| `SESSION_SECRET` | At least 32 characters, for example from `openssl rand -hex 32` |
+| `WORKER_URL` | The dashboard's public HTTPS address. Production only |
 
-`GET /api/ping` needs no session: it answers 200 while collection works and 503 with the problems' kinds (`collection`, `frozen`, `stalled`) when it does not. Point a free outside uptime monitor at it every 5 minutes; it is the only check that notices a station whose alarm stopped, and it costs about 300 requests a day.
+| Optional | Value |
+| --- | --- |
+| `BUILDING_NAME`, `BUILDING_ADDRESS` | Shown on the dashboard |
+| `DEYE_COMPANY_ID` | For Deye organization accounts |
+| `GRID_NOMINAL_V`, `GRID_NOMINAL_HZ` | For example 230 and 50. Without them the **Inverter** screen skips its voltage and frequency checks |
+| `TELEGRAM_*` | See [Telegram bot](#telegram-bot) |
 
-## Optional Telegram bot
+A deploy updates the values in the file. Secrets already in Cloudflare that the file leaves out stay as they are.
 
-Create a bot with `@BotFather` and keep Privacy Mode enabled. Add its token and webhook secret to `.env.vars`. Deploy derives the webhook from `WORKER_URL` and registers the private commands. Run `npm run telegram:webhook` to repeat registration on an existing deployment.
+### Region and time zone
+
+The defaults are Deye's EU servers and `Europe/Kyiv`. For another region, change `DEYE_BASE_URL` in [`cloudflare.config.ts`](cloudflare.config.ts). For another time zone, change `SITE_TIME_ZONE` there and set `VITE_SITE_TIME_ZONE` to the same zone for the build.
+
+> [!WARNING]
+> Choose the time zone before the first deploy. Stored data belongs to one station and one time zone, and the station refuses every request after either changes.
+
+## Telegram bot
+
+Residents ask the bot for the grid status and the battery charge. Operators get alerts.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and leave its Privacy Mode on.
+2. Set the token and the webhook secret in `.env.vars`, then run `npm run deploy`. It registers the webhook and the bot's commands.
+3. Ask each operator to start the bot and send `/id`. Add the numbers to `TELEGRAM_ALERT_USER_IDS` and deploy again.
+4. For a status card in the residents' private group, add the bot to it, set `TELEGRAM_BUILDING_GROUP_ID`, deploy, run `npm run telegram:card`, and pin the card.
 
 | Variable | Value |
 | --- | --- |
-| `TELEGRAM_BUILDING_BOT_TOKEN` | Token from BotFather. |
-| `TELEGRAM_BUILDING_WEBHOOK_SECRET` | Independent random secret, for example from `openssl rand -hex 32`. |
-| `TELEGRAM_ALERT_USER_IDS` | Comma-separated positive Telegram user IDs that receive private alerts. |
-| `TELEGRAM_BUILDING_STATISTICS_URL` | Optional HTTPS dashboard URL. The private menu defaults to the webhook's site. |
-| `TELEGRAM_BUILDING_GROUP_ID` | Optional negative chat ID for the group status card. |
+| `TELEGRAM_BUILDING_BOT_TOKEN` | The token from BotFather |
+| `TELEGRAM_BUILDING_WEBHOOK_SECRET` | A random secret, for example from `openssl rand -hex 32` |
+| `TELEGRAM_ALERT_USER_IDS` | Who gets alerts: user IDs separated by commas |
+| `TELEGRAM_BUILDING_GROUP_ID` | The group's ID, a negative number |
+| `TELEGRAM_BUILDING_STATISTICS_URL` | What the bot's dashboard button opens, when it is not `WORKER_URL` |
 
-Open the bot in Telegram and press **Start**. The private menu shows the building's grid status and battery. Anyone can use it to see the same data as the public dashboard. Ask each intended alert recipient to send `/id` after starting the bot, then add the IDs to `TELEGRAM_ALERT_USER_IDS`. `/id` also shows whether that account is on the list. Leave the webhook reachable if you use Cloudflare Access.
+Operators are told when:
 
-The station sends a private message when a fresh charge reading falls below the dashboard's low-charge setting, when a new active Deye fault appears, and when collection has failed or the readings have been frozen for 15 minutes (and again when that ends). The first readings set the starting state silently. A low-battery warning can fire again once charge climbs 3 percentage points above the threshold. Telegram retries stop two hours after an alert was recorded.
+- the charge falls below the low-charge setting;
+- the inverter reports a new fault;
+- collection has failed or readings have been frozen for 15 minutes, and again when that ends.
 
-To post the group card, add the bot to the private residents' group, set `TELEGRAM_BUILDING_GROUP_ID` in `.env.vars`, deploy, then run `npm run telegram:card`. Pin the card. Its charge button answers only the person who presses it.
+> [!TIP]
+> If you put the dashboard behind Cloudflare Access, leave the bot's webhook address open.
+
+## Keep it running
+
+**Uptime.** Point an outside monitor at `/api/ping` every 5 minutes. It answers 200 while collection works and 503 when it does not. This is the only check that notices a station that has stopped altogether.
+
+**Logs.** `npm run tail` streams them. Every collection writes one line with its result.
+
+**Backups.** Outages and daily totals are kept forever, and only in the station. Cloudflare can restore its storage to any point in the last 30 days; for anything older, make your own copies:
+
+```sh
+npm run backup                              # saves to backups/<time>/
+npm run backup -- restore backups/<time>    # adds what is missing, keeps stored readings
+```
+
+> [!CAUTION]
+> A backup is the building's private history. Do not commit it: this repository is public.
+
+### Free plan
+
+| A day | Used by collection | Free plan |
+| --- | --- | --- |
+| Rows read | about 130,000 | 5,000,000 |
+| Rows written | about 17,000 | 100,000 |
+| Requests | 1,440, plus page visits | 100,000 |
+
+### Operator API
+
+These requests need the session cookie from `POST /api/login`. Without `confirm=1`, `_refresh_month` and `_purge` change nothing and only report.
+
+| Request | Does |
+| --- | --- |
+| `GET /api/_health` | Shows current problems, the last error and the state of every job |
+| `POST /api/_backfill?from=&to=` | Refills up to 31 days of the last 90 from Deye. Dates are `YYYY-MM-DD` |
+| `POST /api/_refresh_month?month=` | Compares a month (`YYYY-MM`) with Deye's totals; `confirm=1` stores Deye's |
+| `POST /api/_purge?from=&to=` | Counts readings in up to 31 days, given in Unix seconds; `confirm=1` deletes them. Daily totals stay |
+| `GET /api/_export?table=` | Downloads `samples`, `daily`, `device_samples`, `settings` or `channels` as NDJSON |
+| `POST /api/_import?table=` | Uploads such a file, at most 16 MB at a time |
+| `POST /api/_logout_all` | Signs every device out, for example after a phone is lost. A new `APP_PIN` does the same |
+
+## Local development
+
+`npm run dev` runs the station against the [mock inverter](mock/deye.ts), with outages at 06:00–08:00 and 18:00–22:00 Kyiv time. Local data is in `.cloudflare/state`; delete that folder to start over.
+
+```sh
+# See an outage at another hour
+MOCK_OUTAGES=0-3,18-22 npm run dev
+
+# Use the real Deye, with real values in .dev.vars
+DEYE_BASE_URL=https://eu1-developer.deyecloud.com/v1.0 npm run dev
+```

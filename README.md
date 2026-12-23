@@ -4,44 +4,82 @@
 
 # Deye Backup Power Monitor
 
-[![CI](https://github.com/botnick/deyecloud/actions/workflows/ci.yml/badge.svg)](https://github.com/botnick/deyecloud/actions/workflows/ci.yml)
-![Cloudflare Workers + Durable Objects](https://img.shields.io/badge/Cloudflare-Durable%20Objects-F38020?logo=cloudflare&logoColor=white)
-![Preact 11](https://img.shields.io/badge/Preact-11-673AB8?logo=preact&logoColor=white)
-![Dashboard languages: Ukrainian and English](https://img.shields.io/badge/Language-Ukrainian%20%2F%20English-0057B7)
+**Is the power on, and how long will the battery last?**<br>
+A self-hosted dashboard for one building with a Deye inverter and a battery.
 
-[Deployment](DEPLOY.md) · [Architecture](ARCHITECTURE.md) · [Screenshots](#screenshots)
+[![CI](https://github.com/BohdanBuinich/deyecloud/actions/workflows/ci.yml/badge.svg)](https://github.com/BohdanBuinich/deyecloud/actions/workflows/ci.yml)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
+![Preact](https://img.shields.io/badge/Preact-11-673AB8?logo=preact&logoColor=white)
+![Node.js 24.2 or newer](https://img.shields.io/badge/Node.js-%E2%89%A5%2024.2-5FA04E?logo=nodedotjs&logoColor=white)
+
+[Get started](#get-started) · [Deployment](DEPLOY.md) · [Architecture](ARCHITECTURE.md)
+
+<img src="docs/shots/now.png" alt="Now: grid power is on and the battery is charging" width="24%" align="top">
+<img src="docs/shots/now-outage-dark.png" alt="Now during an outage, in the dark theme: the battery's estimated runtime" width="24%" align="top">
+<img src="docs/shots/history.png" alt="History: outages and consumption by month" width="24%" align="top">
+<img src="docs/shots/inverter.png" alt="Inverter: voltages, load, battery and temperature" width="24%" align="top">
 
 </div>
 
-A self-hosted dashboard for one building's backup power. Residents can check whether mains is available, see the battery charge and estimated runtime, and review recorded outages. Operators sign in to view the inverter, its phases, and its event log.
+## Screens
 
-| Screen | What it shows |
-| --- | --- |
-| **Now** | Mains status, battery charge, power flow, and today's measurements. |
-| **History** | Recorded outages and consumption by day, month, or year. |
-| **Inverter** | Operator-only diagnostics, per-phase readings, trends, and settings. |
+| Screen | Who | Shows |
+| --- | --- | --- |
+| **Now** | Everyone | Grid status, battery charge and runtime, power flow, today's outages and consumption |
+| **History** | Everyone | Outages and consumption by day, month and year |
+| **Inverter** | Operators, with a PIN | Phases, battery health, trends, event log and settings |
 
-The dashboard opens in Ukrainian by default. Choose Ukrainian or English in the same menu as Light, Dark, and System themes. Language does not change the station calendar (`Europe/Kyiv` by default). Residents never need a PIN. A dash means no measurement; it is not zero.
+- Opens on any phone, installs to the home screen, and shows the last known data without a network.
+- Ukrainian and English, light and dark.
+- An optional [Telegram bot](DEPLOY.md#telegram-bot) answers residents and alerts operators.
+- Read-only: it never sends a command to the inverter.
+- One building fits the [Cloudflare Workers Free plan](DEPLOY.md#free-plan).
 
-## Run it
+> [!NOTE]
+> A dash on screen means there is no measurement. It does not mean zero.
 
-Use Node.js 24.2 or newer and a Deye Cloud developer application with Station Monitoring and Device Monitoring access. Follow the [local setup](DEPLOY.md#run-locally) before [deploying](DEPLOY.md#deploy-to-cloudflare).
+## How it works
 
 ```mermaid
 flowchart LR
-    Deye["Deye Cloud"] -->|Each new reading| Station["Station object<br/>(SQLite)"]
-    Station -->|Live over WebSocket| Dashboard["Dashboard"]
-    Station -->|Status and alerts| Telegram["Optional Telegram bot"]
+    Inverter["Deye inverter"] --> Cloud["Deye Cloud"]
+    Cloud -->|"a reading every 3 min"| Station["Station<br>Cloudflare Durable Object"]
+    Station <--> DB[("SQLite")]
+    Station -->|WebSocket| App["Dashboard"]
+    Station -->|"replies and alerts"| Bot["Telegram bot"]
 ```
 
-One Cloudflare Durable Object per station reads Deye Cloud as new readings arrive, stores the readings in its own SQLite database, and pushes each new reading to open dashboards over a WebSocket. Opening a screen never contacts Deye. The station never sends inverter control commands. GitHub Pages hosts the documentation only.
+The station collects readings around the clock, stores them, and pushes each new one to every open dashboard. Opening a page never calls Deye. [Architecture](ARCHITECTURE.md) has the details.
 
-## Screenshots
+## Get started
 
-| Now | Backup power, dark theme | History |
-| --- | --- | --- |
-| [![Now screen and power flow](docs/shots/now.png)](docs/shots/now.png) | [![Battery runtime during an outage](docs/shots/now-outage-dark.png)](docs/shots/now-outage-dark.png) | [![Monthly outage and consumption history](docs/shots/history.png)](docs/shots/history.png) |
+You need Node.js 24.2 or newer. A Deye account is not needed: local work runs against a mock inverter.
 
-| Inverter | Operator sign-in |
+```sh
+git clone https://github.com/BohdanBuinich/deyecloud.git
+cd deyecloud
+npm ci
+cp .dev.vars.example .dev.vars
+```
+
+Set three values in `.dev.vars`, and leave the rest as they are:
+
+```ini
+DEYE_STATION_ID=1
+APP_PIN=123456
+SESSION_SECRET=any-local-text-of-at-least-32-characters
+```
+
+Run `npm run dev` and open <http://127.0.0.1:5174>. To connect a real inverter and publish the dashboard, follow [Deployment](DEPLOY.md).
+
+## Commands
+
+| Command | Does |
 | --- | --- |
-| [![Inverter diagnostics preview](docs/shots/inverter.png)](docs/shots/inverter.png) | [![Operator PIN screen](docs/shots/pin.png)](docs/shots/pin.png) |
+| `npm run dev` | Starts the app with the mock inverter |
+| `npm run check` | Checks types and lint, runs the tests |
+| `npm run e2e` | Runs the browser tests in the installed Chrome |
+| `npm run deploy:check` | Builds a release without publishing it |
+| `npm run deploy` | Publishes a release and verifies it |
+| `npm run backup` | Saves the station's history to `backups/` |
+| `npm run tail` | Streams the production logs |

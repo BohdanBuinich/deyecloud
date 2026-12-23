@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
 
-const [owner, repo] = (process.env.GITHUB_REPOSITORY || "botnick/deyecloud").split("/");
+const [owner, repo] = (process.env.GITHUB_REPOSITORY || "BohdanBuinich/deyecloud").split("/");
 const siteUrl = new URL((process.env.SITE_URL || `https://${owner}.github.io/${repo}/`).replace(/\/?$/, "/"));
 const output = join(import.meta.dirname, "_site");
 const read = (file) => readFileSync(join(output, file), "utf8");
@@ -28,7 +28,7 @@ test("serves the guides in English and keeps the old English URL working", () =>
 
 test("resolves Markdown links, fragments, and assets on a Pages project path", () => {
   const home = read("index.html");
-  assert.ok(home.includes('href="docs/deploy/#run-locally"'));
+  assert.ok(home.includes('href="docs/deploy/#telegram-bot"'));
   assert.ok(read("docs/deploy/index.html").includes(`href="https://github.com/${owner}/${repo}/blob/main/.dev.vars.example"`));
 
   for (const page of [...pages, "en/", "404.html"]) {
@@ -47,22 +47,24 @@ test("resolves Markdown links, fragments, and assets on a Pages project path", (
   }
 });
 
-test("publishes the English branding and the current dashboard screenshots", () => {
+test("publishes the mark and every screenshot the overview shows", () => {
   const home = read("index.html");
   assert.match(home, /<img src="\.\/public\/icon\.svg"[^>]*width="96"/);
-  assert.match(home, /alt="Dashboard languages: Ukrainian and English"/);
-  assert.match(home, /src="\.\/docs\/shots\/now\.png"/);
-  for (const file of ["now.png", "now-outage-dark.png", "history.png", "inverter.png", "pin.png"]) {
+  for (const file of ["now.png", "now-outage-dark.png", "history.png", "inverter.png"]) {
+    assert.ok(home.includes(`src="./docs/shots/${file}"`), `the overview does not show ${file}`);
     assert.ok(existsSync(join(output, "docs/shots", file)), `missing ${file}`);
   }
 });
 
+test("draws GitHub's note boxes", () => {
+  assert.match(read("index.html"), /<aside class="alert note"><p class="alert-title">Note<\/p>\n<p>A dash/);
+  for (const page of pages) assert.doesNotMatch(read(`${page}index.html`), /\[!/);
+});
+
 test("ships a locally hosted Mermaid renderer and keeps the diagram source as a fallback", () => {
-  const overview = read("index.html");
-  const architecture = read("docs/architecture/index.html");
-  assert.match(overview, /class="language-mermaid">flowchart\b/);
-  assert.match(overview, /src="\.\/node_modules\/mermaid\/mermaid\.min\.js"/);
-  assert.match(architecture, /class="language-mermaid">flowchart\b/);
-  assert.match(architecture, /src="\.\.\/\.\.\/node_modules\/mermaid\/mermaid\.min\.js"/);
-  assert.doesNotMatch(read("docs/deploy/index.html"), /mermaid\.min\.js/);
+  for (const page of pages) {
+    const html = read(`${page}index.html`), up = page ? "../../" : "./";
+    assert.match(html, /class="language-mermaid">flowchart\b/);
+    assert.ok(html.includes(`src="${up}node_modules/mermaid/mermaid.min.js"`));
+  }
 });

@@ -1,7 +1,6 @@
 /* npm run deploy: checks the production configuration in .env.vars, builds and uploads the
    Worker with its secrets under a new build id, waits until production serves that
    build and its page, then verifies the dashboard, the operator sign-in and the Telegram webhook.
-   If anything after the upload fails, it prints how to roll back (DEPLOY.md, Roll back).
 
    npm run deploy:check builds and checks without uploading. */
 import { spawnSync } from "node:child_process";
@@ -103,7 +102,7 @@ if (import.meta.main) await main(async () => {
   }
   upload(build, production.secrets);
   await verify(build, production).catch((error: unknown) => {
-    console.error(`To roll back: npx cf workers deployments list --worker ${WORKER_NAME}, then deploy the previous version (DEPLOY.md, Roll back).`);
+    console.error(`Build ${build} is uploaded but not verified. To see earlier versions: npx cf workers deployments list --worker ${WORKER_NAME}`);
     throw error;
   });
 });
