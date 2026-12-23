@@ -48,6 +48,8 @@ test("History keeps the period controls aligned with their cards on desktop and 
   const date = toolbar.locator(".stepper");
   const cards = page.locator(".history-content > .card");
   await toolbar.getByRole("button", { name: "Місяць" }).click();
+  // The placeholder has two cards as well, and the month replaces them.
+  await expect(page.getByRole("heading", { name: "Найдовші відключення" })).toBeVisible();
   await expect(cards).toHaveCount(2);
 
   const chartBox = (await cards.first().boundingBox())!;
