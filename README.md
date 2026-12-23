@@ -14,20 +14,36 @@ A self-hosted dashboard for one building with a Deye inverter and a battery.
 
 [Get started](#get-started) · [Deployment](DEPLOY.md) · [Architecture](ARCHITECTURE.md)
 
-<img src="docs/shots/now.png" alt="Now: grid power is on and the battery is charging" width="24%" align="top">
-<img src="docs/shots/now-outage-dark.png" alt="Now during an outage, in the dark theme: the battery's estimated runtime" width="24%" align="top">
-<img src="docs/shots/history.png" alt="History: outages and consumption by month" width="24%" align="top">
-<img src="docs/shots/inverter.png" alt="Inverter: voltages, load, battery and temperature" width="24%" align="top">
-
 </div>
 
 ## Screens
 
-| Screen | Who | Shows |
-| --- | --- | --- |
-| **Now** | Everyone | Grid status, battery charge and runtime, power flow, today's outages and consumption |
-| **History** | Everyone | Outages and consumption by day, month and year |
-| **Inverter** | Operators, with a PIN | Phases, battery health, trends, event log and settings |
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <h3>Now</h3>
+      <p>Grid status, battery charge, power flow and today's use</p>
+      <img src="docs/shots/now.png" alt="Now: grid power is on and the battery is charging" width="320">
+    </td>
+    <td width="50%" align="center" valign="top">
+      <h3>Now, during an outage</h3>
+      <p>How long the battery will last, here in the dark theme</p>
+      <img src="docs/shots/now-outage-dark.png" alt="Now during an outage: the battery's estimated runtime" width="320">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <h3>History</h3>
+      <p>Outages and consumption by day, month and year</p>
+      <img src="docs/shots/history.png" alt="History: outages and consumption by month" width="320">
+    </td>
+    <td width="50%" align="center" valign="top">
+      <h3>Inverter</h3>
+      <p>For operators, with a PIN: phases, battery, trends, log</p>
+      <img src="docs/shots/inverter.png" alt="Inverter: voltages, load, battery and temperature" width="320">
+    </td>
+  </tr>
+</table>
 
 - Opens on any phone, installs to the home screen, and shows the last known data without a network.
 - Ukrainian and English, light and dark.
