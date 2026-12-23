@@ -1,4 +1,4 @@
-/* The building's state as the station reports it to pages and the bot. */
+/* The building's state as the station reports it to pages. */
 import * as v from "valibot";
 
 const num = v.nullable(v.number());
@@ -16,27 +16,27 @@ export const Reading = v.object({
 });
 export type Reading = v.InferOutput<typeof Reading>;
 
-export const Power = v.object({
-  at: v.number(),
-  on: v.nullable(v.boolean()),  // mains present in the newest known span
-  since: num,                   // when that state began
-  sinceSoc: num,                // charge at that moment
-  avgBattW: num,                // battery power over the last 15 min (+ discharge)
-  highBattW: num,               // off mains: the high draw of the last hour (90th percentile)
-  fault: v.boolean(),
-  alerts: v.number(),
+/** What the station expects of the battery. Null = no honest answer, or not the case now. */
+export const Forecast = v.object({
+  /** Off mains: when the battery reaches the charge the inverter shuts down at, at the earliest and at the latest. */
+  empty: v.nullable(v.object({ cutoffSoc: v.number(), from: v.number(), to: v.number() })),
+  /** Charging: when the battery is full. */
+  full: num,
+  /** On mains: how long the battery would carry the building. */
+  reserveHours: num,
 });
-export type Power = v.InferOutput<typeof Power>;
+export type Forecast = v.InferOutput<typeof Forecast>;
+export const NO_FORECAST: Forecast = { empty: null, full: null, reserveHours: null };
 
 export const Status = v.object({
   reading: v.nullable(Reading),
-  power: Power,
-  battery: v.object({
-    capKwh: num,
-    cutoffSoc: v.number(),                                    // the charge the inverter shuts down at
-    cutoffFrom: v.picklist(["deye", "operator", "default"]),  // who said so
-  }),
+  /** The newest known grid state and when it began. */
+  grid: v.object({ on: v.nullable(v.boolean()), since: num }),
+  forecast: Forecast,
+  /** The charge below which the battery counts as low. */
   lowSoc: v.number(),
+  /** The inverter's active alarms, and whether one of them is a fault. */
+  alarms: v.object({ count: v.number(), fault: v.boolean() }),
   station: v.object({ name: v.nullable(v.string()), address: v.nullable(v.string()) }),
 });
 export type Status = v.InferOutput<typeof Status>;

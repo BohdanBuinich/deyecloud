@@ -79,6 +79,9 @@ export const share = (value: number | null | undefined, max: number | null | und
 
 /** Clock time at the station: "16:10". */
 export const hhmm = (ts: number) => siteParts(ts, TZ).time.slice(0, 5);
+/** The station gives times once per reading; the page counts down to them in between. */
+export const minutesUntil = (at: number, now: number) => Math.max(0, (at - now) / 60);
+
 /** Station-local day of a timestamp: "2026-12-19". */
 export const dayOf = (ts: number) => dayAt(ts, TZ);
 export const shiftDay = addDays;

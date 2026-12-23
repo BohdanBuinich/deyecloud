@@ -44,6 +44,12 @@ describe("StationView", () => {
     expect(woken.refresh(NOW).lowSoc).toBe(35);
   });
 
+  it("does not use a status another build kept", () => {
+    const sql = station();
+    sql.run("INSERT INTO live_status (id, build, status) VALUES (1, 'older', '{}')");
+    expect(new StationView(sql, ENV, ZONE).current(NOW)).toMatchObject({ lowSoc: 20 });
+  });
+
   it("builds the status on first use when none was kept", () => {
     expect(new StationView(station(), ENV, ZONE).current(NOW)).toMatchObject({ reading: null, lowSoc: 20 });
   });

@@ -3,6 +3,7 @@
    rewritten (see history/month.ts). Retried hourly while days stay unresolved,
    closed on day 8: Deye can publish a month's last day late, but a genuine zero day
    must not retry all month. */
+import { DAY_S, HOUR_S } from "../../../shared/durations";
 import { addDays, dayAt, monthBounds, siteParts } from "../../../shared/siteTime";
 import type { Job } from "./types";
 
@@ -17,11 +18,11 @@ export const monthJob: Job<MonthState> = {
   async run({ now, zone, history }, state) {
     const local = siteParts(now, zone);
     const dayOfMonth = Number(local.day.slice(-2));
-    if (dayOfMonth < FROM_DAY || local.hour < HOUR) return { state, next: now + 3600 };
+    if (dayOfMonth < FROM_DAY || local.hour < HOUR) return { state, next: now + HOUR_S };
     const ym = prevMonth(now, zone);
-    if (state?.ym === ym && state.done) return { state, next: now + 86_400 };
+    if (state?.ym === ym && state.done) return { state, next: now + DAY_S };
     const res = await history.refreshMonth(ym).catch(() => null);
     const done = dayOfMonth >= UNTIL_DAY || res?.gaps.length === 0;
-    return { state: { ym, done }, next: now + (done ? 86_400 : 3600) };
+    return { state: { ym, done }, next: now + (done ? DAY_S : HOUR_S) };
   },
 };

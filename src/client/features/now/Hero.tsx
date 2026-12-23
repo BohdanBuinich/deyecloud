@@ -1,4 +1,4 @@
-/* The frame of the Now screen's answer, its charge ring, and its place while waiting. */
+/* The frame of the Now screen's answer, its charge ring and fact, and its place while waiting. */
 import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
 import type { NowState } from "../../domain/now";
@@ -37,6 +37,17 @@ export function ChargeRing({ soc, old }: { soc: number | null; old?: boolean }) 
         <span>{msg("chart.charge")}</span>
       </div>
     </div>
+  );
+}
+
+/** Beside the ring: a label, one big value, one line of context. */
+export function Fact({ icon, label, value, note }: { icon?: IconName; label: string; value: string; note?: string }) {
+  return (
+    <dl className="fact">
+      <dt className="fact-label">{icon && <Icon name={icon} />}{label}</dt>
+      <dd className="fact-value num">{value}</dd>
+      {note && <dd className="fact-note">{note}</dd>}
+    </dl>
   );
 }
 

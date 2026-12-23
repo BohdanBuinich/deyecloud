@@ -9,7 +9,7 @@ const reading = { soc: 42, battPower: 350, usePower: 1200, gridPower: null, grid
 describe("building status", () => {
   it("shows the observed battery and load while the source reading is current", () => {
     expect(getBuildingStatus(reading, now)).toEqual({
-      freshness: "current", observedAt: now - 60, charge: 42, flow: "discharging", loadW: 1200,
+      freshness: "current", observedAt: now - 60, charge: 42, gridOn: false, flow: "discharging", loadW: 1200,
     });
   });
 
@@ -21,14 +21,14 @@ describe("building status", () => {
 
   it("keeps a timestamped stale charge without passing along live load or flow", () => {
     expect(getBuildingStatus({ ...reading, observedAt: now - 3600 }, now)).toEqual({
-      freshness: "stale", observedAt: now - 3600, charge: 42, flow: null, loadW: null,
+      freshness: "stale", observedAt: now - 3600, charge: 42, gridOn: null, flow: null, loadW: null,
     });
   });
 
   it("rejects readings without a usable source timestamp", () => {
     for (const observedAt of [0, now + 600]) {
       expect(getBuildingStatus({ ...reading, observedAt }, now)).toEqual({
-        freshness: "unavailable", observedAt: null, charge: null, flow: null, loadW: null,
+        freshness: "unavailable", observedAt: null, charge: null, gridOn: null, flow: null, loadW: null,
       });
     }
     expect(getBuildingStatus(null, now).freshness).toBe("unavailable");

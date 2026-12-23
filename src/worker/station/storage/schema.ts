@@ -5,17 +5,25 @@ import type { Sql } from "./sql";
 
 const one = "id INTEGER PRIMARY KEY CHECK (id = 1)";
 
-export const VERSION = 8;
+const LIVE_STATUS = `${one}, build TEXT NOT NULL, status TEXT NOT NULL`;
+
+export const VERSION = 9;
 
 /** What brings storage to each version from the one before. */
 const UPGRADES: Record<number, string> = {
   8: "ALTER TABLE deye_auth DROP COLUMN relay_until",
+  // The kept status names its build. The battery job keeps more than the wear, and is due at
+  // once. The charge the inverter shuts down at is kept by the `cutoff` job.
+  9: `ALTER TABLE device DROP COLUMN mid_v; ALTER TABLE device DROP COLUMN config; ALTER TABLE device DROP COLUMN config_at;
+    DROP TABLE live_status; CREATE TABLE live_status (${LIVE_STATUS});
+    DELETE FROM jobs WHERE name = 'batteryConfig';
+    UPDATE jobs SET next_run = 0, state = json_object('health', json(state), 'margin', NULL, 'chargeTimes', json('{}')) WHERE name = 'battery'`,
 };
 
 const SCHEMA = `
   CREATE TABLE station (${one}, station_id TEXT NOT NULL, zone TEXT NOT NULL, created_at INTEGER NOT NULL);
 
-  -- One row a minute: power (W, battery + discharge / − charge), charge (%), highest grid phase voltage.
+  -- One row per reading, at its minute: power (W, battery + discharge / − charge), charge (%), highest grid phase voltage.
   CREATE TABLE samples (ts INTEGER PRIMARY KEY, gen_power REAL, use_power REAL, grid_power REAL,
     batt_power REAL, soc REAL, grid_v REAL);
 
@@ -28,16 +36,14 @@ const SCHEMA = `
 
   CREATE TABLE device_samples (sn TEXT NOT NULL, ts INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (sn, ts));
 
-  -- One row per inverter: the latest snapshot, battery channels seen carrying current, battery settings,
-  -- and the battery voltage at mid charge, kept as reports arrive (it rates the pack in kWh).
-  CREATE TABLE device (sn TEXT PRIMARY KEY, snapshot TEXT, snapshot_at INTEGER, channels TEXT NOT NULL DEFAULT '{}',
-    config TEXT, config_at INTEGER, mid_v REAL);
+  -- One row per inverter: the latest snapshot, battery channels seen carrying current.
+  CREATE TABLE device (sn TEXT PRIMARY KEY, snapshot TEXT, snapshot_at INTEGER, channels TEXT NOT NULL DEFAULT '{}');
 
   CREATE TABLE reading (${one}, observed_at INTEGER NOT NULL, soc REAL, batt_power REAL, use_power REAL,
     grid_power REAL, grid_v REAL);
 
-  -- The status pages are shown, rebuilt after every collection; a connecting page reads this row.
-  CREATE TABLE live_status (${one}, status TEXT NOT NULL, built_at INTEGER NOT NULL);
+  -- The status pages are shown, rebuilt after every collection and by every new build; a connecting page reads this row.
+  CREATE TABLE live_status (${LIVE_STATUS});
 
   CREATE TABLE health (${one}, last_poll_ok INTEGER, last_error TEXT, last_error_at INTEGER, frozen_since INTEGER,
     last_trend_at INTEGER, inventory TEXT, inventory_at INTEGER, alarms TEXT, alarms_at INTEGER,

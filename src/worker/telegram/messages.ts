@@ -1,7 +1,5 @@
 /* What the building bot says. Ukrainian, MarkdownV2. */
-import { getBuildingStatus, type BuildingStatus } from "../../shared/buildingStatus";
-import type { Reading } from "../../shared/contract";
-import { gridOn } from "../../shared/power";
+import type { BuildingStatus } from "../../shared/buildingStatus";
 import { KYIV } from "../../shared/siteTime";
 
 const copy = {
@@ -27,23 +25,14 @@ const measuredAt = (at: number) => `Вимірювання Deye · ${timeText(at
 
 export const privateActions = { status: "building:status", battery: "building:battery" } as const;
 export type TelegramView = keyof typeof privateActions;
-export type TelegramStatus = BuildingStatus & { grid: boolean | null };
 
-export function telegramStatus(reading: Reading | null, now: number): TelegramStatus {
-  const status = getBuildingStatus(reading, now);
-  const grid = reading && status.freshness === "current"
-    ? gridOn({ grid_v: reading.gridV, grid_power: reading.gridPower, batt_power: reading.battPower })
-    : null;
-  return { ...status, grid };
-}
-
-function chargeLine(status: TelegramStatus) {
+function chargeLine(status: BuildingStatus) {
   if (status.charge == null) return copy.unknownCharge;
   const label = status.freshness === "stale" ? copy.reportedCharge : copy.battery;
   return `${label} · ${percent.format(status.charge)}%`;
 }
 
-export function groupChargePopup(status: TelegramStatus | null): string {
+export function groupChargePopup(status: BuildingStatus | null): string {
   if (status?.observedAt == null) return copy.unavailable;
   const lines = [chargeLine(status)];
   if (status.freshness === "stale") lines.push(copy.stale);
@@ -52,13 +41,13 @@ export function groupChargePopup(status: TelegramStatus | null): string {
   return lines.join("\n");
 }
 
-export function privateStatusMessage(view: TelegramView, status: TelegramStatus | null): string {
+export function privateStatusMessage(view: TelegramView, status: BuildingStatus | null): string {
   const title = view === "status" ? "⚡ Резервне живлення будинку" : "🔋 Акумулятор будинку";
   if (status?.observedAt == null) return `*${title}*\n\n${copy.unavailable}`;
   const lines = [chargeLine(status)];
   if (status.freshness === "stale") lines.unshift(`🕒 ${copy.stale}`);
   if (status.freshness === "current" && view === "status") {
-    lines.unshift(status.grid == null ? "⚪ Стан мережі невідомий" : status.grid ? "🟢 Мережеве живлення є" : "🟠 Мережевого живлення немає");
+    lines.unshift(status.gridOn == null ? "⚪ Стан мережі невідомий" : status.gridOn ? "🟢 Мережеве живлення є" : "🟠 Мережевого живлення немає");
   }
   if (status.flow) lines.push(copy[status.flow]);
   if (view === "status" && status.loadW != null) {

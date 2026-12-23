@@ -9,8 +9,8 @@ import { Icon } from "../../ui/Icon";
 /** On the Inverter tab: a lock for residents, the number of active alarms for the operator. */
 function InverterBadge({ operator, state }: { operator: boolean; state: NowState }) {
   if (!operator) return <span className="nav-badge" data-kind="lock"><Icon name="lockSolid" /></span>;
-  if (state.kind !== "live" || !state.alerts) return null;
-  return <span className="nav-badge" data-tone={state.fault ? "low" : "batt"}>{state.alerts}</span>;
+  if (state.kind !== "live" || !state.alarms.count) return null;
+  return <span className="nav-badge" data-tone={state.alarms.fault ? "low" : "batt"}>{state.alarms.count}</span>;
 }
 
 export function Navigation({ tab, go, state }: { tab: Tab; go: (tab: Tab) => void; state: NowState }) {

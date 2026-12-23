@@ -3,7 +3,7 @@
    never stops the others. */
 import { errorText } from "../../errorText";
 import { batteryJob } from "./battery";
-import { batteryConfigJob } from "./batteryConfig";
+import { cutoffJob } from "./cutoff";
 import { gapJob } from "./gap";
 import { monthJob } from "./month";
 import { pruneJob } from "./prune";
@@ -11,7 +11,7 @@ import { settleJob } from "./settle";
 import { readJob, saveJob } from "./store";
 import type { Job, JobContext } from "./types";
 
-export const JOBS: readonly Job<unknown>[] = [pruneJob, gapJob, settleJob, monthJob, batteryJob, batteryConfigJob];
+export const JOBS: readonly Job<unknown>[] = [pruneJob, gapJob, settleJob, monthJob, batteryJob, cutoffJob];
 const RETRY_AFTER_ERROR_S = 600;
 
 /** Runs every due job in order; returns the names of the jobs it ran. */

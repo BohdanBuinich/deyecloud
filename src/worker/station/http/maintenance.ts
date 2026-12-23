@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import * as v from "valibot";
 import { DayDate } from "../../../shared/contract";
+import { DAY_S } from "../../../shared/durations";
 import { addDays } from "../../../shared/siteTime";
 import { operatorSecrets } from "../config";
 import { refreshMonth } from "../history/month";
@@ -15,7 +16,7 @@ import { newestSampleAt, SAMPLES_RETENTION_DAYS } from "../storage/samples";
 import type { ApiContext, ApiEnv } from "./context";
 import { confirm, issueText, query, whole } from "./validate";
 
-const PURGE_MAX_S = 31 * 86_400;
+const PURGE_MAX_S = 31 * DAY_S;
 const IMPORT_MAX_BYTES = 16 * 1024 * 1024;
 const EXPORT_CHUNK_ROWS = 500;
 

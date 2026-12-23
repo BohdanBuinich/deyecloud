@@ -13,3 +13,8 @@ export function saveJob(sql: Sql, name: string, { next_run, state, last_run, las
     ON CONFLICT(name) DO UPDATE SET next_run = excluded.next_run, state = excluded.state, last_run = excluded.last_run, last_error = excluded.last_error`,
   name, next_run, JSON.stringify(state), last_run, last_error);
 }
+
+/** Makes a job due at the next alarm. */
+export function runSoon(sql: Sql, name: string): void {
+  sql.run("UPDATE jobs SET next_run = 0 WHERE name = ?", name);
+}

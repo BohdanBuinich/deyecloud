@@ -2,10 +2,12 @@
 import { Hono } from "hono";
 import * as v from "valibot";
 import { Settings, type GridEvents } from "../../../shared/contract";
+import { DAY_S } from "../../../shared/durations";
 import { readDevice } from "../device/snapshot";
 import { DEVICE_RETENTION_DAYS, readTrends } from "../device/trends";
 import { gridEvents } from "../grid/events";
-import { readBatteryHealth } from "../jobs/battery";
+import { batteryJob, readLearned } from "../jobs/battery";
+import { runSoon } from "../jobs/store";
 import { readSettings, saveSettings } from "../settings";
 import type { ApiContext, ApiEnv } from "./context";
 import { json, query, whole } from "./validate";
@@ -28,15 +30,16 @@ export function operatorRoutes({ sql, now, changed, operator }: ApiContext) {
 
     .get("/api/events", operator, query(EventsQuery), (c) => {
       const { days } = c.req.valid("query");
-      return c.json({ days, events: gridEvents(sql, now() - days * 86_400) } satisfies GridEvents);
+      return c.json({ days, events: gridEvents(sql, now() - days * DAY_S) } satisfies GridEvents);
     })
 
-    .get("/api/battery/health", operator, (c) => c.json(readBatteryHealth(sql)))
+    .get("/api/battery/health", operator, (c) => c.json(readLearned(sql).health))
 
     .get("/api/settings", operator, (c) => c.json(readSettings(sql)))
 
     .post("/api/settings", operator, json(Settings), (c) => {
       const settings = c.req.valid("json");
+      if (settings.capKwh !== readSettings(sql).capKwh) runSoon(sql, batteryJob.name); // its margin depends on the capacity
       saveSettings(sql, settings);
       changed();
       return c.json(settings);

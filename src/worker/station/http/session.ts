@@ -1,6 +1,7 @@
 /* Operator sessions: a signed cookie that names the session epoch and when it was issued,
    valid for a year. "Sign out everywhere" raises the epoch. The signing key includes the
    PIN, so a new PIN signs everyone out too. */
+import { DAY_S } from "../../../shared/durations";
 import type { Context } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import type { CookieOptions } from "hono/utils/cookie";
@@ -8,7 +9,7 @@ import type { OperatorSecrets } from "../config";
 import type { Sql } from "../storage/sql";
 
 const COOKIE = "deye_auth";
-const MAX_AGE_S = 365 * 86_400;
+const MAX_AGE_S = 365 * DAY_S;
 
 const signingKey = ({ SESSION_SECRET, APP_PIN }: OperatorSecrets) => `${SESSION_SECRET}|${APP_PIN}`;
 const epochOf = (sql: Sql) => sql.one<{ epoch: number }>("SELECT epoch FROM auth")!.epoch;

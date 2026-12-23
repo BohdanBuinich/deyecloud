@@ -1,47 +1,47 @@
-/* Battery wear, once a day, from the last 60 days of samples.
-
-   The rating comes from the inverter's BMS (Ah) and the battery voltage at mid charge.
-   Samples describe the station, not one pack, so the pack is rated only when this
-   inverter is the only one that has ever shown battery current. */
+/* What the station learns about its battery, once a day, from the stored samples: its wear,
+   how far off the forecast usually is, and how long each percent of a charge takes. */
 import type { BatteryHealth } from "../../../shared/contract";
-import { batteryHealth, type BatteryPoint } from "../batteryHealth";
-import { batterySerials } from "../device/channels";
-import { midChargeVoltage } from "../device/midCharge";
-import { readDevice } from "../device/snapshot";
+import { DAY_S } from "../../../shared/durations";
+import { chargeTimes, type ChargeTimes } from "../battery/charging";
+import { withoutGlitches } from "../battery/glitches";
+import { batteryHealth } from "../battery/health";
+import { runtimeMargin } from "../battery/margin";
+import { ratedEnergy } from "../battery/pack";
+import { hasOneInverter, readDevice } from "../device/snapshot";
+import { readSettings } from "../settings";
+import { readSamples } from "../storage/samples";
 import type { Sql } from "../storage/sql";
 import { readJob } from "./store";
 import type { Job } from "./types";
 
-const DAYS = 60;
-const DAY_S = 86_400, BUCKET_S = 300;
+const HEALTH_DAYS = 60;
+/** The forecast follows how the building lives now, not two months ago. */
+const FORECAST_DAYS = 14;
 
-/** The first sample of every five minutes. Picked here rather than with GROUP BY, whose
- *  temporary b-tree reads every row again. */
-function thinnedPoints(sql: Sql, from: number): BatteryPoint[] {
-  let bucket = -1;
-  return sql.all<BatteryPoint>("SELECT ts, COALESCE(batt_power, 0) AS p, soc FROM samples WHERE ts >= ? ORDER BY ts", from).filter(({ ts }) => {
-    const first = Math.floor(ts / BUCKET_S) !== bucket;
-    bucket = Math.floor(ts / BUCKET_S);
-    return first;
-  });
+export interface Learned {
+  health: BatteryHealth | null;
+  /** The share of the runtime the forecast misses by; null while there is too little history. */
+  margin: number | null;
+  chargeTimes: ChargeTimes;
 }
 
-function ratedCapacity(sql: Sql, now: number): number | null {
-  const inverter = readDevice(sql, now);
-  if (!inverter || batterySerials(sql).join() !== inverter.sn) return null;
-  const ah = Number(inverter.dataList.find((p) => p.key === "BatteryRatedCapacity")?.value);
-  const volts = midChargeVoltage(sql, inverter.sn);
-  return ah > 0 && volts ? Math.round(ah * volts / 100) / 10 : null;
-}
+const NOTHING: Learned = { health: null, margin: null, chargeTimes: {} };
 
-export const analyseBattery = (sql: Sql, now: number, zone: string): BatteryHealth | null =>
-  batteryHealth(thinnedPoints(sql, now - DAYS * DAY_S), ratedCapacity(sql, now), DAYS, zone);
-
-export const batteryJob: Job<BatteryHealth | null> = {
+export const batteryJob: Job<Learned> = {
   name: "battery",
-  initial: null,
-  run: async ({ sql, now, zone }) => ({ state: analyseBattery(sql, now, zone), next: now + DAY_S }),
+  initial: NOTHING,
+  async run({ sql, now, zone }, before) {
+    const samples = withoutGlitches(readSamples(sql, now - HEALTH_DAYS * DAY_S, now));
+    const recent = samples.filter(({ ts }) => ts >= now - FORECAST_DAYS * DAY_S);
+    const ratedKwh = hasOneInverter(sql) ? ratedEnergy(readDevice(sql, now)) : null;
+    const health = batteryHealth(samples, ratedKwh, HEALTH_DAYS, zone);
+    const capKwh = readSettings(sql).capKwh ?? health?.capKwh ?? ratedKwh;
+    return {
+      // A percent no recent charge went through keeps what an earlier one taught.
+      state: { health, margin: capKwh && runtimeMargin(recent, capKwh), chargeTimes: { ...before.chargeTimes, ...chargeTimes(recent) } },
+      next: now + DAY_S,
+    };
+  },
 };
 
-/** The latest analysis, or null before the first one. */
-export const readBatteryHealth = (sql: Sql): BatteryHealth | null => readJob<BatteryHealth>(sql, batteryJob.name)?.state ?? null;
+export const readLearned = (sql: Sql): Learned => readJob<Learned>(sql, batteryJob.name)?.state ?? NOTHING;

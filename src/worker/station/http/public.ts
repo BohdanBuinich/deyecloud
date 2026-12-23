@@ -1,8 +1,8 @@
 /* What anyone may read: the building's state and history, and whether collection works. */
 import { Hono } from "hono";
 import * as v from "valibot";
+import { getBuildingStatus } from "../../../shared/buildingStatus";
 import { DayDate, parseHolding, type MonthHistory, type Ping, type YearHistory } from "../../../shared/contract";
-import { telegramStatus } from "../../telegram/messages";
 import { WEBHOOK_PATH } from "../../telegram/endpoint";
 import { handleWebhook } from "../../telegram/webhook";
 import { readReading } from "../collection/store";
@@ -42,6 +42,6 @@ export function publicRoutes({ sql, env, zone, now, deye, view, hub, telegram }:
       return handleWebhook(c.req.raw, {
         groupId: env.TELEGRAM_BUILDING_GROUP_ID, statisticsUrl: env.TELEGRAM_BUILDING_STATISTICS_URL,
         recipients: recipients(env.TELEGRAM_ALERT_USER_IDS),
-      }, () => telegramStatus(readReading(sql), now()), telegram);
+      }, () => getBuildingStatus(readReading(sql), now()), telegram);
     });
 }

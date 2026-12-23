@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Day, Status } from "../../shared/contract";
+import { NO_FORECAST, type Day, type Status } from "../../shared/contract";
 import { storeOver } from "../app/storage";
 import { loadSaved, save } from "./cache";
 import { ServerClock } from "./clock";
@@ -7,8 +7,8 @@ import { ServerClock } from "./clock";
 const T = 1_797_789_000;
 const status: Status = {
   reading: { observedAt: T, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
-  power: { at: T, on: false, since: null, sinceSoc: null, avgBattW: null, highBattW: null, fault: false, alerts: 0 },
-  battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: "Будинок", address: null },
+  grid: { on: false, since: null },
+  forecast: NO_FORECAST, lowSoc: 20, alarms: { count: 0, fault: false }, station: { name: "Будинок", address: null },
 };
 const day: Day = { date: "2026-12-20", points: [{ ts: T, use_power: 900, grid_power: 0, batt_power: 500, soc: 60, grid_v: 0 }], grid: [{ from: T, to: T + 60, on: false }], totals: null };
 

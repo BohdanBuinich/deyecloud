@@ -3,6 +3,7 @@
    A refused login starts a hold (60 s, doubling to 6 h; 6 h at once when Deye says two
    attempts or fewer remain), because repeated failures lock the account. Deye being
    unavailable is no refusal and holds nothing here (see pauses.ts). */
+import { DAY_S, HOUR_S } from "../../shared/durations";
 import * as v from "valibot";
 import { sha256Hex } from "../crypto";
 import type { Sql } from "../station/storage/sql";
@@ -21,11 +22,11 @@ export interface LoginConfig {
 export interface LoginStatus { fails: number; failAt: number | null; msg: string | null; holdUntil: number | null }
 
 const PATH = "/account/token";
-const TOKEN_MARGIN_S = 86_400;
-const TOKEN_TTL_S = 60 * 86_400;
+const TOKEN_MARGIN_S = DAY_S;
+const TOKEN_TTL_S = 60 * DAY_S;
 /** A token younger than this is not replaced on a mere suspicion. */
 const YOUNG_TOKEN_S = 600;
-const HOLD_BASE_S = 60, HOLD_MAX_S = 6 * 3600;
+const HOLD_BASE_S = 60, HOLD_MAX_S = 6 * HOUR_S;
 
 const TokenAnswer = v.object({ accessToken: v.pipe(v.string(), v.minLength(1)), expiresIn: Num });
 

@@ -1,5 +1,7 @@
 /* The station's calendar: days are labels ("2026-12-20"), times are unix seconds, and the
    zone's clock changes make some days 23 or 25 hours long. */
+import { DAY_S, HOUR_S } from "./durations";
+
 export const KYIV = "Europe/Kyiv";
 export type SiteTimeZone = string;
 
@@ -39,7 +41,7 @@ export function calendarDayMs(day: string): number | null {
 export function addDays(day: string, days: number): string {
   const ms = calendarDayMs(day);
   if (ms == null) throw new RangeError(`Invalid calendar date ${day}`);
-  return new Date(ms + days * 86_400_000).toISOString().slice(0, 10);
+  return new Date(ms + days * DAY_S * 1000).toISOString().slice(0, 10);
 }
 
 /** Every day of [first, end). */
@@ -70,7 +72,7 @@ function offsetMinutes(ts: number, zone: SiteTimeZone): number {
 export function siteHourStart(day: string, hour: number, zone: SiteTimeZone): number {
   const ms = calendarDayMs(day);
   if (ms == null) throw new RangeError(`Invalid calendar date ${day}`);
-  const wall = ms / 1000 + hour * 3600;
+  const wall = ms / 1000 + hour * HOUR_S;
   const rough = wall - offsetMinutes(wall, zone) * 60;
   return wall - offsetMinutes(rough, zone) * 60;
 }
@@ -87,6 +89,6 @@ export interface HourSlots { starts: number[]; hours: number[]; end: number }
 export function hourSlots(day: string, zone: SiteTimeZone): HourSlots {
   const [from, end] = dayBounds(day, zone);
   const starts: number[] = [];
-  for (let t = from; t < end; t += 3600) starts.push(t);
+  for (let t = from; t < end; t += HOUR_S) starts.push(t);
   return { starts, hours: starts.map((t) => siteParts(t, zone).hour), end };
 }

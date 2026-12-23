@@ -64,7 +64,7 @@ function devicePoints(r: Reading) {
   const phase = (w: number) => Math.round(w / 3);
   return [
     p("RatedPower", 12000, "W"), p("SOC", r.soc, "%"), p("BMSSOC", r.soc, "%"), p("BatteryPower", r.batt, "W"),
-    p("BatteryVoltage", 52.4, "V"), p("BatteryCurrent", Math.round(r.batt / 52.4), "A"), p("BatteryRatedCapacity", 1170, "AH"),
+    p("BatteryVoltage", 52.4, "V"), p("BatteryCurrent", Math.round(r.batt / 52.4), "A"), p("BatteryRatedCapacity", 1170, "AH"), p("BMSChargeVoltage", 57.6, "V"),
     p("Temperature- Battery", 21, "℃"), p("AC Temperature", 38, "℃"), p("TotalSolarPower", 0, "W"),
     p("TotalConsumptionPower", r.use, "W"), p("TotalGridPower", r.grid, "W"), p("GridFrequency", r.volts ? 50 : 0, "Hz"),
     ...[1, 2, 3].flatMap((i) => [p(`GridVoltageL${i}`, r.volts ? r.volts + [0, -3, 3][i - 1] : 0, "V"), p(`GridPowerL${i}`, phase(r.grid), "W"),

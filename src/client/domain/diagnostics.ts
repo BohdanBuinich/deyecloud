@@ -8,7 +8,7 @@
 import type { DeviceSnapshot } from "../../shared/contract";
 import { APP_LOCALE, localeSettings, localized, type AppLocale } from "../../shared/locales/config";
 import { diagnosticsCatalog } from "../i18n/diagnostics";
-import { readMeasures, type Measures } from "./measures";
+import { readMeasures, type Measures } from "../../shared/measures";
 
 export interface Insight { tone: "info" | "warn"; title: string; detail: string }
 

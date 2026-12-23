@@ -60,11 +60,10 @@ export async function inverterHistory(deye: Deye, deviceSn: string, measurePoint
 
 const Percent = v.optional(v.fallback(v.nullable(v.pipe(v.number(), v.minValue(0), v.maxValue(100))), null), null);
 const BatteryAnswer = v.pipe(
-  v.object({ battShutDownCapacity: Percent, battLowCapacity: Percent }),
-  v.transform((x) => ({ shutdown: x.battShutDownCapacity, low: x.battLowCapacity })),
+  v.object({ battShutDownCapacity: Percent }),
+  v.transform((x) => x.battShutDownCapacity),
 );
-/** Charge levels (%) the inverter is set to: where it shuts down, where it warns. */
-export type BatteryConfig = v.InferOutput<typeof BatteryAnswer>;
 
-export const batteryConfig = (deye: Deye, deviceSn: string): Promise<BatteryConfig> =>
+/** The charge (%) the inverter is set to shut down at. */
+export const shutdownCharge = (deye: Deye, deviceSn: string): Promise<number | null> =>
   deye.call("/config/battery", { deviceSn }, BatteryAnswer);

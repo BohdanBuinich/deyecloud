@@ -3,7 +3,7 @@
    live here, in one tested place. */
 import type { DeviceSnapshot } from "../../shared/contract";
 import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
-import { readMeasures, type Measures } from "./measures";
+import { readMeasures, type Measures } from "../../shared/measures";
 import { GRID_ON_V } from "../../shared/power";
 import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/preact";
 import { expect, it, vi } from "vitest";
-import type { Status } from "../../../shared/contract";
+import { NO_FORECAST, type Status } from "../../../shared/contract";
 import { nowState } from "../../domain/now";
 import type { Contact } from "../../state/link";
 import { NowScreen } from "./NowScreen";
@@ -8,8 +8,8 @@ import { NowScreen } from "./NowScreen";
 const NOW = Date.parse("2026-12-22T12:30:00Z") / 1000; // 14:30 in Kyiv
 const status = (observedAt: number): Status => ({
   reading: { observedAt, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
-  power: { at: observedAt, on: false, since: null, sinceSoc: null, avgBattW: null, highBattW: null, fault: false, alerts: 0 },
-  battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: null, address: null },
+  grid: { on: false, since: null },
+  forecast: NO_FORECAST, lowSoc: 20, alarms: { count: 0, fault: false }, station: { name: null, address: null },
 });
 const twoDaysOld = status(NOW - 2 * 86_400 - 25 * 60);
 const view = (contact: Contact, saved: Status | null = twoDaysOld, onRetry = () => Promise.resolve()) =>

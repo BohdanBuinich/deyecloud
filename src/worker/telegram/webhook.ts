@@ -1,10 +1,11 @@
 /* The building bot's webhook. Private chats get a status menu (/start, /status, /id and
    its buttons); the pinned card in the configured private group answers "check charge"
    with a popup only the presser sees. Everything else is acknowledged and ignored. */
+import type { BuildingStatus } from "../../shared/buildingStatus";
 import type { TelegramCall } from "./api";
 import { TelegramError } from "./api";
 import card from "./card.json";
-import { groupChargePopup, identityMessage, markdown, privateActions, privateKeyboard, privateStatusMessage, type TelegramStatus, type TelegramView } from "./messages";
+import { groupChargePopup, identityMessage, markdown, privateActions, privateKeyboard, privateStatusMessage, type TelegramView } from "./messages";
 
 export interface WebhookConfig {
   groupId?: string;
@@ -36,7 +37,7 @@ function commandOf(message: NonNullable<Update["message"]>): string | null {
 const viewOf = (data?: string): TelegramView | null =>
   data === privateActions.status ? "status" : data === privateActions.battery ? "battery" : null;
 
-export async function handleWebhook(request: Request, cfg: WebhookConfig, readStatus: () => TelegramStatus, call: TelegramCall): Promise<Response> {
+export async function handleWebhook(request: Request, cfg: WebhookConfig, readStatus: () => BuildingStatus, call: TelegramCall): Promise<Response> {
   const update = await request.json().catch(() => null) as Update | null;
   if (!update) return ok();
   const status = () => { try { return readStatus(); } catch { return null; } };

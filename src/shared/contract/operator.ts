@@ -37,7 +37,7 @@ export type Settings = v.InferOutput<typeof Settings>;
 export interface BatteryHealth {
   /** The window analysed. */
   days: number;
-  /** The BMS's rated capacity at the pack's mid-charge voltage. */
+  /** The BMS's rated capacity at the pack's nominal voltage. */
   ratedKwh: number | null;
   /** Usable capacity measured lately. */
   capKwh: number | null;

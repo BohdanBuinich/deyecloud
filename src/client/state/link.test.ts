@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { dayPatch, PING, PONG, type Day, type Holding, type Status, type Sync } from "../../shared/contract";
+import { dayPatch, NO_FORECAST, PING, PONG, type Day, type Holding, type Status, type Sync } from "../../shared/contract";
 import type { Sample } from "../../shared/power";
 import { ServerClock } from "./clock";
 import { StationLink, type LinkDeps, type Saved, type SocketEvents, type SocketLike } from "./link";
@@ -8,8 +8,8 @@ const T = 1_797_789_000;
 const BUILD = "b1";
 const status = (soc: number, observedAt = T): Status => ({
   reading: { observedAt, soc, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
-  power: { at: observedAt, on: false, since: T - 3600, sinceSoc: 90, avgBattW: 500, highBattW: null, fault: false, alerts: 0 },
-  battery: { capKwh: 60, cutoffSoc: 10, cutoffFrom: "default" }, lowSoc: 20, station: { name: null, address: null },
+  grid: { on: false, since: T - 3600 },
+  forecast: NO_FORECAST, lowSoc: 20, alarms: { count: 0, fault: false }, station: { name: null, address: null },
 });
 const sample = (ts: number, soc = 80): Sample => ({ ts, use_power: 900, grid_power: 0, batt_power: 500, soc, grid_v: 0 });
 const day = (...ts: number[]): Day => ({ date: "2026-12-20", points: ts.map((t) => sample(t)), grid: [], totals: null });

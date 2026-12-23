@@ -1,60 +1,65 @@
+/* The battery's future beside its charge: when it runs out, when it is full, or how long it
+   would last. Without a forecast, what it does now. */
+import type { Forecast } from "../../../shared/contract";
 import { batteryFlow } from "../../../shared/power";
-import { dayOf, hhmm } from "../../domain/format";
+import { dayOf, hhmm, minutesUntil } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
-import { Icon, type IconName } from "../../ui/Icon";
-
-/** The forecast column: a label, one big value, one line of context. */
-export function Fact({ icon, label, value, note }: { icon?: IconName; label: string; value: string; note?: string }) {
-  return (
-    <dl className="fact">
-      <dt className="fact-label">{icon && <Icon name={icon} />}{label}</dt>
-      <dd className="fact-value num">{value}</dd>
-      {note && <dd className="fact-note">{note}</dd>}
-    </dl>
-  );
-}
+import { Fact } from "./Hero";
 
 const ABOUT = "≈\u00a0";
-/** Past this many hours a clock time is ambiguous. */
+/** Past this many hours a clock time is ambiguous: the day after reads as today. */
 const LONG_H = 18;
+/** Past this many hours there is no honest number, only "longer than". */
+const HORIZON_H = 96;
+/** From this many hours on, minutes would claim more than is known. */
+const WHOLE_H = 3;
+/** Ends closer than this (s) are one time. */
+const SAME_TIME_S = 15 * 60;
 
-export function BatteryForecast({ status: s, now }: { status: NowState; now: number }) {
-  const { t: msg, format: { dayLabel, dur, kwText, whenText } } = useI18n();
-  const currentDay = dayOf(now);
-  const f = s.forecast;
-  if (f.empty) {
-    const { from, to } = f.empty;
-    // Past the horizon there is no honest number, only "longer than".
-    if (to.beyond) return <Fact icon="battery" label={msg("now.lastsFor")} value={msg("now.moreThan", { duration: dur(from.hours * 60) })}
-      note={msg("now.downToCutoff", { cutoff: s.cutoffSoc })} />;
-    if (to.hours > LONG_H) {
-      // A clock time a day or more away reads as today: give hours instead.
-      const [a, b] = [Math.round(from.hours), Math.round(to.hours)];
-      return <Fact icon="battery" label={msg("now.lastsFor")} value={`${ABOUT}${a === b ? msg("now.hours", { hours: b }) : msg("now.hoursRange", { from: a, to: b })}`}
-        note={msg("now.downToCutoff", { cutoff: s.cutoffSoc })} />;
-    }
-    const fromTime = whenText(from.at, currentDay);
-    const one = to.at - from.at < 15 * 60;
-    const toTime = dayOf(to.at) === dayOf(from.at) ? hhmm(to.at) : whenText(to.at, currentDay);
-    return <Fact icon="battery" label={msg("now.estimatedUntil")}
-      value={ABOUT + (one ? fromTime : `${fromTime}–${toTime}`)}
-      note={one ? msg("now.untilCutoff", { duration: dur(from.hours * 60), cutoff: s.cutoffSoc })
-        : msg("now.untilCutoffRange", { from: dur(from.hours * 60), to: dur(to.hours * 60), cutoff: s.cutoffSoc })} />;
+/** Off mains: until when the battery lasts. */
+function Remaining({ empty: { cutoffSoc: cutoff, ...end }, now }: { empty: NonNullable<Forecast["empty"]>; now: number }) {
+  const { t: msg, format: { dur, whenText } } = useI18n();
+  const from = Math.max(end.from, now), to = Math.max(end.to, now);
+  const soonest = minutesUntil(from, now), latest = minutesUntil(to, now);
+  if (latest > LONG_H * 60) {
+    const [a, b] = [Math.round(soonest / 60), Math.round(latest / 60)];
+    const value = latest > HORIZON_H * 60 ? msg("now.moreThan", { duration: dur(Math.min(soonest, HORIZON_H * 60)) })
+      : ABOUT + (a === b ? msg("now.hours", { hours: b }) : msg("now.hoursRange", { from: a, to: b }));
+    return <Fact icon="battery" label={msg("now.lastsFor")} value={value} note={msg("now.downToCutoff", { cutoff })} />;
   }
-  const reserve = f.reserve && (f.reserve.beyond ? msg("now.moreThan", { duration: dur(f.reserve.hours * 60) }) : `${ABOUT}${dur(f.reserve.hours * 60)}`);
-  if (f.full) {
-    const fullDay = dayOf(f.full.at);
-    const note = [fullDay === currentDay ? null : dayLabel(fullDay), reserve ? msg("now.reserveEstimate", { duration: reserve }) : null];
-    return <Fact icon="up" label={msg("now.fullAt")} value={ABOUT + hhmm(f.full.at)} note={note.filter(Boolean).join(" · ")} />;
+  const today = dayOf(now), fromTime = whenText(from, today);
+  if (to - from < SAME_TIME_S) {
+    return <Fact icon="battery" label={msg("now.estimatedUntil")} value={ABOUT + fromTime} note={msg("now.untilCutoff", { duration: dur(soonest), cutoff })} />;
   }
-  if (reserve) return <Fact icon="battery" label={msg("now.reserve")} value={reserve} note={msg("now.atCurrentUsage")} />;
-  const flow = batteryFlow(s.battW ?? 0);
-  if (s.battW != null && flow !== "idle") return (
-    <Fact icon="battery" label={msg(flow === "discharging" ? "flow.fromBattery" : "flow.toBattery")}
-      value={kwText(Math.abs(s.battW))} note={s.gridOn === false ? msg("now.noEstimate") : undefined} />
-  );
-  if (s.gridOn === false) return <Fact icon="battery" label={msg("flow.fromBattery")} value="—" note={msg("now.noEstimate")} />;
-  const batteryState = s.soc != null && s.soc >= 99 ? "now.full" : s.battW == null ? "now.unknown" : "now.standby";
-  return <Fact icon="battery" label={msg("common.battery")} value={msg(batteryState)} />;
+  const toTime = dayOf(to) === dayOf(from) ? hhmm(to) : whenText(to, today);
+  return <Fact icon="battery" label={msg("now.estimatedUntil")} value={`${ABOUT}${fromTime}–${toTime}`}
+    note={msg("now.untilCutoffRange", { from: dur(soonest), to: dur(latest), cutoff })} />;
+}
+
+/** No forecast: what the battery does now. */
+function Doing({ status: { gridOn, battW, soc } }: { status: NowState }) {
+  const { t: msg, format: { kwText } } = useI18n();
+  const flow = batteryFlow(battW ?? 0), noEstimate = gridOn === false ? msg("now.noEstimate") : undefined;
+  if (battW != null && flow !== "idle") {
+    return <Fact icon="battery" label={msg(flow === "discharging" ? "flow.fromBattery" : "flow.toBattery")} value={kwText(Math.abs(battW))} note={noEstimate} />;
+  }
+  if (noEstimate) return <Fact icon="battery" label={msg("flow.fromBattery")} value="—" note={noEstimate} />;
+  return <Fact icon="battery" label={msg("common.battery")} value={msg(soc != null && soc >= 99 ? "now.full" : battW == null ? "now.unknown" : "now.standby")} />;
+}
+
+export function BatteryForecast({ status, now }: { status: NowState; now: number }) {
+  const { t: msg, format: { dayLabel, dur } } = useI18n();
+  const { empty, full, reserveHours } = status.forecast;
+  if (empty) return <Remaining empty={empty} now={now} />;
+  const reserve = reserveHours == null ? null
+    : reserveHours > HORIZON_H ? msg("now.moreThan", { duration: dur(HORIZON_H * 60) }) : ABOUT + dur((reserveHours < WHOLE_H ? reserveHours : Math.round(reserveHours)) * 60);
+  if (full != null) {
+    // A charge slower than usual is full any minute now, never in the past.
+    const at = Math.max(full, now), day = dayOf(at);
+    const note = [day === dayOf(now) ? null : dayLabel(day), reserve && msg("now.reserveEstimate", { duration: reserve })];
+    return <Fact icon="up" label={msg("now.fullAt")} value={ABOUT + hhmm(at)} note={note.filter(Boolean).join(" · ")} />;
+  }
+  if (reserve) return <Fact icon="battery" label={msg("now.reserve")} value={reserve} note={msg("now.atUsualUsage")} />;
+  return <Doing status={status} />;
 }

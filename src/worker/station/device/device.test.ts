@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { midChargeVoltage } from "./midCharge";
 import { buildSnapshot, readDevice } from "./snapshot";
 import { readTrends, storeTrends } from "./trends";
 import { station as freshStation } from "../../../../test/support/sql";
@@ -81,25 +80,14 @@ describe("readTrends", () => {
   });
 });
 
-describe("midChargeVoltage", () => {
-  it("follows the battery voltage seen between 40 and 60 % as reports arrive", () => {
+describe("storeTrends", () => {
+  it("stores a report once, and neither an old one nor one from an offline inverter", () => {
     const sql = freshStation();
-    expect(midChargeVoltage(sql, "SN1")).toBeNull();
-    storeTrends(sql, [report(NOW - 600, { BatteryVoltage: "53.6", BMSSOC: "95" })], NOW);
-    expect(midChargeVoltage(sql, "SN1")).toBeNull();
-    storeTrends(sql, [report(NOW - 300, { BatteryVoltage: "51.0", BMSVoltage: "51.4", BMSSOC: "50" })], NOW);
-    expect(midChargeVoltage(sql, "SN1")).toBeCloseTo(51.2);
-    storeTrends(sql, [report(NOW, { BatteryVoltage: "52.2", SOC: "45" })], NOW);
-    const v = midChargeVoltage(sql, "SN1")!;
-    expect(v).toBeGreaterThan(51.2);
-    expect(v).toBeLessThan(51.3);
-  });
-
-  it("ignores a report it already stored, and values that are not voltages", () => {
-    const sql = freshStation();
-    storeTrends(sql, [report(NOW, { BatteryVoltage: "51.2", BMSSOC: "50" })], NOW);
-    storeTrends(sql, [report(NOW, { BatteryVoltage: "60.0", BMSSOC: "50" })], NOW);
-    storeTrends(sql, [report(NOW + 900, { BatteryVoltage: "0.4", BMSSOC: "50" })], NOW + 900);
-    expect(midChargeVoltage(sql, "SN1")).toBeCloseTo(51.2);
+    const store = (...of: Parameters<typeof report>) => storeTrends(sql, [report(...of)], NOW);
+    expect(store(NOW - 60, { SOC: "50" })).toBe(1);
+    expect(store(NOW - 60, { SOC: "50" })).toBe(0);
+    expect(store(NOW - 3600, { SOC: "50" })).toBe(0);
+    expect(store(NOW - 300, { SOC: "50" }, 3)).toBe(0);
+    expect(sql.one("SELECT COUNT(*) AS n FROM device_samples")).toEqual({ n: 1 });
   });
 });

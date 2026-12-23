@@ -2,19 +2,7 @@ import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { station } from "../../../test/support/sql";
 import { Settings } from "../../shared/contract";
-import { cutoff, readSettings, saveSettings } from "./settings";
-
-describe("cutoff", () => {
-  it("takes Deye's shutdown level first, then the operator's, then 10 %", () => {
-    expect(cutoff(15, 20)).toEqual({ cutoffSoc: 15, cutoffFrom: "deye" });
-    expect(cutoff(null, 20)).toEqual({ cutoffSoc: 20, cutoffFrom: "operator" });
-    expect(cutoff(null, null)).toEqual({ cutoffSoc: 10, cutoffFrom: "default" });
-  });
-
-  it("ignores a Deye value no inverter would use", () => {
-    expect(cutoff(95, null)).toEqual({ cutoffSoc: 10, cutoffFrom: "default" });
-  });
-});
+import { readSettings, saveSettings } from "./settings";
 
 describe("settings", () => {
   const settings: Settings = { capKwh: 15.5, lowSoc: 25, cutoffSoc: 15, rate: 4.32 };

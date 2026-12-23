@@ -1,6 +1,7 @@
 /* The station: its live figures, its devices and its alarm log. */
 import * as v from "valibot";
 import type { DeyeAlert } from "../../shared/contract";
+import { DAY_S } from "../../shared/durations";
 import type { Deye } from "./client";
 import { list, Name, Num, Seconds, Text } from "./values";
 
@@ -62,7 +63,7 @@ const AlarmsAnswer = v.object({
 });
 
 /** Deye's longest range for the alarm log. */
-export const ALARM_RANGE_S = 180 * 86_400;
+export const ALARM_RANGE_S = 180 * DAY_S;
 
 /** Alarms that started in [from, to], ended or not. */
 export const stationAlarms = (deye: Deye, from: number, to: number): Promise<DeyeAlert[]> => allPages(async (range) => {

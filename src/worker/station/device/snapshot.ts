@@ -1,5 +1,6 @@
 /* The inverter's latest snapshot: what the operator's screens and the forecast read. */
 import type { DeviceSnapshot, DeyeAlert } from "../../../shared/contract";
+import { DAY_S } from "../../../shared/durations";
 import { isObservationTime, STALE_AFTER_S } from "../../../shared/freshness";
 import type { DeviceReport } from "../../deye/inverter";
 import type { DeviceIdentity } from "../../deye/station";
@@ -7,7 +8,7 @@ import type { Sql } from "../storage/sql";
 
 /** Deye's `deviceState` of an inverter: 1 online, 2 in alarm, 3 offline. */
 export const OFFLINE = 3;
-const RECENT_ALARMS_S = 7 * 86_400, RECENT_ALARMS_MAX = 20;
+const RECENT_ALARMS_S = 7 * DAY_S, RECENT_ALARMS_MAX = 20;
 
 /** The inverters to monitor, primary first. A station without inverter types monitors every non-collector. */
 export function monitoredDevices(inventory: DeviceIdentity[]): DeviceIdentity[] {
@@ -48,4 +49,10 @@ export function readDevice(sql: Sql, now: number): DeviceSnapshot | null {
   const row = sql.one<{ snapshot: string }>("SELECT snapshot FROM device WHERE snapshot IS NOT NULL ORDER BY snapshot_at DESC LIMIT 1");
   const snapshot = row && JSON.parse(row.snapshot) as DeviceSnapshot;
   return snapshot && isObservationTime(snapshot.collectionTime, now) ? snapshot : null;
+}
+
+/** Samples describe the whole station: they speak of one battery only when it has one inverter. */
+export function hasOneInverter(sql: Sql): boolean {
+  const inventory = sql.one<{ inventory: string | null }>("SELECT inventory FROM health")?.inventory;
+  return inventory != null && monitoredDevices(JSON.parse(inventory) as DeviceIdentity[]).length === 1;
 }

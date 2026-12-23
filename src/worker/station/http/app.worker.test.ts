@@ -69,6 +69,23 @@ describe("operator session", () => {
     expect(await (await call("/api/settings", { headers })).json()).toEqual(settings);
   });
 
+  it("has the battery analysed anew when its capacity changes, and only then", async () => {
+    const headers = { Cookie: await signIn(), "Content-Type": "application/json" };
+    const due = () => runInDurableObject(stationStub(), (s: Station) => {
+      const { sql } = s as unknown as { sql: Sql };
+      const next = sql.one<{ next_run: number }>("SELECT next_run FROM jobs WHERE name = 'battery'")!.next_run;
+      sql.run("UPDATE jobs SET next_run = 5000 WHERE name = 'battery'");
+      return next;
+    });
+    await runInDurableObject(stationStub(), (s: Station) => (s as unknown as { sql: Sql }).sql.run("INSERT OR REPLACE INTO jobs (name, next_run) VALUES ('battery', 5000)"));
+    const save = (capKwh: number | null, lowSoc: number) => call("/api/settings", { method: "POST", headers, body: JSON.stringify({ capKwh, lowSoc, cutoffSoc: null, rate: null }) });
+    await save(50, 20);
+    expect(await due()).toBe(0);
+    await save(50, 25);
+    expect(await due()).toBe(5000);
+    await save(null, 20);
+  });
+
   it("exports a table that imports again, and names what is wrong with a row", async () => {
     const Cookie = await signIn();
     const send = (body: string) => call("/api/_import?table=daily", { method: "POST", headers: { Cookie }, body });

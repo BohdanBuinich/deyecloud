@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { dayBounds, siteHourStart } from "../../../shared/siteTime";
 import { JOBS, runDueJobs } from ".";
-import { readBatteryConfig } from "../device/batteryConfig";
-import { analyseBattery, batteryJob, readBatteryHealth } from "./battery";
-import { batteryConfigJob } from "./batteryConfig";
+import { batteryJob, readLearned } from "./battery";
+import { cutoffJob, readDeyeCutoff } from "./cutoff";
 import { gapJob, noteGap, type PendingGap } from "./gap";
 import { monthJob, type MonthState } from "./month";
 import { pruneJob } from "./prune";
@@ -57,7 +56,7 @@ describe("runDueJobs", () => {
 
   it("knows every job by a unique name", () => {
     expect(new Set(JOBS.map((j) => j.name)).size).toBe(JOBS.length);
-    expect(JOBS.map((j) => j.name).sort()).toEqual(["battery", "batteryConfig", "gap", "month", "prune", "settle"]);
+    expect(JOBS.map((j) => j.name).sort()).toEqual(["battery", "cutoff", "gap", "month", "prune", "settle"]);
   });
 });
 
@@ -179,36 +178,60 @@ describe("prune job", () => {
   });
 });
 
-describe("battery jobs", () => {
-  it("stores the battery settings and keeps them when the inverter later refuses", async () => {
+describe("cutoff job", () => {
+  it("keeps the shutdown level when Deye later refuses it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const sql = freshStation();
     let answer: unknown = { success: true, battShutDownCapacity: 15, battLowCapacity: 25 };
-    const { deye } = fakeDeye(sql, { "/config/battery": () => answer });
-    const ctx = { ...context(sql, 1000), deye, sn: "SN1" };
-    expect((await batteryConfigJob.run(ctx, null)).next).toBe(1000 + 86_400);
-    expect(readBatteryConfig(sql)).toEqual({ shutdown: 15, low: 25 });
-    answer = { success: false, msg: "no permission" };
-    await batteryConfigJob.run({ ...ctx, now: 90_000 }, null);
-    expect(readBatteryConfig(sql)).toEqual({ shutdown: 15, low: 25 });
+    const ctx = { ...context(sql, 1000), deye: fakeDeye(sql, { "/config/battery": () => answer }).deye, sn: "SN1" };
+    expect(readDeyeCutoff(sql)).toBeNull();
+    await runDueJobs(ctx, [cutoffJob]);
+    expect(readDeyeCutoff(sql)).toBe(15);
+    expect(readJob(sql, "cutoff")?.next_run).toBe(1000 + 86_400);
+    answer = { success: false, code: "2101042", msg: "auth no operation permission" };
+    await runDueJobs({ ...ctx, now: 90_000 }, [cutoffJob]);
+    expect(readJob(sql, "cutoff")).toMatchObject({ next_run: 90_000 + 86_400, state: 15, last_error: null });
+    answer = new Error("network down");
+    const later = 90_000 + 86_400;
+    await runDueJobs({ ...ctx, now: later }, [cutoffJob]);
+    expect(readJob(sql, "cutoff")).toMatchObject({ next_run: later + 600, state: 15, last_error: expect.stringContaining("Deye") });
   });
 
-  it("rates the pack only when this inverter alone has shown battery current", () => {
-    const sql = freshStation(), now = 1_797_000_000;
-    const snapshot = { sn: "SN1", collectionTime: now, dataList: [{ key: "BatteryRatedCapacity", value: "400", unit: "AH" }] };
-    sql.run("INSERT INTO device (sn, snapshot, snapshot_at, mid_v) VALUES ('SN1', ?, ?, 50)", JSON.stringify(snapshot), now);
-    for (let i = 0; i < 60; i++) sql.run("INSERT INTO samples (ts, batt_power, soc) VALUES (?, 2000, 80)", now - i * 300);
-    const rated = () => analyseBattery(sql, now, ZONE)?.ratedKwh;
-    expect(rated()).toBeNull();
-    sql.run("UPDATE device SET channels = '{\"1\":1}'");
-    expect(rated()).toBe(20);
-    sql.run("INSERT INTO device (sn, channels) VALUES ('SN2', '{\"1\":1}')");
-    expect(rated()).toBeNull();
+  it("waits an hour for an inverter to ask about", async () => {
+    expect((await cutoffJob.run(context(freshStation(), 1000), cutoffJob.initial)).next).toBe(4600);
+  });
+});
+
+describe("battery job", () => {
+  const now = 1_797_000_000, DAY = 86_400;
+
+  it("learns the forecast's margin and the charging times, and keeps what no new charge showed", async () => {
+    const sql = freshStation(), start = now - 5 * DAY;
+    sql.run("UPDATE settings SET cap_kwh = 20");
+    for (let ts = start; ts < now; ts += 180) {
+      const soc = Math.min(100, 90 + Math.floor((ts - start) / 360));
+      sql.run("INSERT INTO samples (ts, use_power, batt_power, soc) VALUES (?, 2000, ?, ?)", ts, soc < 100 ? -6500 : 0, soc);
+    }
+    const { state, next } = await batteryJob.run(context(sql, now), { health: null, margin: null, chargeTimes: { 50: 120, 95: 1 } });
+    expect(next).toBe(now + DAY);
+    expect(state.margin).toBe(0.1);
+    expect(state.chargeTimes).toMatchObject({ 50: 120, 95: 360 });
   });
 
-  it("has no analysis without samples", async () => {
+  it("does not learn from a missing charge stored as 0", async () => {
     const sql = freshStation();
-    await runDueJobs(context(sql, 1_797_000_000), [batteryJob]);
-    expect(readBatteryHealth(sql)).toBeNull();
-    expect(readJob(sql, "battery")?.next_run).toBe(1_797_000_000 + 86_400);
+    for (let i = 0; i < 100; i++) sql.run("INSERT INTO samples (ts, batt_power, soc) VALUES (?, -9000, ?)", now - (100 - i) * 180, i === 50 ? 0 : 70 + Math.floor(i / 4));
+    const { state } = await batteryJob.run(context(sql, now), batteryJob.initial);
+    expect(Object.keys(state.chargeTimes).map(Number).every((percent) => percent >= 70)).toBe(true);
+    expect(state.chargeTimes[75]).toBe(720);
+    expect(state.health?.dod.minSoc).toBe(70);
+  });
+
+  it("claims nothing without samples", async () => {
+    const sql = freshStation();
+    expect(readLearned(sql)).toEqual({ health: null, margin: null, chargeTimes: {} });
+    await runDueJobs(context(sql, now), [batteryJob]);
+    expect(readLearned(sql)).toEqual({ health: null, margin: null, chargeTimes: {} });
+    expect(readJob(sql, "battery")?.next_run).toBe(now + DAY);
   });
 });

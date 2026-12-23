@@ -1,5 +1,5 @@
 /* What is wrong with collection right now, from the facts the station keeps.
-   - collection: no successful collection for over two minutes; the cause is a Deye login
+   - collection: no successful collection for FAILING_AFTER_S; the cause is a Deye login
      hold (with when it ends) or Deye failing to answer;
    - frozen: Deye answers, but the newest reading is older than the stale threshold;
    - stalled: no collection was even tried for STALLED_AFTER_S: the alarm is not running.

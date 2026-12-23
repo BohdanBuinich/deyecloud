@@ -33,7 +33,7 @@ export function NowScreen({ s, now, contact, onRetry, day }: { s: NowState; now:
     <div className="layout-now">
       <div className="col">
         <StatusHero s={s} now={now} contact={contact} onRetry={onRetry} />
-        {s.kind === "live" && s.fault && (
+        {s.kind === "live" && s.alarms.fault && (
           <Notice tone="low"><b>{msg("now.inverterFault")}</b>{msg("now.chargeUncertain")}</Notice>
         )}
         {cards && <PowerFlow s={s} checking={checking} />}

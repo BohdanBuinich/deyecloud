@@ -77,8 +77,8 @@ Each job keeps its next run in the `jobs` table. One that fails is tried again i
 | `gap` | Refills a gap of more than 12 minutes from Deye's history | Hourly for up to a day |
 | `settle` | Re-reads yesterday's totals, which Deye finishes late | After midnight and after 08:00 |
 | `month` | Compares last month with Deye's totals | Days 2–8, until they agree |
-| `battery` | Measures battery health over 60 days | Daily |
-| `batteryConfig` | Reads the inverter's battery settings | Daily |
+| `battery` | Measures the battery's wear, the forecast's accuracy and the charging times | Daily |
+| `cutoff` | Reads the charge the inverter shuts down at | Daily |
 | `prune` | Deletes data past its keeping time | Daily |
 
 ## Storage
@@ -127,9 +127,31 @@ An outdated page is never used. Every answer names the station's build, and a pa
 
 The service worker takes pages from the network. It uses the saved app only when the network fails, returns a server error or takes over 3 s.
 
-## Runtime forecast
+## Battery forecast
 
-During an outage the page gives a range: the earlier time assumes the high load of the last hour, the later one the average of the last 15 minutes. It counts down to the charge at which the inverter shuts down, not to 0 %. That charge comes from Deye's battery settings, else from the operator's setting, else it is 10 %. The code is in [`forecast.ts`](src/client/domain/forecast.ts).
+The station works the forecast out with every reading; the page shows it and counts down.
+
+| Shown | Worked out from |
+| --- | --- |
+| Off mains: how long the battery lasts | The average load of the last 24 hours. The last hour's median counts at first and fades within a few hours, so a pump that stops for a while does not promise a longer night, and a lift changes nothing |
+| Its range | How far off the same method was over the station's last 14 days: wide enough for 9 of 10 replays, between ±10 and ±30 %. It is ±30 % while the station has too little history |
+| Charging: when it is full | How long each percent took in earlier charges, because charging slows near the top |
+| On mains: the reserve | The same estimate as off mains, as one number |
+
+Two more facts go into it, each from the first source that has it:
+
+| Fact | From |
+| --- | --- |
+| What the battery holds | The operator's setting, the capacity measured over past discharges, the BMS's rating. The rating counts only when the station has a single inverter |
+| Where the countdown ends | Deye's battery settings, the operator's setting, 10 % |
+
+- **A full battery hides some energy.** The first percent gives about three times as much as any other, so the capacity is measured only below it. Hours without output do not count as a low load.
+- **A raised load may stay.** When the last hour is above the day's average, the early end of the range assumes it stays so. The median takes about half an hour to notice, which is the price of ignoring lifts.
+- **A lowered charging current** makes the full time too early until the station has seen a few charges at it.
+- **A few readings prove nothing.** With under half an hour of readings in the last hour, only the day's average counts. With under an hour in the whole day, there is no forecast.
+- **Past four days** the page says only "over 4 d".
+
+The code is in [`battery/`](src/worker/station/battery/).
 
 ## Access
 
@@ -165,7 +187,8 @@ src/
 │       ├── Station.ts  the Durable Object: alarm, sockets
 │       ├── collection/ one collection, from asking to storing
 │       ├── grid/       outages
-│       ├── device/     the inverter: snapshot, trends, battery
+│       ├── device/     the inverter: snapshot, trends
+│       ├── battery/    its capacity and wear, how long it lasts, when it is full
 │       ├── history/    reading, refilling, export and import
 │       ├── jobs/       the job runner and each job
 │       ├── live/       what open dashboards get

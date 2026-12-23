@@ -2,6 +2,7 @@
    when it is recent and whole; the station's figures are asked for only to fill in for it.
    The rest changes slowly and is asked for when the stored copy is old. */
 import type { DeviceSnapshot, DeyeAlert } from "../../../shared/contract";
+import { HOUR_S } from "../../../shared/durations";
 import { isObservationTime } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
@@ -15,7 +16,7 @@ import type { Sql } from "../storage/sql";
 import { inverterSuffices } from "./observation";
 
 /** How long a stored copy is good for. */
-const DEVICES_FOR_S = 3600, ALARMS_FOR_S = 5 * 60, ENERGY_FOR_S = 5 * 60;
+const DEVICES_FOR_S = HOUR_S, ALARMS_FOR_S = 5 * 60, ENERGY_FOR_S = 5 * 60;
 /** Inverter history (every measure point) is stored this often. */
 const TREND_EVERY_S = 15 * 60;
 

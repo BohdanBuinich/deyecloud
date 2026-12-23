@@ -49,6 +49,10 @@ export class Station extends DurableObject<Env> {
         view.refresh(t);
         this.hub.broadcast(view.sync(t, null));
       },
+      forecastChanged: (t) => {
+        view.refresh(t);
+        this.hub.broadcast(view.sync(t, null, false));
+      },
     };
     this.deye = new Deye(deyeConfig(env), this.sql);
     const parts = {

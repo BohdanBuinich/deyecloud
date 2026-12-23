@@ -9,7 +9,7 @@
 
    `alert_state` is written only when something changed; outbox.ts sends what is queued. */
 import { getBuildingStatus } from "../../../shared/buildingStatus";
-import type { DeyeAlert, Problem, ProblemKind, Reading } from "../../../shared/contract";
+import { isFault, type DeyeAlert, type Problem, type ProblemKind, type Reading } from "../../../shared/contract";
 import { isObservationTime } from "../../../shared/freshness";
 import { deyeAlarmLabel } from "../../../shared/locales/alarms";
 import { collectionAlert, faultAlert, frozenAlert, lowBatteryAlert, recoveredAlert } from "../../telegram/messages";
@@ -50,7 +50,7 @@ function faults(state: State, active: DeyeAlert[] | undefined, at: number, now: 
   const seen = new Set<string>();
   const alerts: Alert[] = [];
   for (const alarm of active) {
-    if (alarm.level < 2 || alarm.end != null || !isObservationTime(alarm.start, now)) continue;
+    if (!isFault(alarm) || alarm.end != null || !isObservationTime(alarm.start, now)) continue;
     const id = JSON.stringify([alarm.deviceSn, alarm.alertId, alarm.start]);
     if (previous && alarm.start >= baselineAt && !known.has(id) && !seen.has(id)) {
       alerts.push({ id, text: faultAlert(deyeAlarmLabel(alarm.name, "uk").trim().slice(0, 300), alarm.start) });

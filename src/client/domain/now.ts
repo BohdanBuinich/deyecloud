@@ -1,8 +1,6 @@
 /* What the Now screen says, derived from the live status. Pure: tested. */
-import { DEFAULT_CUTOFF_SOC, type Status } from "../../shared/contract";
 import { getBuildingStatus } from "../../shared/buildingStatus";
-import { forecast, type Forecast } from "./forecast";
-import { gridOn } from "../../shared/power";
+import { NO_FORECAST, type Forecast, type Status } from "../../shared/contract";
 
 /** Colour family of the state. Never the only signal: icons and words carry it too. */
 type Tone = "ok" | "batt" | "low" | "stale";
@@ -14,39 +12,30 @@ export interface NowState {
   observedAt: number | null;
   gridOn: boolean | null;
   since: number | null;      // when the current grid state began
-  sinceSoc: number | null;
   loadW: number | null;
   gridW: number | null;      // + import
-  battW: number | null;      // + discharge / − charge (instant)
+  battW: number | null;      // + discharge / − charge
   forecast: Forecast;
-  /** The charge the forecast counts down to. */
-  cutoffSoc: number;
-  lowSoc: number;
-  fault: boolean;
-  alerts: number;
+  alarms: Status["alarms"];
 }
 
-const DEFAULT_LOW_SOC = 20;
+const EMPTY: NowState = {
+  kind: "empty", tone: "stale", soc: null, observedAt: null, gridOn: null, since: null,
+  loadW: null, gridW: null, battW: null, forecast: NO_FORECAST, alarms: { count: 0, fault: false },
+};
 
-export function nowState(st: Status | null, now: number): NowState {
-  const lowSoc = st?.lowSoc ?? DEFAULT_LOW_SOC;
-  const empty: NowState = { kind: "empty", tone: "stale", soc: null, observedAt: null, gridOn: null, since: null, sinceSoc: null, loadW: null, gridW: null, battW: null, forecast: {}, cutoffSoc: st?.battery.cutoffSoc ?? DEFAULT_CUTOFF_SOC, lowSoc, fault: false, alerts: 0 };
-  const r = st?.reading ?? null;
-  const s = getBuildingStatus(r, now);
-  if (!st || !r || s.freshness === "unavailable") return empty;
-  const p = st.power;
-  const soc = s.charge;
-  if (s.freshness === "stale") return { ...empty, kind: "stale", soc, observedAt: s.observedAt, gridOn: p?.on ?? null };
+export function nowState(status: Status | null, now: number): NowState {
+  const { freshness, observedAt, charge: soc, gridOn: measured } = getBuildingStatus(status?.reading ?? null, now);
+  if (!status?.reading || freshness === "unavailable") return EMPTY;
+  const { reading: { usePower, gridPower: gridW, battPower: battW }, grid, forecast, alarms, lowSoc } = status;
+  if (freshness === "stale") return { ...EMPTY, kind: "stale", soc, observedAt, gridOn: grid.on };
 
-  const on = gridOn({ grid_v: r.gridV ?? null, grid_power: r.gridPower ?? null, batt_power: r.battPower }) ?? p?.on ?? null;
-  const battW = Number.isFinite(r.battPower) ? r.battPower : null;
-  const loadW = r.usePower != null && Number.isFinite(r.usePower) ? Math.max(0, r.usePower) : null;
-  // The cron's "since" describes the same state only when both agree.
-  const since = p && p.on === on ? p.since : null;
-  const f = on == null ? {} : forecast({ soc, capKwh: st.battery.capKwh, cutoffSoc: st.battery.cutoffSoc, avgBattW: p?.avgBattW ?? battW, highBattW: p?.highBattW ?? null, loadW, gridOn: on, now });
-  const tone: Tone = on === false ? (soc != null && soc < lowSoc ? "low" : "batt") : on ? "ok" : "stale";
+  const gridOn = measured ?? grid.on;
+  const low = soc != null && soc < lowSoc;
   return {
-    ...empty, kind: "live", tone, soc, observedAt: s.observedAt, gridOn: on, since, sinceSoc: since != null ? p.sinceSoc : null,
-    loadW, gridW: r.gridPower ?? null, battW, forecast: f, fault: !!p?.fault, alerts: p?.alerts ?? 0,
+    kind: "live", tone: gridOn == null ? "stale" : gridOn ? "ok" : low ? "low" : "batt", soc, observedAt, gridOn,
+    // The stored "since" is of the stored state: it says nothing when the reading shows another.
+    since: grid.on === gridOn ? grid.since : null,
+    loadW: usePower == null ? null : Math.max(0, usePower), gridW, battW, forecast, alarms,
   };
 }

@@ -1,13 +1,13 @@
 /* The answer first: is there power, since when, and how long the battery lasts. A reading
    that is not current is always dated, and never worded as if it were. */
-import { dayOf } from "../../domain/format";
+import { dayOf, minutesUntil } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import type { Contact } from "../../state/link";
 import { Icon } from "../../ui/Icon";
 import { RetryButton } from "../../ui/States";
-import { BatteryForecast, Fact } from "./BatteryForecast";
-import { ChargeRing, Hero, HeroPlaceholder } from "./Hero";
+import { BatteryForecast } from "./BatteryForecast";
+import { ChargeRing, Fact, Hero, HeroPlaceholder } from "./Hero";
 
 interface Shown { s: NowState; now: number }
 
@@ -50,7 +50,7 @@ function StaleHero({ s, now }: Shown) {
 
 function LiveHero({ s, now }: Shown) {
   const { t: msg, format: { whenText, dur } } = useI18n();
-  const { empty } = s.forecast;
+  const soonest = s.forecast.empty?.from;
   return (
     <Hero tone={s.tone} icon={gridIcon(s)} title={msg(s.gridOn == null ? "now.unknownGrid" : s.gridOn ? "now.gridOn" : "now.gridOff")}
       subtitle={s.since == null ? undefined : msg("now.since", { time: whenText(s.since, dayOf(now)), duration: dur((now - s.since) / 60) })}>
@@ -59,7 +59,7 @@ function LiveHero({ s, now }: Shown) {
         <BatteryForecast status={s} now={now} />
       </div>
       {s.tone === "low" && (
-        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {empty && !empty.from.beyond ? msg("now.lowChargeEta", { duration: dur(empty.from.hours * 60) }) : msg("now.saveEnergy")}</span></p>
+        <p className="hero-note" role="alert"><Icon name="alert" /><span><b>{msg("now.lowCharge")}</b> {soonest != null ? msg("now.lowChargeEta", { duration: dur(minutesUntil(soonest, now)) }) : msg("now.saveEnergy")}</span></p>
       )}
     </Hero>
   );

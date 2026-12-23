@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import card from "./card.json";
-import { telegramStatus, timeText, privateActions } from "./messages";
+import { getBuildingStatus } from "../../shared/buildingStatus";
+import { timeText, privateActions } from "./messages";
 import { handleWebhook, type WebhookConfig } from "./webhook";
 import type { TelegramCall } from "./api";
 import { TelegramError } from "./api";
@@ -11,7 +12,7 @@ const privateChat = { type: "private", id: resident.id, first_name: resident.fir
 const reading = { soc: 42, observedAt: 1797688800, battPower: 300, usePower: 800, gridPower: null, gridV: null };
 const config: WebhookConfig = { groupId: String(group.id), recipients: [] };
 
-function setup(status = () => telegramStatus(reading, reading.observedAt + 1)) {
+function setup(status = () => getBuildingStatus(reading, reading.observedAt + 1)) {
   const sent: { method: string; params: any }[] = [];
   const call = vi.fn<TelegramCall>(async (method, params) => { sent.push({ method, params }); return true; });
   const read = vi.fn<typeof status>(status);
@@ -58,7 +59,7 @@ describe("Telegram webhook", () => {
   });
 
   it("labels a stale measurement and hides read errors", async () => {
-    const stale = setup(() => telegramStatus(reading, reading.observedAt + 3600));
+    const stale = setup(() => getBuildingStatus(reading, reading.observedAt + 3600));
     expect(await popup(await handleWebhook(request(callback()), config, stale.read, stale.call)))
       .toBe(`Останній відомий заряд · 42%\nДані застаріли\nВимірювання Deye · ${timeText(reading.observedAt)} за Києвом`);
     const broken = setup(() => { throw new Error("sensitive details"); });
@@ -66,8 +67,8 @@ describe("Telegram webhook", () => {
   });
 
   it("distinguishes an unknown charge from a measured 0%", async () => {
-    const unknown = setup(() => telegramStatus({ ...reading, soc: null }, reading.observedAt + 1));
-    const zero = setup(() => telegramStatus({ ...reading, soc: 0 }, reading.observedAt + 1));
+    const unknown = setup(() => getBuildingStatus({ ...reading, soc: null }, reading.observedAt + 1));
+    const zero = setup(() => getBuildingStatus({ ...reading, soc: 0 }, reading.observedAt + 1));
     expect(await popup(await handleWebhook(request(callback()), config, unknown.read, unknown.call))).toContain("Даних про заряд немає");
     expect(await popup(await handleWebhook(request(callback()), config, zero.read, zero.call))).toContain("Заряд акумулятора · 0%");
   });
@@ -88,7 +89,7 @@ describe("Telegram webhook", () => {
   });
 
   it("acknowledges the battery button and edits the same message", async () => {
-    const { call, read, sent } = setup(() => telegramStatus(reading, reading.observedAt + 3600));
+    const { call, read, sent } = setup(() => getBuildingStatus(reading, reading.observedAt + 3600));
     await handleWebhook(request(callback(privateChat, privateActions.battery)), config, read, call);
     expect(sent.map((s) => s.method)).toEqual(["answerCallbackQuery", "editMessageText"]);
     expect(sent[0].params).toEqual({ callback_query_id: "callback-1" });

@@ -1,11 +1,12 @@
 /* Alerts on their way to Telegram. Each is queued once per recipient in `alert_outbox`;
    delivery retries with backoff and gives up two hours after the alert was queued. */
+import { DAY_S, HOUR_S } from "../../../shared/durations";
 import { TelegramError, type TelegramCall } from "../../telegram/api";
 import { markdown } from "../../telegram/messages";
 import type { Sql } from "../storage/sql";
 
-const DELIVERY_WINDOW_S = 2 * 3600;
-const RETENTION_S = 180 * 86_400;
+const DELIVERY_WINDOW_S = 2 * HOUR_S;
+const RETENTION_S = 180 * DAY_S;
 const BATCH = 20;
 const RETRY_BASE_S = 60, RETRY_MAX_S = 30 * 60;
 

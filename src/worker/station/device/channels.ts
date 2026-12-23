@@ -34,7 +34,3 @@ export const liveChannels = (points: DeviceData[], at: number): Channels => Obje
 
 export const deviceChannels = (sql: Sql, sn: string): number[] =>
   Object.keys(seenChannels(sql, sn)).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-
-/** Serials of inverters that have shown a battery channel. */
-export const batterySerials = (sql: Sql): string[] =>
-  sql.all<{ sn: string }>("SELECT sn FROM device WHERE channels != '{}' ORDER BY sn").map((r) => r.sn);

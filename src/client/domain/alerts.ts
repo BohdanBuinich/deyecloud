@@ -1,5 +1,5 @@
 /* Inverter alerts in one shape: Deye's own alarm log plus our diagnostics. */
-import type { DeviceSnapshot, DeyeAlert } from "../../shared/contract";
+import { isFault, type DeviceSnapshot, type DeyeAlert } from "../../shared/contract";
 import { deyeAlarmLabel } from "../../shared/locales/alarms";
 import { diagnose } from "./diagnostics";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
@@ -31,7 +31,7 @@ const fromDeye = (a: DeyeAlert, sev: Severity, locale: AppLocale): AlertItem => 
 /** Active Deye alarms first (faults before warnings, newest first), then our own
  *  diagnostic notes. */
 export function activeAlerts(dev: DeviceSnapshot, locale = APP_LOCALE): AlertItem[] {
-  const deye = (dev.alarms?.active ?? []).map((a) => fromDeye(a, a.level >= 2 ? "fault" : "warn", locale));
+  const deye = (dev.alarms?.active ?? []).map((a) => fromDeye(a, isFault(a) ? "fault" : "warn", locale));
   deye.sort((a, b) => (a.sev === b.sev ? (b.start ?? 0) - (a.start ?? 0) : a.sev === "fault" ? -1 : 1));
   const ours = diagnose(dev, locale).map(({ tone, title, detail }, i): AlertItem =>
     ({ id: `d${i}`, sev: tone, source: "diagnostics", title, detail, start: null, end: null }));

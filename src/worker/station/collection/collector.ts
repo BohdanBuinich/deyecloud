@@ -13,6 +13,8 @@ import { replayGrid } from "../grid/spans";
 import { refreshMonth } from "../history/month";
 import { refillDays } from "../history/refill";
 import { runDueJobs } from "../jobs";
+import { batteryJob } from "../jobs/battery";
+import { cutoffJob } from "../jobs/cutoff";
 import { noteGap } from "../jobs/gap";
 import { queueAlerts } from "../monitor/alerts";
 import { deliverAlerts, recipients } from "../monitor/outbox";
@@ -34,6 +36,8 @@ export interface LiveOut {
   collected(now: number, previousTs: number | null): void;
   /** Stored history of today changed. */
   dayChanged(now: number): void;
+  /** Only the forecast can have changed. */
+  forecastChanged(now: number): void;
 }
 
 export interface CollectorDeps {
@@ -55,6 +59,9 @@ function outcomeOf(applied: Applied | null): Outcome {
   return applied.sampleTs === applied.previousTs ? "same" : "stored";
 }
 
+/** The jobs whose findings the forecast is made of. */
+const FORECAST_JOBS = [batteryJob.name, cutoffJob.name];
+
 export class Collector {
   constructor(private readonly deps: CollectorDeps) {}
 
@@ -65,10 +72,12 @@ export class Collector {
     rearm(now + CYCLE_S);
     const due = this.readingDue(now);
     const applied = due ? await this.collect(now) : null;
-    const todayChanged = await this.runJobs(now).catch((error: unknown) => { console.warn("Jobs failed", errorText(error)); return false; });
+    const { todayChanged, learned } = await this.runJobs(now)
+      .catch((error: unknown) => { console.warn("Jobs failed", errorText(error)); return { todayChanged: false, learned: false }; });
     await this.alert(now, due && !applied).catch((error: unknown) => console.warn("Alerts failed", errorText(error)));
     if (todayChanged) live.dayChanged(now);
     else if (applied?.sampleTs != null) live.collected(now, applied.previousTs);
+    else if (learned) live.forecastChanged(now);
     return due ? outcomeOf(applied) : "waiting";
   }
 
@@ -96,12 +105,12 @@ export class Collector {
     }
   }
 
-  /** Runs due jobs; true when one of them changed today's stored history. */
-  private async runJobs(now: number): Promise<boolean> {
+  /** Runs due jobs; tells whether they changed today's stored history, or what the forecast is made of. */
+  private async runJobs(now: number): Promise<{ todayChanged: boolean; learned: boolean }> {
     const { sql, deye, zone } = this.deps;
     const today = dayAt(now, zone);
     let todayChanged = false;
-    await runDueJobs({
+    const ran = await runDueJobs({
       sql, deye, now, zone, sn: readDevice(sql, now)?.sn ?? null,
       history: {
         async refillDays(from, to) {
@@ -112,7 +121,7 @@ export class Collector {
         refreshMonth: (month) => refreshMonth(sql, deye, month, today, { write: true }),
       },
     });
-    return todayChanged;
+    return { todayChanged, learned: ran.some((name) => FORECAST_JOBS.includes(name)) };
   }
 
   private async alert(now: number, failed: boolean): Promise<void> {

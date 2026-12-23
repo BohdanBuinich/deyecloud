@@ -1,4 +1,4 @@
-import type { DeviceData } from "../../shared/contract";
+import type { DeviceData } from "./contract";
 
 /** A measure point's number, or null when the inverter did not give one. */
 export type Measures = (key: string) => number | null;

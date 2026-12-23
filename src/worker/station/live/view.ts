@@ -1,31 +1,14 @@
 /* What pages are shown. The status is built once per collection (or settings change)
    and kept in memory and in one row: a page that connects reads that row, not the
-   hundred rows the status is made of. A page gets only the part of today it lacks. */
+   hundreds of rows the status is made of. A row of another build may have another shape
+   and is not used. A page gets only the part of today it lacks. */
 import { BUILD } from "../../../shared/build";
 import type { Holding, Status, Sync } from "../../../shared/contract";
 import { dayAt } from "../../../shared/siteTime";
-import { readReading } from "../collection/store";
 import type { StationEnv } from "../config";
-import { readBatteryConfig } from "../device/batteryConfig";
-import { readDevice } from "../device/snapshot";
-import { powerSummary } from "../grid/power";
 import { readPatch } from "../history/read";
-import { readBatteryHealth } from "../jobs/battery";
-import { cutoff, readSettings } from "../settings";
 import type { Sql } from "../storage/sql";
-
-function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
-  const settings = readSettings(sql);
-  const health = readBatteryHealth(sql);
-  const config = readBatteryConfig(sql);
-  return {
-    reading: readReading(sql),
-    power: powerSummary(sql, now, readDevice(sql, now)?.alarms?.active ?? []),
-    battery: { capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? null, ...cutoff(config?.shutdown ?? null, settings.cutoffSoc) },
-    lowSoc: settings.lowSoc,
-    station: { name: env.BUILDING_NAME || null, address: env.BUILDING_ADDRESS || null },
-  };
-}
+import { buildStatus } from "./status";
 
 export class StationView {
   private status: Status | null = null;
@@ -35,14 +18,14 @@ export class StationView {
   /** Rebuilds the status from storage and keeps it. */
   refresh(now: number): Status {
     this.status = buildStatus(this.sql, this.env, now);
-    this.sql.run(`INSERT INTO live_status (id, status, built_at) VALUES (1, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET status = excluded.status, built_at = excluded.built_at`, JSON.stringify(this.status), now);
+    this.sql.run(`INSERT INTO live_status (id, build, status) VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET build = excluded.build, status = excluded.status`, BUILD, JSON.stringify(this.status));
     return this.status;
   }
 
   current(now: number): Status {
     if (this.status) return this.status;
-    const row = this.sql.one<{ status: string }>("SELECT status FROM live_status");
+    const row = this.sql.one<{ status: string }>("SELECT status FROM live_status WHERE build = ?", BUILD);
     this.status = row ? JSON.parse(row.status) as Status : this.refresh(now);
     return this.status;
   }

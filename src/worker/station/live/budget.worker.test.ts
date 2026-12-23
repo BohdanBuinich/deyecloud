@@ -37,6 +37,7 @@ describe("Free-plan cost of pages", () => {
       statusHolding: await cost(() => call(`/api/status?date=${date}&after=${after}`).then((r) => r.text())),
     };
     console.log(JSON.stringify(results));
+    expect(results.collection.read).toBeLessThan(2000); // a day of samples for the forecast, once
     expect(results.connectHolding.read).toBeLessThan(50);
     expect(results.connectHolding.written).toBe(0);
   });

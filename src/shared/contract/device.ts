@@ -6,6 +6,9 @@ export interface DeviceData { key: string; value: string; unit: string }
 /** One entry of Deye's station alarm log. `end` is null while the alarm is ongoing. */
 export interface DeyeAlert { alertId: string; deviceSn: string; name: string; level: number; impact: number; start: number; end: number | null; status: number }
 
+/** Deye's alarm levels: 1 is a warning, from 2 on a fault. */
+export const isFault = ({ level }: Pick<DeyeAlert, "level">): boolean => level >= 2;
+
 export interface DeviceSnapshot {
   sn: string;
   type: string;

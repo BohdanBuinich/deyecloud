@@ -2,6 +2,7 @@
    figures, so the last minutes of a day can be missing, and on a month's last day
    Deye may publish nothing until morning (2026-10-31 had no item shortly after
    midnight, but did by 07:41). Retry hourly; an answer after 08:00 is final. */
+import { HOUR_S } from "../../../shared/durations";
 import { addDays, dayBounds, siteHourStart, siteParts } from "../../../shared/siteTime";
 import type { Job } from "./types";
 
@@ -19,6 +20,6 @@ export const settleJob: Job<SettleState> = {
     if (state?.day === day && state.done) return { state, next: midnight };
     const got = await history.refillDays(day, day).then((r) => r.totalsDays.includes(day), () => false);
     const done = got && local.hour >= SETTLE_FINAL_HOUR;
-    return { state: { day, done }, next: done ? midnight : got && now < finalAt ? finalAt : now + 3600 };
+    return { state: { day, done }, next: done ? midnight : got && now < finalAt ? finalAt : now + HOUR_S };
   },
 };

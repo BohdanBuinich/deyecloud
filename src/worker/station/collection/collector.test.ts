@@ -22,12 +22,13 @@ function setup(over: DeyeRoutes = {}) {
   const live = {
     collected: vi.fn<LiveOut["collected"]>((_t, previousTs) => { order.push(`collected:${previousTs}`); }),
     dayChanged: vi.fn<LiveOut["dayChanged"]>(() => { order.push("dayChanged"); }),
+    forecastChanged: vi.fn<LiveOut["forecastChanged"]>(() => { order.push("forecastChanged"); }),
   };
   const deps: CollectorDeps = { sql, env: ENV, zone: "Europe/Kyiv", now: () => clock, deye, telegram, live };
   const collector = new Collector(deps);
   const run = () => collector.run((at) => { order.push(`rearm:${at - clock}`); });
   // Jobs would ask Deye for history; mark them all done.
-  for (const name of ["prune", "gap", "settle", "month", "battery", "batteryConfig"]) sql.run("INSERT INTO jobs (name, next_run) VALUES (?, ?)", name, NOW + 86_400 * 30);
+  for (const name of ["prune", "gap", "settle", "month", "battery", "cutoff"]) sql.run("INSERT INTO jobs (name, next_run) VALUES (?, ?)", name, NOW + 86_400 * 30);
   return { sql, collector, run, order, live, telegram, calls, advance: (s: number) => { clock += s; } };
 }
 
@@ -52,6 +53,17 @@ describe("Collector.run", () => {
     await run();
     const first = Math.floor((NOW - 30) / 60) * 60;
     expect(order.filter((o) => o.startsWith("collected"))).toEqual(["collected:null", `collected:${first}`]);
+  });
+
+  it("tells pages what a job learned for the forecast without waiting for a reading", async () => {
+    const { run, sql, order, advance } = setup();
+    await run();
+    advance(60);
+    sql.run("UPDATE jobs SET next_run = 0 WHERE name = 'battery'");
+    expect(await run()).toBe("waiting");
+    advance(60);
+    await run();
+    expect(order.filter((o) => !o.startsWith("rearm"))).toEqual(["collected:null", "forecastChanged"]);
   });
 
   it("asks Deye only when a new reading can be there", async () => {
