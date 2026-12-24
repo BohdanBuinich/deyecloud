@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deployment · Deye Backup Power Monitor</title>
+  <link rel="canonical" href="https://bohdanbuinich.github.io/deyecloud/docs/deploy/">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="frame header-inner">
+      <a class="brand" href="../../">Deye Backup Power Monitor</a>
+      <nav aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="./" aria-current="page">Deployment</a>
+        <a href="../architecture/">Architecture</a>
+        <a href="https://github.com/BohdanBuinich/deyecloud">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content" class="frame" tabindex="-1">
+    <article>
+<h1 id="deployment">Deployment</h1>
+<p><a href="../../">Overview</a> · <a href="../architecture/">Architecture</a></p>
+<p>You need a <a href="https://dash.cloudflare.com/sign-up">Cloudflare</a> account (the Free plan is enough), a Deye Cloud account with access to the station, and Node.js 24.2 or newer. To try the app first without any account, see <a href="../../#get-started">Get started</a>.</p>
+<h2 id="publish-the-dashboard">Publish the dashboard</h2>
+<ol>
+<li><p><strong>Create a Deye application.</strong> In the <a href="https://developer.deyecloud.com/">Deye developer portal</a>, enable <strong>Station Monitoring</strong> and <strong>Device Monitoring</strong>. Leave the control permissions off.</p>
+</li>
+<li><p><strong>Fill in the production settings.</strong> Copy the template and set the <a href="#settings">required values</a>.</p>
+<pre><code class="language-sh">npm ci
+install -m 600 .dev.vars.example .env.vars
+</code></pre>
+</li>
+<li><p><strong>Sign in to Cloudflare.</strong></p>
+<pre><code class="language-sh">npx cf auth login
+npx cf auth whoami
+</code></pre>
+</li>
+<li><p><strong>Publish.</strong> The first command is a rehearsal: it checks the settings and builds, but uploads nothing.</p>
+<pre><code class="language-sh">npm run deploy:check
+npm run deploy
+</code></pre>
+</li>
+<li><p><strong>Compare with Deye Cloud.</strong> Open <strong>Inverter</strong>, enter the PIN, and compare the time and the charge. Then open a private window: <strong>Now</strong> and <strong>History</strong> must open without a PIN, <strong>Inverter</strong> must ask for it.</p>
+</li>
+</ol>
+<p>A release goes through these steps and stops at the first that fails:</p>
+<pre><code class="language-mermaid">flowchart LR
+    Check[&quot;Types, lint, tests&quot;] --&gt; Build[&quot;Build&quot;]
+    Build --&gt; Upload[&quot;Upload the Worker&lt;br&gt;and its secrets&quot;]
+    Upload --&gt; Wait[&quot;Wait until the&lt;br&gt;new page is served&quot;]
+    Wait --&gt; Verify[&quot;Verify dashboard,&lt;br&gt;sign-in, Telegram&quot;]
+</code></pre>
+<aside class="alert important"><p class="alert-title">Important</p>
+<p><code>.env.vars</code> holds real passwords. Git ignores it; keep it that way.</p>
+</aside>
+<h2 id="settings">Settings</h2>
+<p>Production reads <code>.env.vars</code>, local work reads <code>.dev.vars</code>. Both follow <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/.dev.vars.example">the same template</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Required</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>DEYE_APP_ID</code>, <code>DEYE_APP_SECRET</code></td>
+<td>The Deye application&#39;s credentials</td>
+</tr>
+<tr>
+<td><code>DEYE_EMAIL</code>, <code>DEYE_PASSWORD</code></td>
+<td>The Deye account</td>
+</tr>
+<tr>
+<td><code>DEYE_STATION_ID</code></td>
+<td>The numeric <strong>Plants ID</strong> from <strong>Plant List → your plant → Basic Info</strong>, not the inverter&#39;s serial number</td>
+</tr>
+<tr>
+<td><code>APP_PIN</code></td>
+<td>A random PIN of 6–8 digits for operators</td>
+</tr>
+<tr>
+<td><code>SESSION_SECRET</code></td>
+<td>At least 32 characters, for example from <code>openssl rand -hex 32</code></td>
+</tr>
+<tr>
+<td><code>WORKER_URL</code></td>
+<td>The dashboard&#39;s public HTTPS address. Production only</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>Optional</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>BUILDING_NAME</code>, <code>BUILDING_ADDRESS</code></td>
+<td>Shown on the dashboard</td>
+</tr>
+<tr>
+<td><code>DEYE_COMPANY_ID</code></td>
+<td>For Deye organization accounts</td>
+</tr>
+<tr>
+<td><code>GRID_NOMINAL_V</code>, <code>GRID_NOMINAL_HZ</code></td>
+<td>For example 230 and 50. Without them the <strong>Inverter</strong> screen skips its voltage and frequency checks</td>
+</tr>
+<tr>
+<td><code>TELEGRAM_*</code></td>
+<td>See <a href="#telegram-bot">Telegram bot</a></td>
+</tr>
+</tbody></table>
+<p>A deploy updates the values in the file. Secrets already in Cloudflare that the file leaves out stay as they are.</p>
+<h3 id="region-and-time-zone">Region and time zone</h3>
+<p>The defaults are Deye&#39;s EU servers and <code>Europe/Kyiv</code>. For another region, change <code>DEYE_BASE_URL</code> in <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/cloudflare.config.ts"><code>cloudflare.config.ts</code></a>. For another time zone, change <code>SITE_TIME_ZONE</code> there and set <code>VITE_SITE_TIME_ZONE</code> to the same zone for the build.</p>
+<aside class="alert warning"><p class="alert-title">Warning</p>
+<p>Choose the time zone before the first deploy. Stored data belongs to one station and one time zone, and the station refuses every request after either changes.</p>
+</aside>
+<h2 id="telegram-bot">Telegram bot</h2>
+<p>Residents ask the bot for the grid status and the battery charge. Operators get alerts.</p>
+<ol>
+<li>Create a bot with <a href="https://t.me/BotFather">@BotFather</a> and leave its Privacy Mode on.</li>
+<li>Set the token and the webhook secret in <code>.env.vars</code>, then run <code>npm run deploy</code>. It registers the webhook and the bot&#39;s commands.</li>
+<li>Ask each operator to start the bot and send <code>/id</code>. Add the numbers to <code>TELEGRAM_ALERT_USER_IDS</code> and deploy again.</li>
+<li>For a status card in the residents&#39; private group, add the bot to it, set <code>TELEGRAM_BUILDING_GROUP_ID</code>, deploy, run <code>npm run telegram:card</code>, and pin the card.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>TELEGRAM_BUILDING_BOT_TOKEN</code></td>
+<td>The token from BotFather</td>
+</tr>
+<tr>
+<td><code>TELEGRAM_BUILDING_WEBHOOK_SECRET</code></td>
+<td>A random secret, for example from <code>openssl rand -hex 32</code></td>
+</tr>
+<tr>
+<td><code>TELEGRAM_ALERT_USER_IDS</code></td>
+<td>Who gets alerts: user IDs separated by commas</td>
+</tr>
+<tr>
+<td><code>TELEGRAM_BUILDING_GROUP_ID</code></td>
+<td>The group&#39;s ID, a negative number</td>
+</tr>
+<tr>
+<td><code>TELEGRAM_BUILDING_STATISTICS_URL</code></td>
+<td>What the bot&#39;s dashboard button opens, when it is not <code>WORKER_URL</code></td>
+</tr>
+</tbody></table>
+<p>Operators are told when:</p>
+<ul>
+<li>the charge falls below the low-charge setting;</li>
+<li>the inverter reports a new fault;</li>
+<li>collection has failed or readings have been frozen for 15 minutes, and again when that ends.</li>
+</ul>
+<aside class="alert tip"><p class="alert-title">Tip</p>
+<p>If you put the dashboard behind Cloudflare Access, leave the bot&#39;s webhook address open.</p>
+</aside>
+<h2 id="keep-it-running">Keep it running</h2>
+<p><strong>Uptime.</strong> Point an outside monitor at <code>/api/ping</code> every 5 minutes. It answers 200 while collection works and 503 when it does not. This is the only check that notices a station that has stopped altogether.</p>
+<p><strong>Logs.</strong> <code>npm run tail</code> streams them. Every collection writes one line with its result.</p>
+<p><strong>Backups.</strong> Outages and daily totals are kept forever, and only in the station. Cloudflare can restore its storage to any point in the last 30 days; for anything older, make your own copies:</p>
+<pre><code class="language-sh">npm run backup                              # saves to backups/&lt;time&gt;/
+npm run backup -- restore backups/&lt;time&gt;    # adds what is missing, keeps stored readings
+</code></pre>
+<aside class="alert caution"><p class="alert-title">Caution</p>
+<p>A backup is the building&#39;s private history. Do not commit it: this repository is public.</p>
+</aside>
+<h3 id="free-plan">Free plan</h3>
+<table>
+<thead>
+<tr>
+<th>A day</th>
+<th>Used by collection</th>
+<th>Free plan</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Rows read</td>
+<td>about 130,000</td>
+<td>5,000,000</td>
+</tr>
+<tr>
+<td>Rows written</td>
+<td>about 17,000</td>
+<td>100,000</td>
+</tr>
+<tr>
+<td>Requests</td>
+<td>1,440, plus page visits</td>
+<td>100,000</td>
+</tr>
+</tbody></table>
+<h3 id="operator-api">Operator API</h3>
+<p>These requests need the session cookie from <code>POST /api/login</code>. Without <code>confirm=1</code>, <code>_refresh_month</code> and <code>_purge</code> change nothing and only report.</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /api/_health</code></td>
+<td>Shows current problems, the last error and the state of every job</td>
+</tr>
+<tr>
+<td><code>POST /api/_backfill?from=&amp;to=</code></td>
+<td>Refills up to 31 days of the last 90 from Deye. Dates are <code>YYYY-MM-DD</code></td>
+</tr>
+<tr>
+<td><code>POST /api/_refresh_month?month=</code></td>
+<td>Compares a month (<code>YYYY-MM</code>) with Deye&#39;s totals; <code>confirm=1</code> stores Deye&#39;s</td>
+</tr>
+<tr>
+<td><code>POST /api/_purge?from=&amp;to=</code></td>
+<td>Counts readings in up to 31 days, given in Unix seconds; <code>confirm=1</code> deletes them. Daily totals stay</td>
+</tr>
+<tr>
+<td><code>GET /api/_export?table=</code></td>
+<td>Downloads <code>samples</code>, <code>daily</code>, <code>device_samples</code>, <code>settings</code> or <code>channels</code> as NDJSON</td>
+</tr>
+<tr>
+<td><code>POST /api/_import?table=</code></td>
+<td>Uploads such a file, at most 16 MB at a time</td>
+</tr>
+<tr>
+<td><code>POST /api/_logout_all</code></td>
+<td>Signs every device out, for example after a phone is lost. A new <code>APP_PIN</code> does the same</td>
+</tr>
+</tbody></table>
+<h2 id="local-development">Local development</h2>
+<p><code>npm run dev</code> runs the station against the <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/mock/deye.ts">mock inverter</a>, with outages at 06:00–08:00 and 18:00–22:00 Kyiv time. Local data is in <code>.cloudflare/state</code>; delete that folder to start over.</p>
+<pre><code class="language-sh"># See an outage at another hour
+MOCK_OUTAGES=0-3,18-22 npm run dev
+
+# Use the real Deye, with real values in .dev.vars
+DEYE_BASE_URL=https://eu1-developer.deyecloud.com/v1.0 npm run dev
+</code></pre>
+
+    </article>
+  </main>
+  <footer class="frame site-footer"><a href="https://github.com/BohdanBuinich/deyecloud/blob/main/DEPLOY.md">View this page on GitHub</a></footer>
+  <script defer src="../../node_modules/mermaid/mermaid.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!window.mermaid) return;
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: "neutral" });
+      for (const [i, code] of document.querySelectorAll("code.language-mermaid").entries()) {
+        try {
+          const { svg } = await window.mermaid.render("diagram-" + i, code.textContent);
+          const figure = document.createElement("figure");
+          figure.className = "diagram";
+          figure.tabIndex = 0;
+          figure.innerHTML = svg;
+          // A wide diagram scrolls on a phone; a narrow one keeps its own size.
+          const drawing = figure.firstElementChild;
+          drawing.style.minWidth = "min(" + drawing.style.maxWidth + ", 36rem)";
+          code.parentElement.replaceWith(figure);
+        } catch (error) {
+          console.warn("Could not render a Mermaid diagram:", error);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

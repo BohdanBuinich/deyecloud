@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deye Backup Power Monitor</title>
+  <link rel="canonical" href="https://bohdanbuinich.github.io/deyecloud/">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="frame header-inner">
+      <a class="brand" href="./">Deye Backup Power Monitor</a>
+      <nav aria-label="Main navigation">
+        <a href="./" aria-current="page">Overview</a>
+        <a href="docs/deploy/">Deployment</a>
+        <a href="docs/architecture/">Architecture</a>
+        <a href="https://github.com/BohdanBuinich/deyecloud">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content" class="frame" tabindex="-1">
+    <article class="overview">
+<div align="center" class="readme-brand"><img src="./public/icon.svg" alt="" width="96" height="96"><h1 id="deye-backup-power-monitor">Deye Backup Power Monitor</h1>
+<p><strong>Is the power on, and how long will the battery last?</strong><br>
+A self-hosted dashboard for one building with a Deye inverter and a battery.</p>
+<p><a href="https://github.com/BohdanBuinich/deyecloud/actions/workflows/ci.yml"><img src="https://github.com/BohdanBuinich/deyecloud/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&amp;logoColor=white" alt="Cloudflare Workers">
+<img src="https://img.shields.io/badge/Preact-11-673AB8?logo=preact&amp;logoColor=white" alt="Preact">
+<img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2024.2-5FA04E?logo=nodedotjs&amp;logoColor=white" alt="Node.js 24.2 or newer"></p>
+<p><a href="#get-started">Get started</a> · <a href="docs/deploy/">Deployment</a> · <a href="docs/architecture/">Architecture</a></p>
+</div><h2 id="screens">Screens</h2>
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <h3>Now</h3>
+      <p>Grid status, battery charge, power flow and today's use</p>
+      <img src="./docs/shots/now.png" alt="Now: grid power is on and the battery is charging" width="320">
+    </td>
+    <td width="50%" align="center" valign="top">
+      <h3>Now, during an outage</h3>
+      <p>How long the battery will last, here in the dark theme</p>
+      <img src="./docs/shots/now-outage-dark.png" alt="Now during an outage: the battery's estimated runtime" width="320">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <h3>History</h3>
+      <p>Outages and consumption by day, month and year</p>
+      <img src="./docs/shots/history.png" alt="History: outages and consumption by month" width="320">
+    </td>
+    <td width="50%" align="center" valign="top">
+      <h3>Inverter</h3>
+      <p>For operators, with a PIN: phases, battery, trends, log</p>
+      <img src="./docs/shots/inverter.png" alt="Inverter: voltages, load, battery and temperature" width="320">
+    </td>
+  </tr>
+</table><ul>
+<li>Opens on any phone, installs to the home screen, and shows the last known data without a network.</li>
+<li>Ukrainian and English, light and dark.</li>
+<li>An optional <a href="docs/deploy/#telegram-bot">Telegram bot</a> answers residents and alerts operators.</li>
+<li>Read-only: it never sends a command to the inverter.</li>
+<li>One building fits the <a href="docs/deploy/#free-plan">Cloudflare Workers Free plan</a>.</li>
+</ul>
+<aside class="alert note"><p class="alert-title">Note</p>
+<p>A dash on screen means there is no measurement. It does not mean zero.</p>
+</aside>
+<h2 id="how-it-works">How it works</h2>
+<pre><code class="language-mermaid">flowchart LR
+    Inverter[&quot;Deye inverter&quot;] --&gt; Cloud[&quot;Deye Cloud&quot;]
+    Cloud --&gt;|&quot;a reading every 3 min&quot;| Station[&quot;Station&lt;br&gt;Cloudflare Durable Object&quot;]
+    Station &lt;--&gt; DB[(&quot;SQLite&quot;)]
+    Station --&gt;|WebSocket| App[&quot;Dashboard&quot;]
+    Station --&gt;|&quot;replies and alerts&quot;| Bot[&quot;Telegram bot&quot;]
+</code></pre>
+<p>The station collects readings around the clock, stores them, and pushes each new one to every open dashboard. Opening a page never calls Deye. <a href="docs/architecture/">Architecture</a> has the details.</p>
+<h2 id="get-started">Get started</h2>
+<p>You need Node.js 24.2 or newer. A Deye account is not needed: local work runs against a mock inverter.</p>
+<pre><code class="language-sh">git clone https://github.com/BohdanBuinich/deyecloud.git
+cd deyecloud
+npm ci
+cp .dev.vars.example .dev.vars
+</code></pre>
+<p>Set three values in <code>.dev.vars</code>, and leave the rest as they are:</p>
+<pre><code class="language-ini">DEYE_STATION_ID=1
+APP_PIN=123456
+SESSION_SECRET=any-local-text-of-at-least-32-characters
+</code></pre>
+<p>Run <code>npm run dev</code> and open <a href="http://127.0.0.1:5174">http://127.0.0.1:5174</a>. To connect a real inverter and publish the dashboard, follow <a href="docs/deploy/">Deployment</a>.</p>
+<h2 id="commands">Commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>npm run dev</code></td>
+<td>Starts the app with the mock inverter</td>
+</tr>
+<tr>
+<td><code>npm run check</code></td>
+<td>Checks types and lint, runs the tests</td>
+</tr>
+<tr>
+<td><code>npm run e2e</code></td>
+<td>Runs the browser tests in the installed Chrome</td>
+</tr>
+<tr>
+<td><code>npm run deploy:check</code></td>
+<td>Builds a release without publishing it</td>
+</tr>
+<tr>
+<td><code>npm run deploy</code></td>
+<td>Publishes a release and verifies it</td>
+</tr>
+<tr>
+<td><code>npm run backup</code></td>
+<td>Saves the station&#39;s history to <code>backups/</code></td>
+</tr>
+<tr>
+<td><code>npm run tail</code></td>
+<td>Streams the production logs</td>
+</tr>
+</tbody></table>
+
+    </article>
+  </main>
+  <footer class="frame site-footer"><a href="https://github.com/BohdanBuinich/deyecloud/blob/main/README.md">View this page on GitHub</a></footer>
+  <script defer src="./node_modules/mermaid/mermaid.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!window.mermaid) return;
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: "neutral" });
+      for (const [i, code] of document.querySelectorAll("code.language-mermaid").entries()) {
+        try {
+          const { svg } = await window.mermaid.render("diagram-" + i, code.textContent);
+          const figure = document.createElement("figure");
+          figure.className = "diagram";
+          figure.tabIndex = 0;
+          figure.innerHTML = svg;
+          // A wide diagram scrolls on a phone; a narrow one keeps its own size.
+          const drawing = figure.firstElementChild;
+          drawing.style.minWidth = "min(" + drawing.style.maxWidth + ", 36rem)";
+          code.parentElement.replaceWith(figure);
+        } catch (error) {
+          console.warn("Could not render a Mermaid diagram:", error);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

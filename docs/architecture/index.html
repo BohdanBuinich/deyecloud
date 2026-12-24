@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture · Deye Backup Power Monitor</title>
+  <link rel="canonical" href="https://bohdanbuinich.github.io/deyecloud/docs/architecture/">
+  <link rel="stylesheet" href="../../style.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="frame header-inner">
+      <a class="brand" href="../../">Deye Backup Power Monitor</a>
+      <nav aria-label="Main navigation">
+        <a href="../../">Overview</a>
+        <a href="../deploy/">Deployment</a>
+        <a href="./" aria-current="page">Architecture</a>
+        <a href="https://github.com/BohdanBuinich/deyecloud">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="content" class="frame" tabindex="-1">
+    <article>
+<h1 id="architecture">Architecture</h1>
+<p><a href="../../">Overview</a> · <a href="../deploy/">Deployment</a></p>
+<p>One Durable Object, the <strong>station</strong>, does all the work for one building: it collects readings, stores them, answers the API and holds the dashboards&#39; connections. The Worker in front of it only routes requests.</p>
+<pre><code class="language-mermaid">flowchart LR
+    Clients[&quot;Dashboards&lt;br&gt;Telegram&quot;] &lt;--&gt; Worker[&quot;Worker&quot;]
+    subgraph Cloudflare
+        Worker &lt;--&gt;|&quot;/api/*&quot;| Station[&quot;Station&lt;br&gt;Durable Object&quot;]
+        Cron[&quot;Cron&quot;] -.-&gt;|watchdog| Station
+        Station &lt;--&gt; DB[(&quot;SQLite&quot;)]
+    end
+    Station --&gt;|asks| Deye[&quot;Deye Cloud&quot;]
+</code></pre>
+<p>The cron runs every 30 minutes and only restarts the station&#39;s alarm if it was lost.</p>
+<p><strong>Built with:</strong> Preact and signals for the dashboard, Hono for the API, Valibot to check everything that comes from outside, Vite for the build.</p>
+<h2 id="collection">Collection</h2>
+<p>The station&#39;s alarm fires every minute. It schedules the next one first, so an error never stops collection.</p>
+<pre><code class="language-mermaid">flowchart LR
+    Ask[&quot;Ask Deye,&lt;br&gt;if a reading is due&quot;] --&gt; Store[&quot;Store it,&lt;br&gt;update outages&quot;]
+    Store --&gt; Jobs[&quot;Run&lt;br&gt;due jobs&quot;]
+    Jobs --&gt; Alerts[&quot;Send&lt;br&gt;alerts&quot;]
+    Alerts --&gt; Push[&quot;Update&lt;br&gt;dashboards&quot;]
+</code></pre>
+<p>The inverter publishes a reading every 3 minutes, and Deye has it within another minute. The station therefore asks once the stored reading is 3 min 15 s old. It asks the inverter first, and Deye&#39;s figures for the whole station only when the inverter&#39;s are missing, incomplete or old.</p>
+<h3 id="reading-the-data">Reading the data</h3>
+<ul>
+<li><strong>Missing is not zero.</strong> A value Deye does not give is stored as <code>null</code>.</li>
+<li><strong>Sources are not mixed</strong> when they are more than 5 minutes apart.</li>
+<li><strong>The grid is on</strong> when any phase has at least 150 V. Without a voltage, the power flow decides: buying from the grid or charging the battery means on, running on the battery alone means off.</li>
+<li><strong>Silence is not an outage.</strong> A reading counts for at most 10 minutes. After that the grid state is unknown until the next one.</li>
+</ul>
+<h3 id="talking-to-deye">Talking to Deye</h3>
+<p>The client in <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/worker/deye/"><code>src/worker/deye/</code></a> follows Deye&#39;s <a href="https://developer.deyecloud.com/api">API reference</a>. A call returns checked data or throws one of three errors:</p>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>Means</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>DeyeRefusal</code></td>
+<td>Deye understood and said no</td>
+<td>Signs in again if the token was the reason</td>
+</tr>
+<tr>
+<td><code>DeyeUnavailable</code></td>
+<td>No connection, a server error or a rate limit</td>
+<td>Pauses that call for 1, 2, 4, then 5 minutes. A rate limit pauses all calls, for up to 15 minutes</td>
+</tr>
+<tr>
+<td><code>DeyeHold</code></td>
+<td>The call was not made because of a pause</td>
+<td>Waits</td>
+</tr>
+</tbody></table>
+<p>Refused sign-ins wait from 1 minute up to 6 hours. In normal work the station makes 30,000–45,000 calls a month; Deye plans about 100,000 for an application.</p>
+<details>
+<summary>Deye endpoints in use</summary><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/account/token</code></td>
+<td>Signing in; a token lasts 60 days</td>
+</tr>
+<tr>
+<td><code>/device/latest</code></td>
+<td>The inverter&#39;s current reading</td>
+</tr>
+<tr>
+<td><code>/station/latest</code></td>
+<td>The station&#39;s figures, to fill in for the inverter&#39;s</td>
+</tr>
+<tr>
+<td><code>/station/device</code></td>
+<td>The list of devices</td>
+</tr>
+<tr>
+<td><code>/station/alertList</code></td>
+<td>The inverter&#39;s alarms</td>
+</tr>
+<tr>
+<td><code>/device/historyRaw</code></td>
+<td>Past readings, to refill gaps</td>
+</tr>
+<tr>
+<td><code>/station/history</code></td>
+<td>Energy totals by day</td>
+</tr>
+<tr>
+<td><code>/config/battery</code></td>
+<td>Battery settings, when the account may read them</td>
+</tr>
+</tbody></table>
+</details><h3 id="jobs">Jobs</h3>
+<p>Each job keeps its next run in the <code>jobs</code> table. One that fails is tried again in 10 minutes and does not hold up the others.</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Does</th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gap</code></td>
+<td>Refills a gap of more than 12 minutes from Deye&#39;s history</td>
+<td>Hourly for up to a day</td>
+</tr>
+<tr>
+<td><code>settle</code></td>
+<td>Re-reads yesterday&#39;s totals, which Deye finishes late</td>
+<td>After midnight and after 08:00</td>
+</tr>
+<tr>
+<td><code>month</code></td>
+<td>Compares last month with Deye&#39;s totals</td>
+<td>Days 2–8, until they agree</td>
+</tr>
+<tr>
+<td><code>battery</code></td>
+<td>Measures the battery&#39;s wear, the forecast&#39;s accuracy and the charging times</td>
+<td>Daily</td>
+</tr>
+<tr>
+<td><code>cutoff</code></td>
+<td>Reads the charge the inverter shuts down at</td>
+<td>Daily</td>
+</tr>
+<tr>
+<td><code>prune</code></td>
+<td>Deletes data past its keeping time</td>
+<td>Daily</td>
+</tr>
+</tbody></table>
+<h2 id="storage">Storage</h2>
+<p>Everything is in the station&#39;s own SQLite database, defined in <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/worker/station/storage/schema.ts"><code>schema.ts</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Tables</th>
+<th>Kept</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Outages and daily totals</td>
+<td><code>grid_spans</code>, <code>daily</code></td>
+<td>Forever</td>
+</tr>
+<tr>
+<td>Readings</td>
+<td><code>samples</code></td>
+<td>90 days</td>
+</tr>
+<tr>
+<td>Inverter history</td>
+<td><code>device_samples</code></td>
+<td>180 days</td>
+</tr>
+<tr>
+<td>Alert deliveries</td>
+<td><code>alert_outbox</code></td>
+<td>180 days</td>
+</tr>
+<tr>
+<td>Current state</td>
+<td><code>reading</code>, <code>device</code>, <code>live_status</code>, <code>health</code>, <code>alert_state</code></td>
+<td>Latest only</td>
+</tr>
+<tr>
+<td>Settings, sign-in and work in progress</td>
+<td><code>settings</code>, <code>auth</code>, <code>pin_failures</code>, <code>deye_auth</code>, <code>deye_pauses</code>, <code>jobs</code></td>
+<td>While needed</td>
+</tr>
+</tbody></table>
+<p>While the station waits for Deye, it can serve other requests. So every write is one transaction that is safe to repeat.</p>
+<h2 id="live-dashboard">Live dashboard</h2>
+<p>The station sends one kind of message, a <code>sync</code>: the current status and the part of today the page does not have yet. The same message comes over the WebSocket (<code>/api/live</code>) and over HTTP (<code>/api/status</code>). Its format is in <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/shared/contract/"><code>src/shared/contract/</code></a>.</p>
+<pre><code class="language-mermaid">stateDiagram-v2
+    [*] --&gt; Connecting: show saved data
+    Connecting --&gt; Live: first sync within 5 s
+    Connecting --&gt; Retrying: socket failed
+    Live --&gt; Retrying: connection lost
+    Retrying --&gt; Connecting: after 1, 2, 4 s
+    Retrying --&gt; Polling: 3 failures in a row
+    Polling --&gt; Live: socket works again
+    Live --&gt; Paused: 1 min in the background
+    Paused --&gt; Connecting: page shown again
+</code></pre>
+<ul>
+<li><strong>Retrying</strong> also fetches the status over HTTP, so data arrives even where sockets are blocked.</li>
+<li><strong>Polling</strong> asks over HTTP every minute and tries the socket every 5 minutes.</li>
+<li><strong>A live socket</strong> is pinged every 25 s. The runtime answers, so pings do not wake the station.</li>
+</ul>
+<h3 id="loading">Loading</h3>
+<p>A returning page shows its saved data at once, with the reading&#39;s date and time until the station answers. Only the main page has a splash, for 0.8 to 2.5 s. Elsewhere the old content stays until the new is ready, and placeholders appear only after 0.3 s.</p>
+<h3 id="updates">Updates</h3>
+<p>An outdated page is never used. Every answer names the station&#39;s build, and a page of another build gives way to a screen with a single <strong>Refresh</strong> button. The button waits until the <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/sw.ts">service worker</a> has stored the new version, then reloads.</p>
+<p>The service worker takes pages from the network. It uses the saved app only when the network fails, returns a server error or takes over 3 s.</p>
+<h2 id="battery-forecast">Battery forecast</h2>
+<p>The station works the forecast out with every reading; the page shows it and counts down.</p>
+<table>
+<thead>
+<tr>
+<th>Shown</th>
+<th>Worked out from</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Off mains: how long the battery lasts</td>
+<td>The average load of the last 24 hours. The last hour&#39;s median counts at first and fades within a few hours, so a pump that stops for a while does not promise a longer night, and a lift changes nothing</td>
+</tr>
+<tr>
+<td>Its range</td>
+<td>How far off the same method was over the station&#39;s last 14 days: wide enough for 9 of 10 replays, between ±10 and ±30 %. It is ±30 % while the station has too little history</td>
+</tr>
+<tr>
+<td>Charging: when it is full</td>
+<td>How long each percent took in earlier charges, because charging slows near the top</td>
+</tr>
+<tr>
+<td>On mains: the reserve</td>
+<td>The same estimate as off mains, as one number</td>
+</tr>
+</tbody></table>
+<p>Two more facts go into it, each from the first source that has it:</p>
+<table>
+<thead>
+<tr>
+<th>Fact</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>What the battery holds</td>
+<td>The operator&#39;s setting, the capacity measured over past discharges, the BMS&#39;s rating. The rating counts only when the station has a single inverter</td>
+</tr>
+<tr>
+<td>Where the countdown ends</td>
+<td>Deye&#39;s battery settings, the operator&#39;s setting, 10 %</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>A full battery hides some energy.</strong> The first percent gives about three times as much as any other, so the capacity is measured only below it. Hours without output do not count as a low load.</li>
+<li><strong>A raised load may stay.</strong> When the last hour is above the day&#39;s average, the early end of the range assumes it stays so. The median takes about half an hour to notice, which is the price of ignoring lifts.</li>
+<li><strong>A lowered charging current</strong> makes the full time too early until the station has seen a few charges at it.</li>
+<li><strong>A few readings prove nothing.</strong> With under half an hour of readings in the last hour, only the day&#39;s average counts. With under an hour in the whole day, there is no forecast.</li>
+<li><strong>Past four days</strong> the page says only &quot;over 4 d&quot;.</li>
+</ul>
+<p>The code is in <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/worker/station/battery/"><code>battery/</code></a>.</p>
+<h2 id="access">Access</h2>
+<table>
+<thead>
+<tr>
+<th>Who</th>
+<th>Can</th>
+<th>Protected by</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Anyone with the address</td>
+<td>See <strong>Now</strong> and <strong>History</strong></td>
+<td>Nothing: this data is public</td>
+</tr>
+<tr>
+<td>Operators</td>
+<td>See the inverter, change settings, manage data</td>
+<td>A PIN, then a signed cookie for a year</td>
+</tr>
+<tr>
+<td>Telegram</td>
+<td>Call the bot&#39;s webhook</td>
+<td>A secret, checked before the station wakes</td>
+</tr>
+</tbody></table>
+<p>After three wrong PINs, each further try waits: 5 s at first, doubling up to 15 minutes. If 100 wrong PINs come within 15 minutes from all visitors together, everyone waits. Addresses are stored only as keyed hashes.</p>
+<h2 id="health">Health</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Means</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>collection</code></td>
+<td>No successful collection for over 5 minutes</td>
+</tr>
+<tr>
+<td><code>frozen</code></td>
+<td>Deye answers, but its newest reading is over 12 minutes old</td>
+</tr>
+<tr>
+<td><code>stalled</code></td>
+<td>Nothing was even tried for 5 minutes: the alarm has stopped</td>
+</tr>
+</tbody></table>
+<p><code>/api/ping</code> names them for an uptime monitor, and <code>/api/_health</code> adds the details for operators. <a href="../deploy/#telegram-bot">Alerts</a> report the first two; a stopped station cannot report itself, so <code>stalled</code> needs the outside monitor.</p>
+<p>Browsers report failed connections, loading times and errors to <code>/api/_client</code>. The Worker only logs them.</p>
+<h2 id="source-map">Source map</h2>
+<pre><code class="language-text">src/
+├── worker/
+│   ├── index.ts        routing, the cron watchdog
+│   ├── deye/           the Deye client
+│   ├── telegram/       the bot: webhook, messages
+│   └── station/
+│       ├── Station.ts  the Durable Object: alarm, sockets
+│       ├── collection/ one collection, from asking to storing
+│       ├── grid/       outages
+│       ├── device/     the inverter: snapshot, trends
+│       ├── battery/    its capacity and wear, how long it lasts, when it is full
+│       ├── history/    reading, refilling, export and import
+│       ├── jobs/       the job runner and each job
+│       ├── live/       what open dashboards get
+│       ├── monitor/    problems and alerts
+│       ├── http/       API routes, sign-in, PIN guard
+│       └── storage/    schema and SQL access
+├── client/
+│   ├── features/       one folder per screen
+│   ├── domain/         what the screens show, without UI
+│   ├── state/          the live link, saved data, session
+│   ├── app/            splash, routes, updates
+│   ├── charts/ ui/ hooks/ styles/
+│   └── i18n/           Ukrainian and English texts
+├── shared/             rules and types both sides use
+└── sw.ts               the service worker
+mock/                   a mock Deye for development and tests
+scripts/                deploy, backup, Telegram setup, icons
+site/                   builds this documentation
+</code></pre>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>npm test</code></td>
+<td><strong>unit</strong>: plain modules and SQL in Node<br><strong>ui</strong>: components in happy-dom<br><strong>worker</strong>: the real Worker and station in the Workers runtime</td>
+</tr>
+<tr>
+<td><code>npm run e2e</code></td>
+<td>Playwright in Chrome: live updates, history, sign-in, loading, updates, offline use</td>
+</tr>
+</tbody></table>
+<p>All of them use the mock Deye. On GitHub, <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/.github/workflows/ci.yml"><code>ci</code></a> runs them for every push and pull request, and <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/.github/workflows/docs.yml"><code>docs</code></a> publishes this documentation from <code>main</code>. Neither releases the app; that is <a href="../deploy/#publish-the-dashboard"><code>npm run deploy</code></a>.</p>
+<h2 id="adding-a-language">Adding a language</h2>
+<ol>
+<li>Add it to <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/shared/locales/config.ts"><code>localeSettings</code></a>.</li>
+<li>Translate the <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/client/i18n/">dashboard texts</a> and the <a href="https://github.com/BohdanBuinich/deyecloud/blob/main/src/shared/locales/">shared texts</a>.</li>
+</ol>
+<p>The app opens in Ukrainian unless <code>VITE_APP_LOCALE</code> says otherwise, and remembers each visitor&#39;s choice. The Telegram bot speaks Ukrainian only.</p>
+
+    </article>
+  </main>
+  <footer class="frame site-footer"><a href="https://github.com/BohdanBuinich/deyecloud/blob/main/ARCHITECTURE.md">View this page on GitHub</a></footer>
+  <script defer src="../../node_modules/mermaid/mermaid.min.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!window.mermaid) return;
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: "neutral" });
+      for (const [i, code] of document.querySelectorAll("code.language-mermaid").entries()) {
+        try {
+          const { svg } = await window.mermaid.render("diagram-" + i, code.textContent);
+          const figure = document.createElement("figure");
+          figure.className = "diagram";
+          figure.tabIndex = 0;
+          figure.innerHTML = svg;
+          // A wide diagram scrolls on a phone; a narrow one keeps its own size.
+          const drawing = figure.firstElementChild;
+          drawing.style.minWidth = "min(" + drawing.style.maxWidth + ", 36rem)";
+          code.parentElement.replaceWith(figure);
+        } catch (error) {
+          console.warn("Could not render a Mermaid diagram:", error);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
