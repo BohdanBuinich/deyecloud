@@ -1,4 +1,4 @@
-/* Failure, empty and attention states, the same everywhere. Loading is in Placeholder.tsx. */
+/* Failure and empty states, the same everywhere. Loading is in Placeholder.tsx. */
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { useI18n } from "../i18n/useI18n";
@@ -40,9 +40,4 @@ export function FailedCard(props: { text?: string; retry: () => Promise<unknown>
 /** Nothing to show, and why. */
 export function Empty({ icon = "clock", children }: { icon?: IconName; children: ComponentChildren }) {
   return <p className="empty"><Icon name={icon} />{children}</p>;
-}
-
-/** A line of text that needs attention, above the content. */
-export function Notice({ tone = "batt", icon = "alert", children, role }: { tone?: "batt" | "low" | "stale"; icon?: IconName; children: ComponentChildren; role?: "alert" | "status" }) {
-  return <p className="notice" data-tone={tone} role={role}><Icon name={icon} /><span>{children}</span></p>;
 }

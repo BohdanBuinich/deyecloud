@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
+import { uk } from "../src/client/i18n/messages.uk";
 
 /** The PIN the local Worker is given. */
 const { APP_PIN = "" } = parseEnv(readFileSync(".dev.vars", "utf8"));
@@ -51,7 +52,7 @@ test("the settings dialog keeps focus, and closes by Escape and by its backdrop"
   await expect(dialog).toBeHidden();
 });
 
-test("the settings button ends the device's row, also on the narrowest phone", async ({ page }) => {
+test("the inverter overview and navigation fit the narrowest phone", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page);
   await expect(page.locator(".device-status")).toBeVisible(); // the card has its final height
@@ -59,4 +60,14 @@ test("the settings button ends the device's row, also on the narrowest phone", a
   const name = (await page.locator(".device").boundingBox())!;
   expect(button.x).toBeGreaterThanOrEqual(name.x + name.width);
   expect(button.y + button.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
+
+  const battery = page.locator(".vital").filter({ hasText: uk["common.battery"] });
+  await expect(battery.locator(".vital-aside")).toHaveText(/°C/);
+  await expect(battery.locator(".vital-aside")).toBeVisible();
+
+  const navigation = page.getByRole("navigation", { name: uk["inverter.navigation"] });
+  expect(await navigation.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
+  const phases = navigation.getByRole("button", { name: uk["common.phases"] });
+  await phases.click();
+  await expect(phases).toHaveAttribute("aria-current", "true");
 });

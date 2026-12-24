@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PREVIEW_URL } from "../playwright.config";
 import { uk } from "../src/client/i18n/messages.uk";
 import { shellCatalog } from "../src/shared/locales/shell";
+import { ageSavedReading } from "./support/stationCache";
 
 interface Frame { at: number; splash: boolean; title: string; placeholders: number; cards: number }
 declare global { interface Window { recorded: Frame[]; shift: number } }
@@ -44,14 +45,6 @@ async function visit(page: Page) {
   await expect(splash(page)).toHaveCount(0);
 }
 
-/** Makes the saved reading as old as after so many hours away. */
-const age = (page: Page, hours: number) => page.addInitScript((seconds) => {
-  const saved = JSON.parse(localStorage.getItem("deye:station") ?? "null") as { status: { reading: { observedAt: number } } } | null;
-  if (!saved) return;
-  saved.status.reading.observedAt -= seconds;
-  localStorage.setItem("deye:station", JSON.stringify(saved));
-}, hours * 3600);
-
 test("the first visit goes from the splash straight to the data", async ({ page }) => {
   await page.addInitScript(record);
   await visit(page);
@@ -73,7 +66,7 @@ test("a returning page has its saved data under the splash from the first frame"
 
 test("after hours away and a slow answer, the last data is dated and never called offline", async ({ page }) => {
   await visit(page);
-  await age(page, 5);
+  await ageSavedReading(page, 5 * 3600);
   await page.addInitScript(record);
   let answer = () => {};
   const held = new Promise<void>((resolve) => { answer = resolve; });

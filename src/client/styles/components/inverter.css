@@ -1,12 +1,12 @@
 /* Inverter: the header, alerts, vitals, phase tables, battery health, log. */
 
 /* The device, with its settings at the end of the row, stays above the section navigation. */
-.inverter-head, .inverter-nav {
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
+.inverter-head {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--surface);
 }
-.inverter-head { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); }
 .device-icon { inline-size: 44px; block-size: 44px; flex: none; display: grid; place-items: center; border-radius: var(--r-sm); background: var(--surface-2); }
 .device-icon .i { --icon: var(--icon-xl); }
 .device { flex: 1; min-inline-size: 0; display: grid; gap: 2px; overflow-wrap: anywhere; font-size: var(--text-sm); color: var(--ink-2); }
@@ -17,26 +17,6 @@
   border-radius: 50%; background: var(--tone-fill); vertical-align: .06em;
 }
 
-.inverter-nav {
-  display: grid; grid-template-columns: var(--menu-columns, repeat(5, minmax(0, 1fr))); gap: 2px;
-  padding: var(--s-1); min-inline-size: 0;
-}
-.inverter-nav button {
-  display: grid; grid-template-columns: var(--menu-item-columns, 1fr); place-items: center var(--menu-item-align, center);
-  gap: var(--s-1); min-block-size: var(--tap); min-inline-size: 0;
-  border: 0; border-radius: var(--r-sm); padding: var(--s-2) var(--menu-item-padding, 1px);
-  background: transparent; color: var(--ink-2); font-size: var(--menu-item-font, var(--text-xs)); font-weight: 650;
-  line-height: 1.2; text-align: var(--menu-item-align, center); overflow-wrap: anywhere;
-}
-.inverter-nav button:hover { background: var(--surface-2); color: var(--ink); }
-.inverter-nav button[aria-current="true"] { background: var(--accent-bg); color: var(--accent); }
-.inverter-nav-icon { position: relative; display: grid; place-items: center; inline-size: 28px; block-size: 24px; }
-.inverter-nav-icon .i { --icon: var(--icon-md); }
-.inverter-nav-count {
-  position: absolute; inset-block-start: -4px; inset-inline-end: -4px;
-  display: grid; place-items: center; min-inline-size: 16px; min-block-size: 16px; padding-inline: 3px;
-  border-radius: var(--r-full); background: var(--tone); color: var(--surface); font-size: var(--text-2xs);
-}
 .inverter-panel { container-type: inline-size; }
 @container (min-width: 720px) {
   .section-body:is(.is-overview, .is-battery, .is-phases) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -72,19 +52,37 @@
 .all-clear b { font-weight: 650; }
 .all-clear span:not(.alert-icon) { font-size: var(--text-sm); color: var(--ink-2); }
 
-/* Live readings use two columns on phones and four in a wide panel. */
+/* Live readings. On phones the grid and the load take a row each, the battery and the
+   temperature share one; a wide panel has all four in a row. */
 .vitals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-@container (min-width: 720px) { .vitals { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container (max-width: 300px) { .vitals { grid-template-columns: minmax(0, 1fr); } }
-.vital { min-inline-size: 0; display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
+.vital {
+  min-inline-size: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 6px var(--s-2);
+  padding: 14px; border-radius: var(--r-md); background: var(--surface-2);
+}
+.vital > * { grid-column: 1 / -1; }
+.vital > .vital-label { grid-column: 1; align-self: center; }
+.vital > .vital-aside { grid-column: 2; align-self: center; }
 .vital-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
 .vital-label .i { --icon: var(--icon-sm); --icon-line: 2; color: var(--ink-3); }
 .vital-value { font: 700 var(--text-xl)/1.1 var(--font-display); letter-spacing: -.02em; }
-.vital-note { font-size: var(--text-xs); line-height: 1.35; color: var(--ink-2); }
-.grid-state { font-size: var(--text-md); letter-spacing: 0; }
-.grid-voltages { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin-block: 2px; }
-.grid-voltages dt { font-size: var(--text-xs); color: var(--ink-2); }
-.grid-voltages dd { font-size: var(--text-sm); font-weight: 650; white-space: nowrap; }
+.vital-note, .vital-aside { font-size: var(--text-xs); line-height: 1.35; color: var(--ink-2); }
+.vital-aside { text-align: end; }
+.vital.is-wide { grid-column: 1 / -1; }
+.vital.is-wide > .vital-value:not(:last-child) { grid-column: 1; }
+.vital.is-wide > .vital-note { grid-column: 2; }
+@container (max-width: 300px) {
+  .vital:not(.is-wide) > .vital-aside { grid-column: 1 / -1; text-align: start; }
+}
+@container (min-width: 720px) {
+  .vitals { grid-template-columns: minmax(0, 5fr) repeat(3, minmax(0, 3fr)); }
+  .vital.is-wide { grid-column: auto; }
+  .vital.is-wide > :is(.vital-value:not(:last-child), .vital-note) { grid-column: 1 / -1; }
+}
+.grid-voltages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); font-size: 1.25rem; line-height: 1.2; }
+.grid-voltages li { display: grid; gap: 2px; }
+.phase-label { color: var(--trend-color); }
+.grid-voltages .phase-label { font: 650 var(--text-xs)/1.35 var(--font-text); letter-spacing: 0; }
 
 /* Phase and channel tables keep comparisons beside their readings. */
 .phases { inline-size: 100%; font-size: var(--text-md); table-layout: auto; }
@@ -105,7 +103,6 @@
   border-radius: var(--r-full);
   background: var(--trend-color, var(--accent));
 }
-.phase-label { color: var(--trend-color); }
 .phases tr[data-reverse="true"] .is-power { color: var(--batt); font-weight: 700; }
 .phases tr[data-reverse="true"] .phase-inline-bar i { background: var(--batt-fill); }
 @container (max-width: 340px) {

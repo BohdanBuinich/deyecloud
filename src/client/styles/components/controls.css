@@ -36,21 +36,35 @@
 .icon-btn.round { border-radius: 50%; }
 .icon-btn[aria-expanded="true"] { color: var(--ink); border-color: var(--ink-3); }
 
-/* Segmented switch: one of a few options */
+/* Segmented switch: one of a few options, or the sections of a screen */
 .segmented {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px;
   border: 1px solid var(--line); border-radius: var(--r-md);
   background: var(--surface);
 }
 .segmented button {
+  position: relative;
   min-block-size: var(--tap); padding: var(--s-1);
   border: 0; border-radius: var(--r-sm); background: none;
   color: var(--ink-2); font-weight: 600; font-size: var(--text-sm);
   overflow-wrap: anywhere;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.segmented button:hover:not([aria-pressed="true"]) { color: var(--ink); }
-.segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.segmented button:not([aria-pressed="true"], [aria-current="true"]):hover { color: var(--ink); }
+.segmented button:is([aria-pressed="true"], [aria-current="true"]) { background: var(--ink); color: var(--bg); }
+/* Sections: each as wide as its word, with an equal share of the rest. */
+.segmented.is-sections { grid-auto-columns: auto; max-inline-size: 560px; }
+.segmented.is-sections button { white-space: nowrap; }
+@media (max-width: 359px) {
+  .segmented.is-sections { gap: 0; }
+  .segmented.is-sections button { font-size: var(--text-xs); padding-inline: 2px; }
+}
+.segmented-count {
+  position: absolute; inset-block-start: -2px; inset-inline-end: -2px;
+  display: grid; place-items: center; min-inline-size: 18px; block-size: 18px; padding-inline: 4px;
+  border-radius: var(--r-full); box-shadow: 0 0 0 2px var(--surface);
+  background: var(--tone); color: var(--surface); font: 700 var(--text-2xs)/1 var(--font-display);
+}
 /* Quiet variant inside a card */
 .segmented.is-quiet { border: 0; background: var(--surface-2); }
 .segmented.is-quiet button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
@@ -95,13 +109,18 @@
 .fresh {
   position: relative;
   min-block-size: 36px;
-  display: inline-flex; align-items: center; gap: var(--s-2);
-  padding: 0 var(--s-3);
+  display: inline-flex; align-items: center; gap: var(--s-1);
+  padding: 0 var(--s-3) 0 var(--s-2);
   border: 1px solid var(--line); border-radius: var(--r-full);
   background: var(--surface);
   font-size: var(--text-sm); font-weight: 600; white-space: nowrap;
 }
 .fresh::after { content: ""; position: absolute; inset: -4px 0; }  /* 44 px hit area */
+/* Short ages keep at least the space taken by the localized "Just now" label. */
+.fresh-text { display: grid; justify-items: center; }
+.fresh-text::after { content: attr(data-width-label) / ""; block-size: 0; overflow: hidden; visibility: hidden; }
+.fresh-mark { inline-size: 16px; block-size: 16px; display: grid; place-items: center; }
+.fresh-mark .i { --icon: var(--icon-sm); --icon-line: 2; }
 .fresh-dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--ok-fill); animation: pulse 2.4s infinite; }
 .fresh[data-old="true"] { color: var(--stale); }
 .fresh[data-old="true"] .fresh-dot { background: var(--stale-fill); animation: none; }

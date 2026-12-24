@@ -1,0 +1,259 @@
+import { expect, test, type Page } from "@playwright/test";
+import { en } from "../src/client/i18n/messages.en";
+import { uk } from "../src/client/i18n/messages.uk";
+import { NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
+import { ageSavedReading } from "./support/stationCache";
+
+const HOUR = 3600;
+const LOCALES = { uk, en };
+const LIVE_SOCKET = /\/api\/live/;
+
+interface StatusChange {
+  reading?: Partial<NonNullable<Status["reading"]>>;
+  grid: Status["grid"];
+  forecast?: Partial<Status["forecast"]>;
+  alarms?: Status["alarms"];
+}
+
+type Scenario = [name: string, charge: number, status: (now: number) => StatusChange];
+
+const onGrid = { battPower: 0, usePower: 3040, gridPower: 3040, gridV: 230 };
+const offGrid = { battPower: 3040, usePower: 3040, gridPower: 0, gridV: 0 };
+const charging = { ...onGrid, battPower: -5000, gridPower: 8040 };
+
+function emptyForecast(now: number, fromHours: number, toHours = fromHours) {
+  return { empty: { cutoffSoc: 10, from: now + fromHours * HOUR, to: now + toHours * HOUR } };
+}
+
+const CHARGING: Scenario = ["charging", 64, (now) => ({
+  reading: charging,
+  grid: { on: true, since: now - 1.6 * HOUR },
+  forecast: { full: now + 2 * HOUR, reserveHours: 17.5 },
+})];
+
+// Each charge identifies the reading in the UI, so the test can wait for that rendering.
+const SCENARIOS: Scenario[] = [
+  CHARGING,
+  ["charging past midnight", 65, (now) => ({
+    reading: charging,
+    grid: { on: true, since: now - 50 * HOUR },
+    forecast: { full: now + 25 * HOUR, reserveHours: 2.4 },
+  })],
+  ["full", 100, (now) => ({
+    grid: { on: true, since: now - 400 * HOUR },
+    forecast: { reserveHours: 17.5 },
+  })],
+  ["on grid without a forecast", 66, (now) => ({ grid: { on: true, since: now - 5 * HOUR } })],
+  ["grid and battery", 67, (now) => ({
+    reading: { battPower: 1500, gridPower: 1540 },
+    grid: { on: true, since: now - 5 * HOUR },
+  })],
+  ["outage", 68, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - 4.6 * HOUR },
+    forecast: emptyForecast(now, 14.3),
+  })],
+  ["outage with a range", 69, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - 4.6 * HOUR },
+    forecast: emptyForecast(now, 13.8, 17.7),
+  })],
+  ["outage with a distant end", 70, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - 28 * HOUR },
+    forecast: emptyForecast(now, 20, 27),
+  })],
+  ["outage over four days", 71, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - 4.6 * HOUR },
+    forecast: emptyForecast(now, 80, 120),
+  })],
+  ["outage without a forecast", 72, () => ({ reading: offGrid, grid: { on: false, since: null } })],
+  ["low charge", 14, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - 11 * HOUR },
+    forecast: emptyForecast(now, 1.4, 2.6),
+  })],
+  ["low charge without a forecast", 13, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - 11 * HOUR },
+  })],
+  ["inverter fault", 73, (now) => ({
+    reading: offGrid,
+    grid: { on: false, since: now - HOUR },
+    forecast: emptyForecast(now, 5),
+    alarms: { count: 1, fault: true },
+  })],
+  ["grid unknown", 74, () => ({
+    reading: { battPower: null, gridPower: null, gridV: null },
+    grid: { on: null, since: null },
+  })],
+  ["offline after grid power", 75, (now) => ({
+    reading: { observedAt: now - 3 * HOUR },
+    grid: { on: true, since: null },
+  })],
+  ["offline for days after an outage", 76, (now) => ({
+    reading: { ...offGrid, observedAt: now - 60 * HOUR },
+    grid: { on: false, since: null },
+  })],
+];
+
+test.describe.configure({ mode: "parallel" });
+
+function withScenario(sync: Sync, [, soc, status]: Scenario): Sync {
+  const now = sync.serverTime;
+  const { reading, grid, forecast, alarms } = status(now);
+  return {
+    ...sync,
+    status: {
+      ...sync.status,
+      reading: { observedAt: now - 60, ...onGrid, soc, ...reading },
+      grid,
+      forecast: { ...NO_FORECAST, ...forecast },
+      alarms: alarms ?? { count: 0, fault: false },
+      lowSoc: 20,
+    },
+  };
+}
+
+async function openNow(page: Page, locale: keyof typeof LOCALES = "uk", whileLoading?: () => Promise<void>) {
+  let scenario = CHARGING;
+  let sendUpdate: ((next: Scenario) => void) | undefined;
+  let releaseSync: (() => void) | undefined;
+  const initialLoad = whileLoading && new Promise<void>((resolve) => { releaseSync = resolve; });
+  await page.routeWebSocket(LIVE_SOCKET, (socket) => {
+    socket.connectToServer().onMessage(async (message) => {
+      if (typeof message !== "string" || !message.startsWith("{")) return socket.send(message);
+      const sync = JSON.parse(message) as Sync;
+      if (sync.t !== "sync") return socket.send(message);
+      await initialLoad;
+      socket.send(JSON.stringify(withScenario(sync, scenario)));
+      sendUpdate = (next) => socket.send(JSON.stringify(withScenario({ ...sync, day: undefined }, next)));
+    });
+  });
+
+  const messages = LOCALES[locale];
+  function expectCharge([, charge]: Scenario) {
+    const name = messages["now.charge"].replace("{charge}", String(charge));
+    return expect(page.getByRole("img", { name, exact: true })).toBeVisible();
+  }
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((value) => { localStorage.setItem("deye_language", value); }, locale);
+  await page.goto("/");
+  try {
+    await whileLoading?.();
+  } finally {
+    releaseSync?.();
+  }
+  await expectCharge(scenario);
+  await expect(page.locator(".chart-box")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  return async (next: Scenario) => {
+    scenario = next;
+    if (!sendUpdate) throw new Error("The station has not sent its first sync");
+    sendUpdate(scenario);
+    await expectCharge(scenario);
+  };
+}
+
+for (const width of [320, 1280]) {
+  test(`the first reading keeps the hero and power flow in place (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const positions = async () => {
+      const { hero, flow } = await cardPositions(page);
+      return { heroHeight: hero.height, flowOffset: flow.top - hero.top };
+    };
+    let loading: Awaited<ReturnType<typeof positions>> | undefined;
+    await openNow(page, "uk", async () => {
+      await expect(page.getByRole("progressbar", { name: uk["common.loading"] })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      loading = await positions();
+    });
+    expect(await positions()).toEqual(loading);
+  });
+}
+
+async function cardPositions(page: Page) {
+  return page.evaluate(async () => {
+    // Let the browser apply the render and any chart resize before measuring.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const position = (selector: string) => {
+      const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
+      return { top: Math.round(top + scrollY), height: Math.round(height) };
+    };
+    return {
+      hero: position(".hero"),
+      flow: position(".flow"),
+      today: position(".layout-now > .col:last-child > .card"),
+    };
+  });
+}
+
+for (const locale of ["uk", "en"] as const) {
+  for (const width of [320, 360, 390, 430, 800, 1280]) {
+    test(`Now keeps its card positions across power states (${locale}, ${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: "light" });
+      const show = await openNow(page, locale);
+      const baseline = await cardPositions(page);
+
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        for (const scenario of SCENARIOS) {
+          await test.step(`${scenario[0]} in ${colorScheme} mode`, async () => {
+            await show(scenario);
+            expect(await cardPositions(page)).toEqual(baseline);
+          });
+        }
+      }
+    });
+  }
+}
+
+for (const width of [320, 390, 1280]) {
+  test(`Now keeps its card positions with a stale cache and no server (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openNow(page);
+    const baseline = await cardPositions(page);
+
+    await ageSavedReading(page, HOUR);
+    await page.clock.install();
+    await page.routeWebSocket(LIVE_SOCKET, () => {});
+    await page.route(/\/api\/status/, (route) => route.abort());
+    await page.reload();
+
+    await expect(page.getByRole("heading", { name: uk["now.wasOn"] })).toBeVisible();
+    expect(await cardPositions(page)).toEqual(baseline);
+    await page.clock.runFor(20_000);
+    await expect(page.getByRole("heading", { name: uk["now.offline"] })).toBeVisible();
+    await expect(page.locator(".fresh")).toHaveAccessibleDescription(uk["app.offline"]);
+    await expect(page.locator(".flow-caption")).toHaveText(uk["now.serverUnavailable"]);
+    expect(await cardPositions(page)).toEqual(baseline);
+  });
+}
+
+for (const width of [320, 360, 390, 400, 430]) {
+  test(`the daily chart readout keeps its height between hours (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/history");
+    await page.getByRole("button", { name: uk["period.previous"] }).click();
+
+    const chart = page.getByRole("slider");
+    const readout = page.locator(".readout");
+    const height = () => readout.evaluate((element: HTMLElement) => element.offsetHeight);
+    // A complete station-local day can have 23, 24, or 25 hours.
+    await expect(chart).toHaveAttribute("aria-valuemax", /^(22|23|24)$/);
+    const last = Number(await chart.getAttribute("aria-valuemax"));
+    await chart.press("Home");
+    await expect(chart).toHaveAttribute("aria-valuenow", "0");
+    const baseline = await height();
+
+    for (let hour = 1; hour <= last; hour++) {
+      await chart.press("ArrowRight");
+      await expect(chart).toHaveAttribute("aria-valuenow", String(hour));
+      expect(await height(), `readout height at hour ${hour}`).toBe(baseline);
+    }
+  });
+}

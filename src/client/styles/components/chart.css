@@ -19,7 +19,7 @@
 /* Readout: fixed shape so the card never jumps while scrubbing */
 .readout { display: grid; gap: 6px; align-content: start; padding: var(--s-3) 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .readout-top { min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.readout-title { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--text-sm) var(--font-text); color: var(--ink-2); }
+.readout-title { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--text-sm) var(--font-text); color: var(--ink-2); white-space: nowrap; }
 .readout-title .i { --icon: var(--icon-sm); --icon-line: 2; }
 .readout-value { min-block-size: 1.75rem; font: 700 1.75rem/1 var(--font-display); letter-spacing: -.03em; }
 .readout-value small { font-size: .5em; }
@@ -27,6 +27,11 @@
 .readout-keys { display: flex; flex-wrap: wrap; gap: 2px var(--s-5); font-size: var(--text-sm); color: var(--ink-2); }
 .readout-keys span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .readout-keys b { color: var(--ink); font-weight: 650; }
+/* Stack the keys before their values can push the second key to another row. */
+@container (max-width: 300px) {
+  .readout-keys { display: grid; }
+  .readout-title { font-size: var(--text-xs); }
+}
 
 /* Legend keys (also used by the readout) */
 .key { display: inline-block; inline-size: 12px; block-size: 12px; flex: none; border-radius: 3px; }

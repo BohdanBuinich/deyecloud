@@ -3,12 +3,14 @@
    the power. Each number appears once: a source's power on its wire, the building's
    load under the building. Every number is also said in text for screen readers. */
 import { batteryFlow, FLOW_W } from "../../../shared/power";
-import type { NowState } from "../../domain/now";
-import { useI18n } from "../../i18n/useI18n";
-import { Card } from "../../ui/Card";
-import { Bone, Placeholder } from "../../ui/Placeholder";
-import { SvgBattery, SvgIcon, type IconName } from "../../ui/Icon";
 import { share } from "../../domain/format";
+import type { NowState } from "../../domain/now";
+import type { MessageId } from "../../i18n/catalog";
+import { useI18n } from "../../i18n/useI18n";
+import type { Contact } from "../../state/link";
+import { Card } from "../../ui/Card";
+import { Icon, SvgBattery, SvgIcon, type IconName } from "../../ui/Icon";
+import { Bone, Placeholder } from "../../ui/Placeholder";
 
 type FlowTone = "ok" | "batt" | "low";
 const speed = (w: number) => `${Math.max(0.45, 1.5 - (Math.abs(w) / 1000) * 0.22).toFixed(2)}s`;
@@ -40,22 +42,27 @@ function Amount({ x, y, w, tone }: { x: number; y: number; w: number; tone: Flow
   return <text className="amount" data-tone={tone} x={x} y={y}>{kw.format(Math.abs(w) / 1000)}{msg("flow.kwSuffix")}</text>;
 }
 
-/** Without a current reading, the same diagram has no flows or numbers. */
-export function PowerFlow({ s, checking }: { s: NowState; checking: boolean }) {
+function liveCaption(gridOn: NowState["gridOn"], importing: boolean, flow: ReturnType<typeof batteryFlow>): MessageId {
+  if (gridOn == null) return "flow.unknownGrid";
+  if (!gridOn) return flow === "discharging" ? "flow.onBattery" : "flow.gridUnavailable";
+  if (flow === "charging") return importing ? "flow.charging" : "flow.batteryCharging";
+  if (flow === "discharging") return importing ? "flow.mixed" : "flow.batteryDischarging";
+  return importing ? "flow.onGrid" : "flow.noGridPower";
+}
+
+export function PowerFlow({ s, contact }: { s: NowState; contact: Contact }) {
   const { t: msg, format: { kwText } } = useI18n();
   const live = s.kind === "live";
+  const fault = live && s.alarms.fault;
   const gridW = s.gridOn === false ? 0 : Math.max(0, s.gridW ?? 0);
   const battW = s.battW ?? 0, loadW = s.loadW;
   const flow = batteryFlow(battW), importing = gridW > FLOW_W;
-  const charging = flow === "charging", discharging = flow === "discharging", battOn = flow !== "idle";
+  const charging = flow === "charging", battOn = flow !== "idle";
   const battTone: FlowTone = charging ? "ok" : s.tone === "low" ? "low" : "batt";
   const homeTone: FlowTone = s.gridOn === false ? battTone : "ok";
 
-  const caption = s.gridOn == null ? msg("flow.unknownGrid")
-    : s.gridOn === false ? discharging ? msg("flow.onBattery") : msg("flow.gridUnavailable")
-    : importing ? charging ? msg("flow.charging")
-      : discharging ? msg("flow.mixed") : msg("flow.onGrid")
-    : charging ? msg("flow.batteryCharging") : discharging ? msg("flow.batteryDischarging") : msg("flow.noGridPower");
+  const caption = live ? fault ? "flow.inverterFault" : liveCaption(s.gridOn, importing, flow)
+    : contact === "lost" ? "now.serverUnavailable" : "flow.noReadings";
   const spoken = [
     importing ? msg("flow.gridPower", { power: kwText(gridW) }) : "",
     battOn ? `${charging ? msg("flow.toBattery") : msg("flow.fromBattery")} ${kwText(Math.abs(battW))}.` : "",
@@ -80,8 +87,13 @@ export function PowerFlow({ s, checking }: { s: NowState; checking: boolean }) {
         {battOn && <Amount x={114} y={164} w={battW} tone={battTone} />}
         {loadW != null && <Amount x={270} y={161} w={loadW} tone={homeTone} />}
       </svg>
-      {live ? <><p className="flow-caption">{caption}</p><p className="sr">{spoken}</p></>
-        : <div className="flow-caption">{checking ? <Placeholder silent><Bone width="70%" height="1.5em" /></Placeholder> : msg("flow.noReadings")}</div>}
+      <div className="flow-caption" data-tone={fault ? "low" : undefined}>
+        {fault && <Icon name="alert" />}
+        {!live && contact === "checking"
+          ? <Placeholder silent><Bone width="70%" height="1lh" /></Placeholder>
+          : <p>{msg(caption)}</p>}
+      </div>
+      {live && <p className="sr">{spoken}</p>}
     </Card>
   );
 }

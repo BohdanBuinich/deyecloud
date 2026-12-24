@@ -1,4 +1,4 @@
-/* Loading, failure, empty and attention states. */
+/* Loading, failure and empty states. */
 
 /* Hidden for a moment first: most answers come sooner, and then nothing flashes. */
 .placeholder { display: grid; gap: var(--s-4); animation: placeholder-in var(--t-base) .3s var(--ease) both; }
@@ -6,13 +6,11 @@
 .bone { display: block; border-radius: var(--r-md); background: var(--bone, var(--surface-2)); animation: breathe 1.8s ease-in-out infinite alternate; }
 .bone[data-round="true"] { border-radius: 50%; }
 @keyframes breathe { to { opacity: .55; } }
-.hero-head .bone { --bone: var(--surface); }
 
 /* About as high as a day's chart with its scale and legend. */
 .bone-chart { display: block; block-size: 408px; }
 @container (min-width: 560px) { .bone-chart { block-size: 484px; } }
 .placeholder.is-rows { padding-block: var(--s-2); }
-.placeholder.is-hero { gap: var(--s-6); }
 
 /* Content of the period or range before, until the chosen one is ready. */
 [data-outgoing] { transition: opacity var(--t-base) var(--ease); }
@@ -23,12 +21,3 @@
 
 .empty { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; font-size: var(--text-md); color: var(--ink-2); }
 .empty .i { color: var(--ink-3); }
-
-.notice {
-  display: flex; align-items: flex-start; gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-md);
-  background: var(--tone-bg); color: var(--ink);
-  font-size: var(--text-md); line-height: 1.4;
-}
-.notice > .i { margin-block-start: 1px; color: var(--tone); }

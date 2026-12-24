@@ -14,7 +14,6 @@ import { useI18n } from "./i18n/useI18n";
 import { role, setRole } from "./state/session";
 import { startStation, station } from "./state/station";
 import { lazy } from "./ui/lazy";
-import { Notice } from "./ui/States";
 import { toast, ToastRegion } from "./ui/Toast";
 
 const InverterScreen = lazy(() => import("./features/inverter/InverterScreen").then((m) => m.InverterScreen));
@@ -34,6 +33,9 @@ function Dashboard() {
   const label = msg(TABS.find(({ id }) => id === tab)!.label);
   useEffect(() => { document.title = `${label} · ${name}`; }, [label, name]);
 
+  // Said once, over the page; the freshness chip shows it for as long as it lasts.
+  useEffect(() => { if (offline) toast("app.offlineToast", { tone: "low" }); }, [offline]);
+
   function signedIn() {
     setRole("operator");
     toast("auth.signedIn");
@@ -51,9 +53,6 @@ function Dashboard() {
     <div className="app">
       <AppBar tab={tab} go={go} status={status} state={state} now={now} offline={offline} />
       <main className="screen" key={tab}>
-        {offline && status && tab !== "inverter" && (
-          <Notice tone="stale" icon="offline" role="status"><b>{msg("app.offline")}</b>{msg("app.offlineCached")}</Notice>
-        )}
         {screen()}
       </main>
       <ToastRegion />

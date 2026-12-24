@@ -13,18 +13,25 @@ export function DayTiles({ day, now }: { day: DayModel; now: number }) {
   const { t: msg, format: { kwh } } = useI18n();
   const { from, to, outages, grid, batt, knownMinutes: known } = day;
   const count = outages.length, ongoing = outages.some((o) => o.ongoing);
+  const hasGridHistory = known > 0 || count > 0;
   const hasSpans = day.spans.length > 0;
   const total = grid + batt, battShare = share(batt, total);
+  const outageCaption = count ? msg("day.outageCount", { count }) + (ongoing ? msg("day.ongoing") : "")
+    : msg(known ? "day.noOutages" : "day.noGrid");
+  const energyCaption = !hasSpans ? msg("day.noReadings") : !known ? msg("day.unknownSource")
+    : battShare >= 0.005 ? msg("common.batteryShare", { energy: kwh(batt), share: Math.round(battShare * 100) })
+    : msg("day.noBatteryUse");
+
   return (
     <div className="tiles">
       <Tile icon="pylonOff" tone="batt" title={msg("common.withoutPower")}
-        value={known || count ? <Duration min={day.outageMinutes} /> : "—"}
-        bar={(known > 0 || count > 0) && <Timeline from={from} to={to} marks={outages} now={now} />}
-        caption={count ? `${msg("day.outageCount", { count })}${ongoing ? msg("day.ongoing") : ""}` : known ? msg("day.noOutages") : msg("day.noGrid")} />
+        value={hasGridHistory ? <Duration min={day.outageMinutes} /> : "—"}
+        bar={<Timeline from={from} to={to} marks={outages} now={hasGridHistory ? now : undefined} />}
+        caption={outageCaption} />
       <Tile icon="building" tone="ok" title={msg("common.used")}
         value={hasSpans ? <Value v={kwh(total)} unit={msg("unit.kwh")} /> : "—"}
-        bar={known > 0 && <SplitBar grid={grid} batt={batt} />}
-        caption={!hasSpans ? msg("day.noReadings") : !known ? msg("day.unknownSource") : battShare >= 0.005 ? msg("common.batteryShare", { energy: kwh(batt), share: Math.round(battShare * 100) }) : msg("day.noBatteryUse")} />
+        bar={<SplitBar grid={known ? grid : 0} batt={known ? batt : 0} />}
+        caption={energyCaption} />
     </div>
   );
 }

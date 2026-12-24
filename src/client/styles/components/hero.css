@@ -1,4 +1,5 @@
-/* Put the mains state in the header, with the battery readings on a neutral surface. */
+/* Put the mains state in the header, with the battery readings on a neutral surface. The
+   ring sets the height of the body: the lines beside it always fit within it. */
 .hero {
   container-type: inline-size;
   display: grid;
@@ -26,13 +27,17 @@
   --knock: var(--surface);
 }
 .hero-icon .i { --icon: var(--icon-xl); }
-.hero-title { font: 720 clamp(1.5rem, 8cqi, 2.25rem)/1.1 var(--font-display); letter-spacing: -.04em; text-wrap: balance; }
-.hero-sub { margin-block-start: 4px; font-size: var(--text-md); color: var(--ink-2); }
+.hero-title { font: 720 clamp(1.25rem, 8cqi, 2.25rem)/1.1 var(--font-display); letter-spacing: -.04em; text-wrap: balance; }
+.hero-sub { margin-block-start: 4px; font-size: clamp(var(--text-sm), 4.8cqi, var(--text-md)); color: var(--ink-2); }
 .hero-sub b { color: var(--ink); font-weight: 650; }
+
+.placeholder.is-hero { gap: inherit; }
+.hero-placeholder-copy { flex: 1; }
+.hero-head .bone { --bone: var(--surface); }
 
 .hero-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(12px, 5cqi, 24px); }
 .ring { position: relative; inline-size: clamp(82px, 34cqi, 128px); aspect-ratio: 1; }
-.ring svg { inline-size: 100%; block-size: 100%; transform: rotate(-90deg); }
+.ring svg { display: block; inline-size: 100%; block-size: 100%; transform: rotate(-90deg); }
 .ring-track { fill: none; stroke: color-mix(in srgb, var(--tone-fill) 18%, var(--surface)); stroke-width: 12; }
 .ring-fill { fill: none; stroke: var(--tone-fill); stroke-width: 12; stroke-linecap: round; transition: stroke-dasharray var(--t-slow) var(--ease); }
 .ring.is-dim .ring-fill { stroke: var(--stale-fill); }
@@ -41,6 +46,8 @@
 .ring-label strong.is-3 { font-size: clamp(1.125rem, 7cqi, 1.75rem); }
 .ring-label small { font-size: .5em; font-weight: 650; }
 .ring-label span { margin-block-start: 2px; font-size: var(--text-xs); color: var(--ink-2); }
+.ring.is-low .ring-label { color: var(--tone); }
+.ring.is-low .ring-label span { color: inherit; font-weight: 700; }
 
 .fact { min-inline-size: 0; display: grid; gap: var(--s-1); padding-inline-start: clamp(12px, 4cqi, 24px); border-inline-start: 1px solid var(--line); }
 .fact-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
@@ -48,16 +55,9 @@
 .fact-value { font: 700 clamp(1.1rem, 5.5cqi, 1.625rem)/1.15 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .fact-note { font-size: var(--text-sm); line-height: 1.4; color: var(--ink-2); text-wrap: pretty; }
 
-.hero-note {
-  display: flex; align-items: flex-start; gap: var(--s-2);
-  padding: var(--s-3) 14px;
-  border-radius: var(--r-md);
-  background: var(--tone-bg);
-  font-size: var(--text-md); line-height: 1.4;
-}
-.hero-note > .i { margin-block-start: 1px; color: var(--tone); }
-
-@container (max-width: 240px) {
+/* A narrow card gives its label the whole width. */
+@container (max-width: 260px) {
   .hero-icon { inline-size: 40px; block-size: 40px; }
   .fact-label .i { display: none; }
+  .fact-label, .fact-note { font-size: var(--text-xs); }
 }

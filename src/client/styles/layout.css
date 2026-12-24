@@ -45,7 +45,7 @@
 @media (max-width: 360px) {
   .appbar, .brand { gap: var(--s-2); }
   .brand-mark { inline-size: 36px; block-size: 36px; }
-  .appbar-tools .fresh { padding-inline: var(--s-2); }
+  .appbar-tools .fresh { padding-inline: 6px; }
 }
 
 /* Navigation: a tab bar fixed to the bottom on phones. */
@@ -184,12 +184,4 @@
   .history-bar, .history-content { grid-column: 1 / -1; grid-template-columns: subgrid; }
   .history-content { align-items: start; }
   .history-content > :only-child { grid-column: 1 / -1; }
-
-  .layout-inverter { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); align-items: start; }
-  .layout-inverter > .inverter-head { grid-column: 1 / -1; }
-  .layout-inverter > .inverter-nav {
-    position: sticky; inset-block-start: 88px;
-    --menu-columns: 1fr; --menu-item-columns: auto minmax(0, 1fr); --menu-item-align: start;
-    --menu-item-padding: var(--s-2); --menu-item-font: var(--text-md);
-  }
 }

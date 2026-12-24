@@ -1,5 +1,4 @@
-/* The Now screen: the state of power, where it comes from, and today so far. Cards that
-   wait for the first answer already have their places, so nothing moves when it comes. */
+/* The Now screen keeps the same card slots for current and cached readings. */
 import type { Day } from "../../../shared/contract";
 import { dayOf } from "../../domain/format";
 import type { NowState } from "../../domain/now";
@@ -7,7 +6,7 @@ import { useI18n } from "../../i18n/useI18n";
 import type { Contact } from "../../state/link";
 import { Card } from "../../ui/Card";
 import { ChartPlaceholder } from "../../ui/Placeholder";
-import { Empty, Notice } from "../../ui/States";
+import { Empty } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";
 import { PowerFlow } from "./PowerFlow";
 import { StatusHero } from "./StatusHero";
@@ -25,20 +24,15 @@ function TodayCard({ day, now, contact }: { day: Day | null; now: number; contac
 }
 
 export function NowScreen({ s, now, contact, onRetry, day }: { s: NowState; now: number; contact: Contact; onRetry: () => Promise<unknown>; day: Day | null }) {
-  const { t: msg } = useI18n();
-  const checking = contact === "checking";
   // Without any reading there is only the hero, which says why.
-  const cards = checking || s.kind !== "empty";
+  const showCards = contact === "checking" || s.kind !== "empty";
   return (
     <div className="layout-now">
       <div className="col">
         <StatusHero s={s} now={now} contact={contact} onRetry={onRetry} />
-        {s.kind === "live" && s.alarms.fault && (
-          <Notice tone="low"><b>{msg("now.inverterFault")}</b>{msg("now.chargeUncertain")}</Notice>
-        )}
-        {cards && <PowerFlow s={s} checking={checking} />}
+        {showCards && <PowerFlow s={s} contact={contact} />}
       </div>
-      {cards && <div className="col"><TodayCard day={day} now={now} contact={contact} /></div>}
+      {showCards && <div className="col"><TodayCard day={day} now={now} contact={contact} /></div>}
     </div>
   );
 }

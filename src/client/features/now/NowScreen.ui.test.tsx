@@ -20,10 +20,10 @@ const cards = (container: Element) => container.querySelectorAll(".hero, .card")
 it("dates a reading of another day, whether it is being checked or known to be old", () => {
   const { container, rerender } = render(view("checking"));
   expect(title()).toBe("Світла не було");
-  expect(container.querySelector(".hero-sub")!.textContent).toContain("20 грудня, 14:05");
+  expect(container.querySelector(".hero-sub")!.textContent).toContain("20 груд, 14:05");
   rerender(view("ok"));
   expect(title()).toBe("Немає зв’язку");
-  expect(container.querySelector(".hero-sub")!.textContent).toContain("20 грудня, 14:05");
+  expect(container.querySelector(".hero-sub")!.textContent).toContain("20 груд, 14:05");
   expect(container.querySelector(".hero")!.textContent.match(/14:05/g)).toHaveLength(1);
 });
 
@@ -56,4 +56,15 @@ it("shows that a retry is under way", async () => {
   expect(button.getAttribute("aria-disabled")).toBe("true");
   await act(async () => finish());
   expect(button.getAttribute("aria-disabled")).toBe("false");
+});
+
+it("says a fault and a low charge inside the cards, and adds none", () => {
+  const live = status(NOW - 60);
+  const { container, rerender } = render(view("ok", live));
+  const before = cards(container);
+  rerender(view("ok", { ...live, reading: { ...live.reading!, soc: 12 }, alarms: { count: 1, fault: true } }));
+  expect(cards(container)).toBe(before);
+  expect(container.querySelector(".flow-caption")!.textContent).toContain("Несправність інвертора");
+  expect(container.querySelector(".ring-label")!.textContent).toBe("12%низький");
+  expect(screen.getByRole("alert").textContent).toContain("Заряд низький");
 });

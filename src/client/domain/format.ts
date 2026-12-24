@@ -1,5 +1,5 @@
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
-import { addDays, dayAt, hourSlots, selectSiteTimeZone, siteParts } from "../../shared/siteTime";
+import { addDays, dayAt, hourSlots, offsetMinutes, selectSiteTimeZone, siteParts } from "../../shared/siteTime";
 
 /** The station calendar (Europe/Kyiv unless the build says otherwise). */
 const TZ = selectSiteTimeZone(import.meta.env?.VITE_SITE_TIME_ZONE);
@@ -29,7 +29,7 @@ function createFormat(locale: AppLocale) {
   const axisN = nf({ useGrouping: false, maximumFractionDigits: 1 });
   const measurementNumber = nf({ maximumFractionDigits: 8 });
   const longDay = date({ day: "numeric", month: "long" });
-  const shortDay = date({ day: "numeric", month: "short" });
+  const shortDay = new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", timeZone: "UTC" });
   const weekday = date({ weekday: "short" });
   const monthYear = date({ month: "long", year: "numeric" });
   const monthLong = date({ month: "long" });
@@ -37,6 +37,11 @@ function createFormat(locale: AppLocale) {
   const relative = new Intl.RelativeTimeFormat(intl, { numeric: "auto" });
   const capital = (value: string) => value[0].toLocaleUpperCase(intl) + value.slice(1);
   const dayLabel = (day: string) => longDay(dayDate(day));
+  const dayShort = (day: string) => shortDay.format(dayDate(day)).replace(/\.$/, "");
+  const when = (ts: number, currentDay: string, label: (day: string) => string) => {
+    const day = dayOf(ts);
+    return day === currentDay ? hhmm(ts) : `${label(day)}, ${hhmm(ts)}`;
+  };
   const dur = (min: number) => {
     const m = Math.max(0, Math.round(min));
     const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
@@ -53,7 +58,8 @@ function createFormat(locale: AppLocale) {
     /** Energy in kWh: one decimal, two below 0.1 so a small share never reads as "0". */
     kwh: (v: number) => v < 0.005 ? "0" : v < 0.095 ? k2.format(v) : k1.format(v),
     kwText: (w: number) => `${kw.format(w / 1000)}${NBSP}${powerUnits.kw}`,
-    dayShort: (day: string) => shortDay(dayDate(day)).replace(/\.$/, ""),
+    dayShort,
+    dayRangeShort: (from: string, to: string) => shortDay.formatRange(dayDate(from), dayDate(to)).replace(/\.$/, ""),
     dayLabelWeek: (day: string) => `${dayLabel(day)}, ${weekday(dayDate(day)).toLocaleLowerCase(intl)}`,
     monthLabel: (day: string) => capital(monthYear(dayDate(day))),
     monthName: (m: number) => capital(monthLong(Date.UTC(2000, m - 1, 1))),
@@ -62,10 +68,8 @@ function createFormat(locale: AppLocale) {
     relDay: (day: string, currentDay: string) => day === currentDay ? capital(relative.format(0, "day"))
       : day === addDays(currentDay, -1) ? capital(relative.format(-1, "day")) : dayLabel(day),
     /** The clock time, with the date on any other day than `currentDay`. */
-    whenText: (ts: number, currentDay: string) => {
-      const day = dayOf(ts);
-      return day === currentDay ? hhmm(ts) : `${dayLabel(day)}, ${hhmm(ts)}`;
-    },
+    whenText: (ts: number, currentDay: string) => when(ts, currentDay, dayLabel),
+    whenShort: (ts: number, currentDay: string) => when(ts, currentDay, dayShort),
   };
 }
 
@@ -84,6 +88,7 @@ export const minutesUntil = (at: number, now: number) => Math.max(0, (at - now) 
 
 /** Station-local day of a timestamp: "2026-12-19". */
 export const dayOf = (ts: number) => dayAt(ts, TZ);
+export const siteOffsetMinutes = (ts: number) => offsetMinutes(ts, TZ);
 export const shiftDay = addDays;
 
 const ymd = (day: string) => day.split("-").map(Number) as [number, number, number];
