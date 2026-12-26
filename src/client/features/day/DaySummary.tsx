@@ -6,8 +6,7 @@ import { batteryShare, NO_ENERGY, used } from "../../domain/energy";
 import { hhmm } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import { Icon } from "../../ui/Icon";
-import { Delta, Duration, KeyValues, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";
+import { Delta, Duration, KeyValues, Pill, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";
 import { Empty } from "../../ui/States";
 
 export function DayTiles({ day, now }: { day: DayModel; now: number }) {
@@ -59,14 +58,16 @@ export function OutageList({ day: { from, to, outages, knownMinutes: known }, no
         {outages.toReversed().map((o) => (
           <li key={o.from} className={o.ongoing ? "is-live" : undefined}>
             <div className="outage-head">
-              <span className="num">{hhmm(o.from)} – {o.ongoing ? msg("common.nowLower") : o.to >= to ? "24:00" : hhmm(o.to)}</span>
+              <span className="outage-when num">
+                {hhmm(o.from)} – {o.ongoing ? msg("common.nowLower") : o.to >= to ? "24:00" : hhmm(o.to)}
+                {o.ongoing && <Pill tone="batt"><i className="pulse" /><span>{msg("common.ongoing")}</span></Pill>}
+              </span>
               <Duration min={o.minutes} />
             </div>
             <Timeline from={from} to={to} marks={[o]} now={now} />
             <p className="outage-meta">
-              {o.ongoing && <span className="live-chip"><span className="pulse" />{msg("common.ongoing")}</span>}
-              {o.socTo != null && <span><Icon name="battery" />{msg("day.chargePrefix")}<b className="num">{Math.round(o.socTo)}%</b><Delta n={Math.round(o.socTo) - Math.round(o.socFrom ?? o.socTo)} /></span>}
-              <span><Icon name="building" />{msg("day.batteryPrefix")}<b className="num">{kwh(o.energy.batt)}{"\u00a0"}{msg("unit.kwh")}</b></span>
+              {o.socTo != null && <span>{msg("day.chargePrefix")}<b className="num">{Math.round(o.socTo)}%</b><Delta n={Math.round(o.socTo) - Math.round(o.socFrom ?? o.socTo)} /></span>}
+              <span>{msg("day.batteryPrefix")}<b className="num">{kwh(o.energy.batt)}{"\u00a0"}{msg("unit.kwh")}</b></span>
             </p>
             <p className="sr">{msg("day.withoutPowerPrefix")}{dur(o.minutes)}.</p>
           </li>

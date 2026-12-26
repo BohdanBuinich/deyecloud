@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { en } from "../src/client/i18n/messages.en";
 import { uk } from "../src/client/i18n/messages.uk";
-import { NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
+import { dayPatch, NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
+import type { Sample } from "../src/shared/power";
 import { ageSavedReading } from "./support/stationCache";
 
 const HOUR = 3600;
@@ -254,6 +255,56 @@ for (const width of [320, 360, 390, 400, 430]) {
       await chart.press("ArrowRight");
       await expect(chart).toHaveAttribute("aria-valuenow", String(hour));
       expect(await height(), `readout height at hour ${hour}`).toBe(baseline);
+    }
+  });
+}
+
+/** 26 December until 14:20 in Kyiv: off mains 00:00–01:22, and again since 08:15. */
+function dayWithOutages(sync: Sync): Sync {
+  const start = Date.parse("2026-12-26T00:00:00+02:00") / 1000, now = start + 14 * HOUR + 20 * 60;
+  const back = start + 82 * 60, lost = start + 8.25 * HOUR;
+  const points = Array.from({ length: (now - start) / 180 }, (_, i): Sample => {
+    const ts = start + i * 180, on = ts >= back && ts < lost;
+    const soc = on ? 100 : ts < back ? 97 - (ts - start) / 1200 : 100 - (ts - lost) / 800;
+    return { ts, use_power: 2600, grid_power: on ? 2600 : 0, batt_power: on ? 0 : 2580, soc, grid_v: on ? 230 : 0 };
+  });
+  const grid = [{ from: start, to: back, on: false }, { from: back, to: lost, on: true }, { from: lost, to: now, on: false }];
+  return {
+    ...sync, serverTime: now,
+    status: { ...sync.status, reading: { observedAt: now - 60, soc: 73, ...offGrid }, grid: { on: false, since: lost } },
+    day: dayPatch({ date: "2026-12-26", points, grid, totals: null }, null),
+  };
+}
+
+for (const locale of ["uk", "en"] as const) {
+  test(`an ongoing outage has the shape of an ended one (${locale})`, async ({ page }) => {
+    await page.routeWebSocket(LIVE_SOCKET, (socket) => {
+      socket.connectToServer().onMessage((message) => {
+        const sync = typeof message === "string" && message.startsWith("{") ? JSON.parse(message) as Sync : null;
+        socket.send(sync?.t === "sync" ? JSON.stringify(dayWithOutages(sync)) : message);
+      });
+    });
+    await page.addInitScript((value) => { localStorage.setItem("deye_language", value); }, locale);
+    await page.goto("/history");
+    const list = page.locator(".outages");
+    await expect(list.locator("li")).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const width of [320, 360, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [ongoing, ended] = await list.locator("li").evaluateAll((rows) => rows.map((row) => {
+        const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+        const facts = [...row.querySelectorAll(".outage-meta > span")].map((fact) => fact.getBoundingClientRect());
+        return {
+          head: Math.round(box(".outage-head").height), meta: Math.round(box(".outage-meta").height), facts: facts.length,
+          fits: facts.every((fact) => fact.right <= row.getBoundingClientRect().right + 1) && box(".outage-head").right >= box(".outage-head > :last-child").right - 1,
+          oneLine: facts.every((fact) => fact.top === facts[0].top),
+          text: row.querySelector(".outage-head")!.textContent,
+        };
+      }));
+      expect(ongoing.text).toContain(LOCALES[locale]["common.ongoing"]);
+      expect(ongoing, `${width} px`).toMatchObject({ head: ended.head, meta: ended.meta, facts: 2, fits: true });
+      if (width >= 360) expect(ongoing.oneLine, `one line at ${width} px`).toBe(true);
     }
   });
 }
