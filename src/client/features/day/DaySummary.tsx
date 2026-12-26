@@ -2,7 +2,8 @@
    Shared by Now (today) and History (any day). */
 import type { DayTotals } from "../../../shared/contract";
 import type { DayModel } from "../../domain/day";
-import { hhmm, share } from "../../domain/format";
+import { batteryShare, NO_ENERGY, used } from "../../domain/energy";
+import { hhmm } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
@@ -11,15 +12,15 @@ import { Empty } from "../../ui/States";
 
 export function DayTiles({ day, now }: { day: DayModel; now: number }) {
   const { t: msg, format: { kwh } } = useI18n();
-  const { from, to, outages, grid, batt, knownMinutes: known } = day;
+  const { from, to, outages, energy, knownMinutes: known } = day;
   const count = outages.length, ongoing = outages.some((o) => o.ongoing);
   const hasGridHistory = known > 0 || count > 0;
   const hasSpans = day.spans.length > 0;
-  const total = grid + batt, battShare = share(batt, total);
+  const battShare = batteryShare(energy);
   const outageCaption = count ? msg("day.outageCount", { count }) + (ongoing ? msg("day.ongoing") : "")
     : msg(known ? "day.noOutages" : "day.noGrid");
   const energyCaption = !hasSpans ? msg("day.noReadings") : !known ? msg("day.unknownSource")
-    : battShare >= 0.005 ? msg("common.batteryShare", { energy: kwh(batt), share: Math.round(battShare * 100) })
+    : battShare >= 0.005 ? msg("common.batteryShare", { energy: kwh(energy.batt), share: Math.round(battShare * 100) })
     : msg("day.noBatteryUse");
 
   return (
@@ -29,8 +30,8 @@ export function DayTiles({ day, now }: { day: DayModel; now: number }) {
         bar={<Timeline from={from} to={to} marks={outages} now={hasGridHistory ? now : undefined} />}
         caption={outageCaption} />
       <Tile icon="building" tone="ok" title={msg("common.used")}
-        value={hasSpans ? <Value v={kwh(total)} unit={msg("unit.kwh")} /> : "—"}
-        bar={<SplitBar grid={known ? grid : 0} batt={known ? batt : 0} />}
+        value={hasSpans ? <Value v={kwh(used(energy))} unit={msg("unit.kwh")} /> : "—"}
+        bar={<SplitBar energy={known ? energy : NO_ENERGY} />}
         caption={energyCaption} />
     </div>
   );
@@ -65,7 +66,7 @@ export function OutageList({ day: { from, to, outages, knownMinutes: known }, no
             <p className="outage-meta">
               {o.ongoing && <span className="live-chip"><span className="pulse" />{msg("common.ongoing")}</span>}
               {o.socTo != null && <span><Icon name="battery" />{msg("day.chargePrefix")}<b className="num">{Math.round(o.socTo)}%</b><Delta n={Math.round(o.socTo) - Math.round(o.socFrom ?? o.socTo)} /></span>}
-              <span><Icon name="building" />{msg("day.batteryPrefix")}<b className="num">{kwh(o.batt)}{"\u00a0"}{msg("unit.kwh")}</b></span>
+              <span><Icon name="building" />{msg("day.batteryPrefix")}<b className="num">{kwh(o.energy.batt)}{"\u00a0"}{msg("unit.kwh")}</b></span>
             </p>
             <p className="sr">{msg("day.withoutPowerPrefix")}{dur(o.minutes)}.</p>
           </li>

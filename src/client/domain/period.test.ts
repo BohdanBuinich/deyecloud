@@ -28,11 +28,11 @@ describe("history periods", () => {
       day("2024-02-28", { use: 0, outage_min: 0, known_min: 60 }),
       day("2024-02-29", { use: 100, buy: 100, outage_min: 600, known_min: 600 }),
     ], "2024-02-28");
-    expect(a).toMatchObject({ total: 8, batt: 8, buy: 12, outMin: 110, knownMin: 960, withOutages: 2 });
+    expect(a).toMatchObject({ energy: { grid: 0, batt: 8 }, buy: 12, outMin: 110, knownMin: 960, withOutages: 2 });
     expect(a.items).toHaveLength(29);
     expect(a.items[1]).toBeNull();
-    expect(a.items[3]).toMatchObject({ total: null, outMin: 75 });
-    expect(a.items[27]).toMatchObject({ total: 0, outMin: 0, current: true });
+    expect(a.items[3]).toMatchObject({ energy: null, outMin: 75 });
+    expect(a.items[27]).toMatchObject({ energy: { grid: 0, batt: 0 }, outMin: 0, current: true });
     expect(a.items[28]).toBeNull();
     expect(longestOutages(a.items).map((o) => o.outMin)).toEqual([75, 35]);
   });
@@ -44,11 +44,15 @@ describe("history periods", () => {
       month("2026-03", { use: 50, buy: 37, discharge: 13, outage_min: 45, known_min: 180 }),
       month("2026-04", { use: 300, buy: 100, known_min: 500 }),
     ], "2026-03-30");
-    expect(a).toMatchObject({ total: 80, batt: 19, buy: 61, outMin: 45, knownMin: 180, withOutages: 1 });
+    expect(a).toMatchObject({ energy: { grid: 61, batt: 19 }, buy: 61, outMin: 45, knownMin: 180, withOutages: 1 });
     expect(a.items).toHaveLength(12);
     expect(a.items[0]).toMatchObject({ outMin: null, current: false });
     expect(a.items[2]).toMatchObject({ label: "Березень", current: true });
     expect(a.items[3]).toBeNull();
+  });
+
+  it("knows no energy when no day of the period has any", () => {
+    expect(monthSummary("2024-02-01", [day("2024-02-04", { outage_min: 75, known_min: 120 })], "2024-02-28").energy).toBeNull();
   });
 
   it("averages whole days only: today is still filling up", () => {
@@ -65,7 +69,7 @@ describe("history periods", () => {
     ];
     const a = yearSummary("2028-01-01", rows, "2028-04-30");
     expect(averageTotal(a.items)).toBe(600);
-    expect(a.total).toBe(1330);
+    expect(a.energy).toEqual({ grid: 1330, batt: 0 });
     expect(averageTotal(yearSummary("2028-01-01", rows.slice(0, 1), "2028-04-30").items)).toBeNull();
   });
 });

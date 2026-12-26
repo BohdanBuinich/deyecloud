@@ -1,0 +1,57 @@
+/* The energy the building used, by where it came from: the one place that decides it, for
+   the hours of a day and for the totals of days and months. */
+import { batteryFlow, sampleEnd, type Sample, type Span } from "../../shared/power";
+import type { DayTotals } from "../../shared/contract";
+import { share } from "./format";
+
+/** kWh the building used from each source. */
+export interface Energy { grid: number; batt: number }
+
+export const NO_ENERGY: Energy = { grid: 0, batt: 0 };
+
+export const used = ({ grid, batt }: Energy) => grid + batt;
+/** 0…1 */
+export const batteryShare = (energy: Energy) => share(energy.batt, used(energy));
+export const addUp = (parts: readonly Energy[]): Energy =>
+  parts.reduce((sum, { grid, batt }) => ({ grid: sum.grid + grid, batt: sum.batt + batt }), NO_ENERGY);
+
+/** What fed the building (W) during the time one sample stands for. */
+interface Supply { from: number; to: number; gridW: number; battW: number }
+
+const JOULES_PER_KWH = 3.6e6;
+
+/** Watts from the battery. Off mains it carries the whole load, whatever its own reading
+ *  says: the inverter reads the two at slightly different moments, and they part by
+ *  kilowatts when a motor starts. Otherwise it gives what it discharges. */
+function fromBattery(useW: number, battW: number, on: boolean | null): number {
+  if (on === false) return useW;
+  return batteryFlow(battW) === "discharging" ? Math.min(useW, battW) : 0;
+}
+
+/** Each sample with its sources. The grid state comes from the day's stretches, which
+ *  change only at a sample, so an hour's bar always agrees with the outage behind it. */
+export function supplies(samples: readonly Sample[], stretches: readonly Span[]): Supply[] {
+  return samples.map(({ ts, use_power, batt_power }, i) => {
+    const on = stretches.find(({ from, to }) => from <= ts && ts < to)?.on ?? null;
+    const useW = Math.max(0, use_power ?? 0), battW = fromBattery(useW, batt_power ?? 0, on);
+    return { from: ts, to: sampleEnd(samples, i), gridW: useW - battW, battW };
+  });
+}
+
+/** Energy used inside [from, to). */
+export function energyBetween(flows: readonly Supply[], from: number, to: number): Energy {
+  return addUp(flows.map((flow) => {
+    const seconds = Math.max(0, Math.min(flow.to, to) - Math.max(flow.from, from));
+    return { grid: flow.gridW * seconds / JOULES_PER_KWH, batt: flow.battW * seconds / JOULES_PER_KWH };
+  }));
+}
+
+/** Deye's totals of a day or a month by source; null when it gave no use. What the battery
+ *  did not give came from the grid, but never more than was bought: the totals are whole
+ *  kWh, and the rest that rounding leaves on a day off mains is not the grid's. */
+export function energyOfTotals({ use, buy, discharge }: Pick<DayTotals, "use" | "buy" | "discharge">): Energy | null {
+  if (use == null) return null;
+  const total = Math.max(0, use), rest = Math.max(0, total - Math.max(0, discharge ?? 0));
+  const grid = Math.min(rest, Math.max(0, buy ?? rest));
+  return { grid, batt: total - grid };
+}

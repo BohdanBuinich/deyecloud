@@ -1,5 +1,6 @@
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
+import { used, type Energy } from "../domain/energy";
 import { averageTotal, type PeriodItem } from "../domain/period";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
@@ -9,8 +10,8 @@ import { niceAxis } from "./scale";
 import { ScrubChart, type Slot } from "./ScrubChart";
 import { StackedBar } from "./StackedBar";
 
-function hasEnergy(o: PeriodItem | null): o is PeriodItem & { total: number } {
-  return o?.total != null;
+function hasEnergy(o: PeriodItem | null): o is PeriodItem & { energy: Energy } {
+  return o?.energy != null;
 }
 
 export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (PeriodItem | null)[] }) {
@@ -21,7 +22,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
   const top = 8, base = top + (roomy ? 200 : 128), h = base + LABELS_H;
 
   const real = items.filter(hasEnergy);
-  const { max, step } = niceAxis(Math.max(1, ...real.map((o) => o.total)));
+  const { max, step } = niceAxis(Math.max(1, ...real.map((o) => used(o.energy))));
   const y = (v: number) => base - (v / max) * (base - top);
   const cx = (i: number) => x0 + (i + 0.5) * slot;
   const bw = Math.min(slot * 0.64, roomy ? 28 : 16);
@@ -33,7 +34,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
     : items.map((_, i): [number, string] => [i, String(i + 1)]).filter(([i]) => (roomy ? i % 2 === 0 : i % 5 === 0) || i === n - 1);
 
   const slots: (Slot | null)[] = items.map((o) => hasEnergy(o) ? {
-    text: msg("period.readoutA11y", { label: o.label, total: k0.format(o.total), battery: k0.format(o.batt), outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / 60) }) : "" }),
+    text: msg("period.readoutA11y", { label: o.label, total: k0.format(used(o.energy)), battery: k0.format(o.energy.batt), outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / 60) }) : "" }),
   } : null);
   const initial = slots.reduce((a, o, i) => (o ? i : a), 0);
 
@@ -46,7 +47,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
         readout={(i) => {
           const o = items[i];
           if (!hasEnergy(o)) return null;
-          return <EnergyReadout title={o.label + (o.current ? msg("common.inProgress") : "")} aside={<OutagePill min={o.outMin} />} grid={o.total - o.batt} batt={o.batt} fmt={(v) => k0.format(v)} />;
+          return <EnergyReadout title={o.label + (o.current ? msg("common.inProgress") : "")} aside={<OutagePill min={o.outMin} />} energy={o.energy} fmt={(v) => k0.format(v)} />;
         }}
       >
         {(sel) => (
@@ -54,7 +55,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
             {Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((v) => <ValueLine key={v} plot={plot} y={y(v)} base={!v}>{axisN.format(v)}</ValueLine>)}
             {items.map((o, i) => hasEnergy(o) && (
               <g key={i} className={`bar-group${i === sel ? " is-sel" : ""}`}>
-                <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} grid={o.total - o.batt} batt={o.batt} />
+                <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} energy={o.energy} />
               </g>
             ))}
             {avg != null && (
@@ -69,7 +70,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
       </ScrubChart>
       <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ...(avg == null ? [] : [["avg", msg("chart.average")] as [LegendKey, string]])]} unit={msg("period.axisUnit", { period: kind === "month" ? msg("period.perDay") : msg("period.perMonth") })} />
       <DataTable summary={msg("chart.table")} head={[kind === "month" ? msg("period.day") : msg("period.month"), msg("common.used"), msg("common.fromBattery"), msg("period.outageTable")]}
-        rows={real.map((o) => [o.label, k0.format(o.total), k0.format(o.batt), o.outMin == null ? "—" : o.outMin ? k1.format(o.outMin / 60) : "0"])} />
+        rows={real.map((o) => [o.label, k0.format(used(o.energy)), k0.format(o.energy.batt), o.outMin == null ? "—" : o.outMin ? k1.format(o.outMin / 60) : "0"])} />
     </div>
   );
 }

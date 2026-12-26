@@ -1,5 +1,6 @@
 import type { MonthRow, YearRow } from "../../../shared/contract";
 import { PeriodChart } from "../../charts/PeriodChart";
+import { batteryShare, used } from "../../domain/energy";
 import { share } from "../../domain/format";
 import { longestOutages, monthSummary, yearSummary } from "../../domain/period";
 import { useI18n } from "../../i18n/useI18n";
@@ -15,7 +16,7 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
   const a = data.kind === "month"
     ? monthSummary(date, data.points, currentDay, locale)
     : yearSummary(date, data.points, currentDay, locale);
-  const outShare = share(a.outMin, a.knownMin), battShare = share(a.batt, a.total);
+  const outShare = share(a.outMin, a.knownMin);
   const ranked = longestOutages(a.items);
 
   return (
@@ -27,9 +28,9 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
             bar={a.knownMin > 0 && <Meter value={outShare} max={1} tone="batt" />}
             caption={a.knownMin ? msg(kind === "month" ? "period.dayCoverage" : "period.monthCoverage", { share: Math.round(outShare * 100), count: a.withOutages }) : msg("period.noGrid")} />
           <Tile icon="building" tone="ok" title={msg("common.used")}
-            value={a.total == null ? "—" : <Value v={k0.format(a.total)} unit={msg("unit.kwh")} />}
-            bar={a.total != null && <SplitBar grid={a.total - a.batt} batt={a.batt} />}
-            caption={a.total == null ? msg("period.noUsageLower") : msg("common.batteryShare", { energy: k0.format(a.batt), share: Math.round(battShare * 100) })} />
+            value={!a.energy ? "—" : <Value v={k0.format(used(a.energy))} unit={msg("unit.kwh")} />}
+            bar={a.energy && <SplitBar energy={a.energy} />}
+            caption={!a.energy ? msg("period.noUsageLower") : msg("common.batteryShare", { energy: k0.format(a.energy.batt), share: Math.round(batteryShare(a.energy) * 100) })} />
         </div>
         {rate != null && a.buy > 0 && (
           <p className="foot">{msg("period.cost", { energy: k0.format(a.buy), cost: money.format(a.buy * rate), rate: tariff.format(rate) })}</p>

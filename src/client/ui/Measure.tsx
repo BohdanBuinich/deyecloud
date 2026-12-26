@@ -1,6 +1,7 @@
 /* Small read-only pieces for numbers: a value with its unit, bars, key/value lists,
    pills. Every bar takes a 0…1 share and clamps it, so no value can draw outside. */
 import type { ComponentChildren } from "preact";
+import { used, type Energy } from "../domain/energy";
 import { share } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { Icon, type IconName } from "./Icon";
@@ -21,13 +22,13 @@ export function Meter({ value, max, tone = "ok", label }: { value: number | null
   );
 }
 
-/** Grid / battery parts of one total, side by side with a 2 px gap. */
-export function SplitBar({ grid, batt }: { grid: number; batt: number }) {
-  const t = Math.max(0, grid) + Math.max(0, batt);
+/** Grid / battery parts of the energy used, side by side with a 2 px gap. */
+export function SplitBar({ energy }: { energy: Energy }) {
+  const { grid, batt } = energy, total = used(energy);
   return (
     <span className="split" aria-hidden="true">
-      {grid > 0 && <i data-tone="ok" style={{ flexGrow: grid / (t || 1) }} />}
-      {batt > 0 && <i data-tone="batt" style={{ flexGrow: batt / (t || 1) }} />}
+      {grid > 0 && <i data-tone="ok" style={{ flexGrow: grid / total }} />}
+      {batt > 0 && <i data-tone="batt" style={{ flexGrow: batt / total }} />}
     </span>
   );
 }

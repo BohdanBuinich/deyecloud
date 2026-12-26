@@ -1,4 +1,5 @@
 /* A bar of energy by source: grid on the baseline, battery on top. */
+import { used, type Energy } from "../domain/energy";
 
 const CORNER = 3;
 /** A part smaller than this (kWh) is not drawn. */
@@ -12,9 +13,9 @@ function barPath(x: number, y: number, w: number, h: number): string {
 }
 
 /** Grid part on the baseline, battery part on top, a 2 px surface gap between. */
-export function StackedBar({ x, w, base, scale, grid, batt }: { x: number; w: number; base: number; scale: (v: number) => number; grid: number; batt: number }) {
-  const g = grid > VISIBLE, b = batt > VISIBLE;
-  const yg = scale(grid), yt = scale(grid + batt);
+export function StackedBar({ x, w, base, scale, energy }: { x: number; w: number; base: number; scale: (v: number) => number; energy: Energy }) {
+  const g = energy.grid > VISIBLE, b = energy.batt > VISIBLE;
+  const yg = scale(energy.grid), yt = scale(used(energy));
   return (
     <>
       {b && <path className="bar" data-tone="batt" d={barPath(x, yt, w, yg - yt - (g ? 2 : 0))} />}

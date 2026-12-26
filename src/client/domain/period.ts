@@ -2,6 +2,7 @@
    roll-ups the History screen shows. Pure: tested. */
 import type { MonthRow, YearRow } from "../../shared/contract";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
+import { addUp, energyOfTotals, used, type Energy } from "./energy";
 import { formatFor, daysInMonth, shiftDay } from "./format";
 
 export type Period = "day" | "month" | "year";
@@ -23,8 +24,7 @@ export function shiftPeriod(p: Period, date: string, d: number): string {
 /** One bar: a day of a month or a month of a year. */
 export interface PeriodItem {
   label: string;
-  total: number | null;    // kWh used, null = unknown
-  batt: number;            // of which from the battery
+  energy: Energy | null;   // null = unknown
   outMin: number | null;   // minutes without mains, null = unknown
   current: boolean;        // the period still running (numbers grow)
   whole: boolean;          // over, and every day of it is on record
@@ -32,29 +32,26 @@ export interface PeriodItem {
 
 export interface PeriodSummary {
   items: (PeriodItem | null)[];   // one slot per day / month; null = no data or future
-  total: number | null;
-  batt: number;
+  energy: Energy | null;
   buy: number;
   outMin: number;
   knownMin: number;                // minutes the grid state is known for
   withOutages: number;             // days / months that had an outage
 }
 
-const item = (label: string, { use, discharge, outage_min, known_min }: MonthRow | YearRow, current: boolean, whole: boolean): PeriodItem | null => {
+const item = (label: string, row: MonthRow | YearRow, current: boolean, whole: boolean): PeriodItem | null => {
+  const { outage_min, known_min } = row, energy = energyOfTotals(row);
   const outMin = outage_min != null && (outage_min > 0 || (known_min ?? 0) > 0) ? Math.round(outage_min) : null;
-  if (use == null && outMin == null) return null;
-  const total = use == null ? null : Math.max(0, use);
-  return { label, total, batt: Math.min(total ?? 0, Math.max(0, discharge ?? 0)), outMin, current, whole };
+  return energy == null && outMin == null ? null : { label, energy, outMin, current, whole };
 };
 
 function summarize(items: (PeriodItem | null)[], rows: { known_min: number | null; buy: number | null }[]): PeriodSummary {
   const real = items.filter((o): o is PeriodItem => !!o);
-  const sum = (f: (o: PeriodItem) => number) => real.reduce((s, o) => s + f(o), 0);
+  const energies = real.flatMap((o) => o.energy ?? []);
   return {
     items,
-    total: real.some((o) => o.total != null) ? sum((o) => o.total ?? 0) : null,
-    batt: sum((o) => o.batt),
-    outMin: sum((o) => o.outMin ?? 0),
+    energy: energies.length ? addUp(energies) : null,
+    outMin: real.reduce((s, o) => s + (o.outMin ?? 0), 0),
     withOutages: real.filter((o) => o.outMin).length,
     knownMin: rows.reduce((s, r) => s + (r.known_min ?? 0), 0),
     buy: rows.reduce((s, r) => s + (r.buy ?? 0), 0),
@@ -87,7 +84,7 @@ export function yearSummary(date: string, rows: YearRow[], todayStr: string, loc
 
 /** Average use of the whole days or months. One still running, or with days missing, would pull it down. */
 export function averageTotal(items: (PeriodItem | null)[]): number | null {
-  const totals = items.flatMap((o) => o?.whole && o.total != null ? [o.total] : []);
+  const totals = items.flatMap((o) => o?.whole && o.energy ? [used(o.energy)] : []);
   return totals.length ? totals.reduce((s, v) => s + v, 0) / totals.length : null;
 }
 

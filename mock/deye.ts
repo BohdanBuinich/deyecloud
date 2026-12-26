@@ -38,7 +38,8 @@ function socAt(ts: number): number {
 function reading(ts: number): Reading {
   const at = Math.floor(ts / STEP_S) * STEP_S;
   const off = offMains(at), soc = socAt(at), use = loadW(at);
-  const batt = off ? use : soc < 100 ? -5000 : 0;
+  // Off mains the battery feeds the building, but its reading, in tens of watts, is a little under the load.
+  const batt = off ? Math.floor(use * 0.98 / 10) * 10 : soc < 100 ? -5000 : 0;
   return { at, soc, use, batt, grid: off ? 0 : use - batt, volts: off ? 0 : 230 };
 }
 

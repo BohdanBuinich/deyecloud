@@ -4,6 +4,7 @@ import { useId } from "preact/hooks";
 import type { Sample } from "../../shared/power";
 import type { HourSlots } from "../../shared/siteTime";
 import type { DayModel } from "../domain/day";
+import { used } from "../domain/energy";
 import { hhmm } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
@@ -38,7 +39,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
   };
   const ySoc = (s: number) => socTop + (1 - s / 100) * socH;
   const past = model.hours.flatMap((o, h) => o.known ? [{ ...o, h }] : []);
-  const { max: maxE } = niceAxis(Math.max(0.5, ...past.map((o) => o.grid + o.batt)));
+  const { max: maxE } = niceAxis(Math.max(0.5, ...past.map((o) => used(o.energy))));
   const yUse = (v: number) => base - (v / maxE) * (base - useTop);
   const nowX = now < end ? x(now) : null;
 
@@ -50,7 +51,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
     return `${hhmm(o.from)}–${o.to > now ? hhmm(now) : o.to >= end ? "24:00" : hhmm(o.to)}`;
   };
   const slots: (Slot | null)[] = model.hours.map((o, i) => o.future ? null : {
-    text: `${range(i)}: ${!o.known ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(o.grid + o.batt), grid: kwh(o.grid), battery: kwh(o.batt) })}${o.socTo != null ? msg("day.chargeA11y", { charge: Math.round(o.socTo) }) : ""}.`,
+    text: `${range(i)}: ${!o.known ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(used(o.energy)), grid: kwh(o.energy.grid), battery: kwh(o.energy.batt) })}${o.socTo != null ? msg("day.chargeA11y", { charge: Math.round(o.socTo) }) : ""}.`,
     dotY: o.socTo != null ? ySoc(o.socTo) : null,
   });
   const lastIdx = slots.reduce((a, s, i) => (s ? i : a), -1);
@@ -68,7 +69,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
         label={msg("day.chartA11y")}
         readout={(i) => {
           const o = model.hours[i];
-          return <EnergyReadout title={range(i) + (o.to > now ? msg("day.currentHour") : "")} aside={<SocPill from={o.socFrom} to={o.socTo} />} grid={o.grid} batt={o.batt} none={!o.known} fmt={kwh} />;
+          return <EnergyReadout title={range(i) + (o.to > now ? msg("day.currentHour") : "")} aside={<SocPill from={o.socFrom} to={o.socTo} />} energy={o.energy} none={!o.known} fmt={kwh} />;
         }}
       >
         {(sel) => (
@@ -98,7 +99,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
             {charge.isolated.map(({ x, y }) => <circle key={x} className="soc-point" cx={x} cy={y} r="1.5" />)}
             {past.map((o) => (
               <g key={o.h} className={`bar-group${o.h === sel ? " is-sel" : ""}`}>
-                <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} grid={o.grid} batt={o.batt} />
+                <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} energy={o.energy} />
               </g>
             ))}
             {nowX != null && areas.map(([y1, y2]) => <line key={y1} className="now-line" x1={nowX} x2={nowX} y1={y1} y2={y2} />)}
@@ -107,7 +108,7 @@ export function DayChart({ model, samples, slots: { starts, hours, end }, now }:
       </ScrubChart>
       <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ["off", msg("chart.outage")], ["line", msg("chart.charge")]]} />
       <DataTable summary={msg("day.table")} head={[msg("day.hour"), msg("day.gridEnergy"), msg("day.batteryEnergy"), msg("common.charge")]}
-        rows={model.hours.filter((o) => !o.future).map((o) => [hhmm(o.from), !o.known ? "—" : kwh(o.grid), !o.known ? "—" : kwh(o.batt), o.socTo != null ? `${Math.round(o.socTo)}%` : "—"])} />
+        rows={model.hours.filter((o) => !o.future).map((o) => [hhmm(o.from), !o.known ? "—" : kwh(o.energy.grid), !o.known ? "—" : kwh(o.energy.batt), o.socTo != null ? `${Math.round(o.socTo)}%` : "—"])} />
     </div>
   );
 }

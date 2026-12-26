@@ -1,25 +1,26 @@
 /* Pieces around the plots: the energy readout, the legend, the data table toggle. */
 import type { ComponentChildren } from "preact";
+import { used, type Energy } from "../domain/energy";
 import { useI18n } from "../i18n/useI18n";
 import { batteryIcon } from "../ui/battery";
 import { Icon } from "../ui/Icon";
 import { Delta, Pill, SplitBar } from "../ui/Measure";
 
 /** Selected slot: its time, total use, the grid / battery split. */
-export function EnergyReadout({ title, aside, grid, batt, none, fmt }: {
-  title: string; aside?: ComponentChildren; grid: number; batt: number; none?: boolean; fmt: (v: number) => string;
+export function EnergyReadout({ title, aside, energy, none, fmt }: {
+  title: string; aside?: ComponentChildren; energy: Energy; none?: boolean; fmt: (v: number) => string;
 }) {
   const { t: msg } = useI18n();
   return (
     <>
       <div className="readout-top"><span className="readout-title num">{title}</span>{aside}</div>
       <p className="readout-value">
-        {none ? <span className="readout-none">{msg("common.noData")}</span> : <span className="value num">{fmt(grid + batt)}<small>{"\u00a0"}{msg("unit.kwh")}</small></span>}
+        {none ? <span className="readout-none">{msg("common.noData")}</span> : <span className="value num">{fmt(used(energy))}<small>{"\u00a0"}{msg("unit.kwh")}</small></span>}
       </p>
-      {none ? <span className="split" aria-hidden="true" /> : <SplitBar grid={grid} batt={batt} />}
+      {none ? <span className="split" aria-hidden="true" /> : <SplitBar energy={energy} />}
       <p className="readout-keys">
-        <span><i className="key" data-key="ok" /><b className="num">{none ? "—" : fmt(grid)}</b>{msg("chart.fromGrid")}</span>
-        <span><i className="key" data-key="batt" /><b className="num">{none ? "—" : fmt(batt)}</b>{msg("chart.fromBattery")}</span>
+        <span><i className="key" data-key="ok" /><b className="num">{none ? "—" : fmt(energy.grid)}</b>{msg("chart.fromGrid")}</span>
+        <span><i className="key" data-key="batt" /><b className="num">{none ? "—" : fmt(energy.batt)}</b>{msg("chart.fromBattery")}</span>
       </p>
     </>
   );
