@@ -71,3 +71,33 @@ test("the inverter overview and navigation fit the narrowest phone", async ({ pa
   await phases.click();
   await expect(phases).toHaveAttribute("aria-current", "true");
 });
+
+test("the phase voltages stand in three equal cells that fill their tile", async ({ page }) => {
+  await signIn(page);
+  // A station just started may not have its first reading yet.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator(".grid-voltages")).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  for (const width of [320, 412, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    // The text is measured, not its box: a box fills its cell wherever the text stands.
+    const { row, cells } = await page.locator(".grid-voltages").evaluate((list) => {
+      const edges = ({ left, right }: DOMRect) => ({ left, right });
+      return { row: edges(list.getBoundingClientRect()), cells: [...list.children].map((cell) => {
+        const text = document.createRange();
+        text.selectNodeContents(cell.querySelector(".value")!);
+        return { ...edges(cell.getBoundingClientRect()), text: edges(text.getBoundingClientRect()) };
+      }) };
+    });
+    expect(cells).toHaveLength(3);
+    expect(cells[0].left).toBeCloseTo(row.left, 0);
+    expect(cells[2].right).toBeCloseTo(row.right, 0);
+    for (const { left, right, text } of cells) {
+      expect(right - left).toBeCloseTo(cells[0].right - cells[0].left, 0);
+      expect(Math.abs(text.left + text.right - left - right) / 2).toBeLessThan(2);
+      expect(text.left).toBeGreaterThan(left);
+      expect(text.right).toBeLessThan(right);
+    }
+  }
+});

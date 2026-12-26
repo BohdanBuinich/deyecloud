@@ -79,8 +79,9 @@
   .vital.is-wide { grid-column: auto; }
   .vital.is-wide > :is(.vital-value:not(:last-child), .vital-note) { grid-column: 1 / -1; }
 }
-.grid-voltages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); font-size: 1.25rem; line-height: 1.2; }
-.grid-voltages li { display: grid; gap: 2px; }
+/* A cell per phase: equal, and together as wide as the tile. */
+.grid-voltages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); font-size: 1.125rem; line-height: 1.2; }
+.grid-voltages li { display: grid; justify-items: center; gap: 2px; padding: var(--s-2) 0; border-radius: var(--r-sm); background: var(--surface); }
 .phase-label { color: var(--trend-color); }
 .grid-voltages .phase-label { font: 650 var(--text-xs)/1.35 var(--font-text); letter-spacing: 0; }
 
