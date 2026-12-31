@@ -38,7 +38,7 @@ function Vital({
 }) {
   return (
     <dl className={`vital${wide ? " is-wide" : ""}`}>
-      <dt className="vital-label">
+      <dt className="icon-label vital-label">
         <Icon name={icon} />
         {label}
       </dt>

@@ -7,9 +7,8 @@ import { dayOf, hhmm, isoTime, NO_VALUE } from "../domain/format";
 import { trendTimeline, type TrendWindow } from "../domain/trends";
 import { useI18n } from "../i18n/useI18n";
 import { Pill, Unit } from "../ui/Measure";
-import { Empty } from "../ui/States";
 import { Legend } from "./parts";
-import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
+import { ChartBox, LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
 import { valueRange } from "./scale";
 import { ScrubChart } from "./ScrubChart";
 
@@ -139,12 +138,7 @@ export function TrendChart({
   const shown = traces.flatMap((trace, index) => (trace.hidden ? [] : [{ ...trace, index }]));
   const hasReading = (values: (number | null)[]) => shown.some(({ index }) => values[index] != null);
   const latest = timeline.findLastIndex(({ values }) => hasReading(values));
-  if (latest < 0)
-    return (
-      <div ref={box}>
-        <Empty>{msg("trend.noData")}</Empty>
-      </div>
-    );
+  if (latest < 0) return <ChartBox box={box} empty={msg("trend.noData")} />;
 
   const multi = traces.some((trace) => trace.phase != null);
   const n = timeline.length,
@@ -198,7 +192,7 @@ export function TrendChart({
   const ticks = [...new Set(Array.from({ length: divisions + 1 }, (_, k) => Math.round(((n - 1) * k) / divisions)))];
 
   return (
-    <div ref={box} className="chart-box">
+    <ChartBox box={box}>
       <ScrubChart
         slots={slots}
         initial={latest}
@@ -294,6 +288,6 @@ export function TrendChart({
         items={gaps.length ? [["missing", msg("trend.noReading")]] : []}
         unit={msg("trend.bucketAverage", { interval })}
       />
-    </div>
+    </ChartBox>
   );
 }

@@ -74,7 +74,7 @@ export function ChargeRing({ soc, old, low }: { soc: number | null; old?: boolea
 export function Fact({ icon, label, value, note }: { icon?: IconName; label: string; value: string; note?: string }) {
   return (
     <dl className="fact">
-      <dt className="fact-label">
+      <dt className="icon-label fact-label">
         {icon && <Icon name={icon} />}
         {label}
       </dt>

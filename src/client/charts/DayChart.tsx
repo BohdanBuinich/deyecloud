@@ -8,10 +8,9 @@ import type { DayModel } from "../domain/day";
 import { used } from "../domain/energy";
 import { endTime, hhmm, NO_VALUE, valueText } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
-import { Empty } from "../ui/States";
 import { chargePlot } from "./chargePlot";
 import { DataTable, EnergyReadout, Legend, SocPill } from "./parts";
-import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
+import { ChartBox, LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
 import { niceAxis } from "./scale";
 import { ScrubChart, type Slot } from "./ScrubChart";
 import { StackedBar } from "./StackedBar";
@@ -83,14 +82,9 @@ export function DayChart({
   const ticks = roomy ? [0, 3, 6, 9, 12, 15, 18, 21] : [0, 6, 12, 18];
   const bw = slot * 0.62;
 
-  if (lastIdx < 0)
-    return (
-      <div ref={box}>
-        <Empty>{msg("day.noData")}</Empty>
-      </div>
-    );
+  if (lastIdx < 0) return <ChartBox box={box} empty={msg("day.noData")} />;
   return (
-    <div ref={box} className="chart-box">
+    <ChartBox box={box}>
       <ScrubChart
         slots={slots}
         initial={initial}
@@ -210,6 +204,6 @@ export function DayChart({
             valueText(o.socTo, (soc) => `${Math.round(soc)}%`),
           ])}
       />
-    </div>
+    </ChartBox>
   );
 }

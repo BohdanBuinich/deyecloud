@@ -5,9 +5,8 @@ import { used, type Energy } from "../domain/energy";
 import { valueText } from "../domain/format";
 import { averageTotal, type PeriodItem } from "../domain/period";
 import { useI18n } from "../i18n/useI18n";
-import { Empty } from "../ui/States";
 import { DataTable, EnergyReadout, Legend, type LegendKey, OutagePill } from "./parts";
-import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
+import { ChartBox, LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
 import { niceAxis } from "./scale";
 import { ScrubChart, type Slot } from "./ScrubChart";
 import { StackedBar } from "./StackedBar";
@@ -58,14 +57,9 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
   );
   const initial = slots.findLastIndex((s) => s != null);
 
-  if (!real.length)
-    return (
-      <div ref={box}>
-        <Empty>{msg("period.noUsage")}</Empty>
-      </div>
-    );
+  if (!real.length) return <ChartBox box={box} empty={msg("period.noUsage")} />;
   return (
-    <div ref={box} className="chart-box">
+    <ChartBox box={box}>
       <ScrubChart
         slots={slots}
         initial={initial}
@@ -147,6 +141,6 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
           valueText(o.outMin, (min) => (min ? k1.format(min / HOUR_MIN) : "0")),
         ])}
       />
-    </div>
+    </ChartBox>
   );
 }

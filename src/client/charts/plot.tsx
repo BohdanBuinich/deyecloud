@@ -1,6 +1,7 @@
 /* The frame every chart draws in: its real width, its value lines and its labels. */
 import type { ComponentChildren, RefObject } from "preact";
 import { useWidth } from "../hooks/useWidth";
+import { Empty } from "../ui/States";
 
 interface Plot {
   box: RefObject<HTMLDivElement | null>;
@@ -23,6 +24,15 @@ export function usePlot(x0: number): Plot {
   const [box, width] = useWidth<HTMLDivElement>(340);
   const w = Math.max(MIN_W, width);
   return { box, w, x0, x1: w - 4, roomy: w >= ROOMY_W };
+}
+
+/** What a chart stands in and is measured by; `empty` says why there is nothing to draw. */
+export function ChartBox({ box, empty, children }: { box: Plot["box"]; empty?: string; children?: ComponentChildren }) {
+  return (
+    <div ref={box} className={empty ? undefined : "chart-box"}>
+      {empty ? <Empty>{empty}</Empty> : children}
+    </div>
+  );
 }
 
 /** A horizontal line at a value, with the value beside it; `base` is the plot's floor. */
