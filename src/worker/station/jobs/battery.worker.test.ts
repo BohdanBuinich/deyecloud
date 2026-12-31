@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { stationStub, withStationSql } from "../../../../test/support/worker";
 import { batteryJob } from "./battery";
 import type { JobContext } from "./types";
+import { KYIV } from "../../../shared/siteTime";
 
 const DAY = 86_400;
 
@@ -23,7 +24,7 @@ it("reads each sample of a full station once", async () => {
       }
     });
     const before = sql.usage().rowsRead;
-    const { state } = await batteryJob.run({ sql, now, zone: "Europe/Kyiv" } as JobContext, batteryJob.initial);
+    const { state } = await batteryJob.run({ sql, now, zone: KYIV } as JobContext, batteryJob.initial);
     return { rowsRead: sql.usage().rowsRead - before, learned: state };
   });
   expect(rowsRead).toBeLessThan(30_000); // 28,800 samples in 60 days

@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { gridMinutes, spans, type Sample } from "../../../shared/power";
-import { dayBounds } from "../../../shared/siteTime";
+import { KYIV, dayBounds } from "../../../shared/siteTime";
 import { gridEvents } from "./events";
 import { gridNow } from "./now";
 import { dayGrid, replayGrid } from "./spans";
 import type { Sql } from "../storage/sql";
 import { station as freshStation } from "../../../../test/support/sql";
-
-const ZONE = "Europe/Kyiv";
-const T0 = 1_797_000_000 - (1_797_000_000 % 60);
+import { NOW as T0 } from "../../../../test/support/readings";
 
 const on = (ts: number, extra: Partial<Sample> = {}): Sample => ({
   ts,
@@ -56,7 +54,7 @@ const expected = (rows: Sample[], now: number) =>
 function live(sql: Sql, rows: Sample[], lag = 30) {
   for (const s of rows) {
     insert(sql, [s]);
-    replayGrid(sql, s.ts, s.ts + lag, ZONE);
+    replayGrid(sql, s.ts, s.ts + lag, KYIV);
   }
 }
 
@@ -111,7 +109,7 @@ describe("replayGrid", () => {
     const sql = freshStation();
     live(sql, [on(T0), on(T0 + 120)]);
     insert(sql, [off(T0 + 60)]);
-    replayGrid(sql, T0 + 60, T0 + 150, ZONE);
+    replayGrid(sql, T0 + 60, T0 + 150, KYIV);
     expect(stored(sql)).toEqual(expected([on(T0), off(T0 + 60), on(T0 + 120)], T0 + 150));
   });
 
@@ -126,9 +124,9 @@ describe("replayGrid", () => {
       const now = rows[rows.length - 1].ts + 30;
       for (const s of late) {
         insert(sql, [s]);
-        replayGrid(sql, s.ts, now, ZONE);
+        replayGrid(sql, s.ts, now, KYIV);
       }
-      replayGrid(sql, rows[rows.length - 1].ts, now, ZONE);
+      replayGrid(sql, rows[rows.length - 1].ts, now, KYIV);
       expect(stored(sql)).toEqual(expected(rows, now));
     }
   });
@@ -143,7 +141,7 @@ describe("replayGrid", () => {
     );
     expect(days.length).toBeGreaterThanOrEqual(3);
     for (const d of days) {
-      const [from, to] = dayBounds(d.day, ZONE);
+      const [from, to] = dayBounds(d.day, KYIV);
       const ref = gridMinutes(spans(rows, now), from, to);
       expect([d.day, d.outage_min, d.known_min]).toEqual([d.day, ref.out, ref.known]);
     }
@@ -151,13 +149,13 @@ describe("replayGrid", () => {
 
   it("DST day rollup covers 25 hours", () => {
     const sql = freshStation();
-    const [from, to] = dayBounds("2026-10-25", ZONE);
+    const [from, to] = dayBounds("2026-10-25", KYIV);
     expect(to - from).toBe(25 * 3600);
     const rows: Sample[] = [];
     for (let ts = from; ts < to; ts += 60) rows.push(ts < from + 3600 ? off(ts) : on(ts));
     rows.push(on(to));
     insert(sql, rows);
-    replayGrid(sql, from, to + 30, ZONE);
+    replayGrid(sql, from, to + 30, KYIV);
     expect(sql.one("SELECT outage_min, known_min FROM daily WHERE day = '2026-10-25'")).toEqual({
       outage_min: 60,
       known_min: 1500,
@@ -166,9 +164,9 @@ describe("replayGrid", () => {
 
   it("returns the station days it touched", () => {
     const sql = freshStation();
-    const [, end] = dayBounds("2026-12-10", ZONE);
+    const [, end] = dayBounds("2026-12-10", KYIV);
     insert(sql, [on(end - 60), on(end)]);
-    expect(replayGrid(sql, end - 60, end + 30, ZONE)).toEqual(["2026-12-10", "2026-12-11"]);
+    expect(replayGrid(sql, end - 60, end + 30, KYIV)).toEqual(["2026-12-10", "2026-12-11"]);
   });
 });
 
@@ -207,9 +205,9 @@ describe("gridNow", () => {
 describe("dayGrid and gridEvents", () => {
   it("clips spans to the day", () => {
     const sql = freshStation();
-    const [start] = dayBounds("2026-12-11", ZONE);
+    const [start] = dayBounds("2026-12-11", KYIV);
     live(sql, [off(start - 120), off(start - 60), off(start), on(start + 60)]);
-    expect(dayGrid(sql, "2026-12-11", ZONE)).toEqual([
+    expect(dayGrid(sql, "2026-12-11", KYIV)).toEqual([
       { from: start, to: start + 60, on: false },
       { from: start + 60, to: start + 90, on: true },
     ]);

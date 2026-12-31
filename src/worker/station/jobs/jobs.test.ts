@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { dayBounds, siteHourStart } from "../../../shared/siteTime";
+import { KYIV, dayBounds, siteHourStart } from "../../../shared/siteTime";
 import { JOBS, runDueJobs } from ".";
 import { batteryJob, readLearned } from "./battery";
 import { cutoffJob, readDeyeCutoff } from "./cutoff";
@@ -12,16 +12,14 @@ import type { HistoryOps, Job, JobContext } from "./types";
 import type { Sql } from "../storage/sql";
 import { station as freshStation } from "../../../../test/support/sql";
 import { fakeDeye } from "../../../../test/support/deye";
-
-const ZONE = "Europe/Kyiv";
-const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+import { at } from "../../../../test/support/readings";
 
 function context(sql: Sql, now: number, over: Partial<JobContext["history"]> = {}): JobContext {
   return {
     sql,
     deye: fakeDeye(sql, {}).deye,
     now,
-    zone: ZONE,
+    zone: KYIV,
     sn: null,
     history: {
       refillDays: vi.fn<HistoryOps["refillDays"]>(async () => ({ totalsDays: [] })),
@@ -124,7 +122,7 @@ describe("gap job", () => {
       until: t + 86_400,
     });
     expect(refillDays).toHaveBeenCalledWith("2026-12-04", "2026-12-10");
-    expect(out.state?.from).toBe(siteHourStart("2026-12-04", 0, ZONE));
+    expect(out.state?.from).toBe(siteHourStart("2026-12-04", 0, KYIV));
   });
 });
 
@@ -151,7 +149,7 @@ describe("settle job", () => {
     expect(morning.next).toBe(at("2026-11-01T08:00:00+02:00"));
     const final = await step(at("2026-11-01T08:00:00+02:00"));
     expect(s).toMatchObject({ done: true });
-    expect(final.next).toBe(dayBounds("2026-11-01", ZONE)[1] + 300);
+    expect(final.next).toBe(dayBounds("2026-11-01", KYIV)[1] + 300);
     expect(asked).toEqual(["2026-10-31", "2026-10-31", "2026-10-31"]);
   });
 
@@ -208,7 +206,7 @@ describe("prune job", () => {
   it("drops samples older than 90 days and inverter history older than 180, then waits for the next midnight", async () => {
     const sql = freshStation();
     const now = at("2026-12-10T03:00:00+02:00");
-    const keep = siteHourStart("2026-09-11", 0, ZONE);
+    const keep = siteHourStart("2026-09-11", 0, KYIV);
     sql.run("INSERT INTO samples (ts) VALUES (?), (?)", keep - 60, keep);
     sql.run(
       "INSERT INTO device_samples (sn, ts, data) VALUES ('A', ?, '[]'), ('A', ?, '[]')",
@@ -218,7 +216,7 @@ describe("prune job", () => {
     const r = await pruneJob.run(context(sql, now), null);
     expect(sql.all("SELECT ts FROM samples")).toEqual([{ ts: keep }]);
     expect(sql.all("SELECT ts FROM device_samples")).toEqual([{ ts: keep }]);
-    expect(r.next).toBe(dayBounds("2026-12-10", ZONE)[1] + 600);
+    expect(r.next).toBe(dayBounds("2026-12-10", KYIV)[1] + 600);
   });
 });
 

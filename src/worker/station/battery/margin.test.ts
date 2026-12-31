@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runtimeMargin } from "./margin";
+import { NOW as T0 } from "../../../../test/support/readings";
 
-const T0 = 1_797_000_000;
 const CAP = 60;
 const history = (days: number, watts: (hour: number) => number | null) =>
   Array.from({ length: days * 480 }, (_, i) => ({ ts: T0 + i * 180, use_power: watts(i / 20) }));

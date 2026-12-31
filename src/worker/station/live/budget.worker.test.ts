@@ -1,6 +1,6 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { dayAt } from "../../../shared/siteTime";
+import { KYIV, dayAt } from "../../../shared/siteTime";
 import { call, openSocket, stationStub, withStationSql } from "../../../../test/support/worker";
 
 const usage = () => withStationSql((sql) => sql.usage());
@@ -30,7 +30,7 @@ describe("Free-plan cost of pages", () => {
     });
     await runDurableObjectAlarm(stationStub());
     await withStationSql((sql) => sql.run("DELETE FROM reading")); // a new one is due
-    const date = dayAt(Date.now() / 1000, "Europe/Kyiv"),
+    const date = dayAt(Date.now() / 1000, KYIV),
       after = Math.floor(Date.now() / 1000) - 120;
     const results = {
       collection: await cost(() => runDurableObjectAlarm(stationStub())),

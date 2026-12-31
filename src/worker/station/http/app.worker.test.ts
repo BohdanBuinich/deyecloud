@@ -1,6 +1,6 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { dayAt } from "../../../shared/siteTime";
+import { KYIV, dayAt } from "../../../shared/siteTime";
 import { BUILD_HEADER } from "../../../shared/api";
 import { call, PIN, signIn, stationStub, withStationSql } from "../../../../test/support/worker";
 
@@ -13,7 +13,7 @@ const login = (pin: string, address: string) =>
 
 describe("public API", () => {
   it("answers status with the part of today the page lacks", async () => {
-    const date = dayAt(Date.now() / 1000, "Europe/Kyiv"),
+    const date = dayAt(Date.now() / 1000, KYIV),
       after = Math.floor(Date.now() / 1000);
     const res = await call(`/api/status?date=${date}&after=${after}`);
     expect(res.headers.get(BUILD_HEADER)).toBe("test");

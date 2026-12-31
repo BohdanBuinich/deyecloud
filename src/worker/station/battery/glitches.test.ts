@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { withoutGlitches } from "./glitches";
+import { NOW as T0 } from "../../../../test/support/readings";
 
-const T0 = 1_797_000_000;
 const charges = (...soc: (number | null)[]) =>
   withoutGlitches(soc.map((s, i) => ({ ts: T0 + i * 180, soc: s }))).map((s) => s.soc);
 

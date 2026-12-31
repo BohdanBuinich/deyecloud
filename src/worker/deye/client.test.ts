@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { station as freshStation } from "../../../test/support/sql";
 import { Deye, type DeyeConfig } from "./client";
 import { DeyeHold, DeyeRefusal, DeyeUnavailable } from "./errors";
+import { NOW } from "../../../test/support/readings";
 
 const cfg: DeyeConfig = {
   baseUrl: "https://deye.test/v1.0",
@@ -13,7 +14,6 @@ const cfg: DeyeConfig = {
   password: "pw",
   stationId: 7,
 };
-const NOW = 1_797_000_000;
 /** Any answer, as it came. */
 const Any = v.looseObject({});
 

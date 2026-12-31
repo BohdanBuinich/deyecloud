@@ -4,9 +4,10 @@ import { station as freshStation } from "../../../../test/support/sql";
 import type { CertifiedDay } from "../../deye/history";
 import { monthDiff, monthGaps, refreshMonth } from "./month";
 import { importRows } from "./transfer";
+import { KYIV } from "../../../shared/siteTime";
+import { at } from "../../../../test/support/readings";
 
-const ZONE = "Europe/Kyiv";
-const NOW = Math.floor(Date.parse("2026-12-10T12:00:00+02:00") / 1000);
+const NOW = at("2026-12-10T12:00:00+02:00");
 const row = (day: string, gen: number, use = 40, buy = 10, sell = 0, charge = 12, discharge = 11): CertifiedDay => ({
   day,
   gen,
@@ -84,7 +85,7 @@ describe("refreshMonth", () => {
           known_min: 1440,
         },
       ],
-      ZONE,
+      KYIV,
       NOW,
     );
     const dry = await refreshMonth(sql, deye, "2026-11", "2026-12-10", { write: false });

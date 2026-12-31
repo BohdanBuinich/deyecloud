@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inverterSuffices, observation } from "./observation";
-
-const NOW = 1_797_000_000;
-const station = (at: number, over: object = {}) => ({
-  at,
-  genPower: 0,
-  usePower: 800,
-  gridPower: 800,
-  battPower: 0,
-  soc: 90,
-  ...over,
-});
+import { NOW, stationLatest as station } from "../../../../test/support/readings";
 
 describe("observation", () => {
   const device = (at: number, points: Record<string, string>) => ({

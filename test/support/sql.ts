@@ -2,7 +2,9 @@
    modules run their real SQL without the Workers runtime. Like Durable Object storage,
    it refuses PRAGMA and transaction statements. */
 import { DatabaseSync } from "node:sqlite";
+import { KYIV } from "../../src/shared/siteTime";
 import { migrate } from "../../src/worker/station/storage/schema";
+import { NOW } from "./readings";
 import type { Sql, SqlValue } from "../../src/worker/station/storage/sql";
 
 const REFUSED = /^\s*(PRAGMA|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|ATTACH|VACUUM)\b/im;
@@ -55,11 +57,22 @@ function memorySql(): Sql {
   };
 }
 
-export const STATION = { id: "1", zone: "Europe/Kyiv" } as const;
+export const STATION = { id: "1", zone: KYIV } as const;
 
 /** A migrated, empty station. */
-export function station(now = 1_797_000_000): Sql {
+export function station(now = NOW): Sql {
   const sql = memorySql();
   migrate(sql, STATION, now);
   return sql;
 }
+
+/** A stored sample of a building on mains; `volts` 0 is an outage, null an unknown voltage. */
+export const sampleOnMains = (ts: number, volts: number | null = 230) => ({
+  ts,
+  gen_power: 0,
+  use_power: 500,
+  grid_power: 500,
+  batt_power: -50,
+  soc: 80,
+  grid_v: volts,
+});

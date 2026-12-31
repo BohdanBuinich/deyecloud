@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { batteryHealth, discharges } from "./health";
+import { KYIV } from "../../../shared/siteTime";
 
-const ZONE = "Europe/Kyiv";
 const DAY = 86_400;
 const T0 = Math.floor(1_790_000_000 / DAY) * DAY - 3600; // a 10 h stretch stays inside one station day
 
@@ -48,17 +48,17 @@ describe("batteryHealth", () => {
   const threeDays = [0, 1, 2].flatMap((d) => discharge(6, 2, 95, 18, T0 + d * DAY));
 
   it("compares the pack with its rating and counts its cycles", () => {
-    const h = batteryHealth(threeDays, 20, 3, ZONE)!;
+    const h = batteryHealth(threeDays, 20, 3, KYIV)!;
     expect(h.capKwh).toBeCloseTo(18, 5);
     expect(h).toMatchObject({ days: 3, ratedKwh: 20, soh: 90, cycles: 1.8, dod: { avg: 67, lowDays: 0 } });
   });
 
   it("calls a pack that holds more than its rating whole", () => {
-    expect(batteryHealth(threeDays, 17.5, 3, ZONE)!.soh).toBe(100);
+    expect(batteryHealth(threeDays, 17.5, 3, KYIV)!.soh).toBe(100);
   });
 
   it("counts a run down to 0 %", () => {
-    const h = batteryHealth(discharge(10, 2, 100, 20), 20, 1, ZONE)!;
+    const h = batteryHealth(discharge(10, 2, 100, 20), 20, 1, KYIV)!;
     expect(h.capKwh).toBeCloseTo(20, 5);
     expect(h.dod.minSoc).toBeCloseTo(0, 5);
     expect(h.dod.lowDays).toBe(1);
@@ -70,7 +70,7 @@ describe("batteryHealth", () => {
         Array.from({ length: 100 }, (_, i) => ({ ts: T0 + i * 300, batt_power: 0, soc: 0 })),
         null,
         1,
-        ZONE,
+        KYIV,
       ),
     ).toBeNull();
   });

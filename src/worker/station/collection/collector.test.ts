@@ -4,8 +4,9 @@ import { station } from "../../../../test/support/sql";
 import type { StationEnv } from "../config";
 import type { TelegramCall } from "../../telegram/api";
 import { Collector, type CollectorDeps, type LiveOut } from "./collector";
+import { KYIV } from "../../../shared/siteTime";
+import { NOW } from "../../../../test/support/readings";
 
-const NOW = 1_797_000_000;
 const ENV = { DEYE_STATION_ID: "7", TELEGRAM_ALERT_USER_IDS: "101" } as StationEnv;
 
 function setup(over: DeyeRoutes = {}) {
@@ -40,7 +41,7 @@ function setup(over: DeyeRoutes = {}) {
       order.push("forecastChanged");
     }),
   };
-  const deps: CollectorDeps = { sql, env: ENV, zone: "Europe/Kyiv", now: () => clock, deye, telegram, live };
+  const deps: CollectorDeps = { sql, env: ENV, zone: KYIV, now: () => clock, deye, telegram, live };
   const collector = new Collector(deps);
   const run = () =>
     collector.run((at) => {

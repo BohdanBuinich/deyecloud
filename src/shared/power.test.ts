@@ -1,16 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { batteryFlow, FLOW_W, gridMinutes, gridOn, socAt, spans, type Sample } from "./power";
+import { MIDNIGHT as T0, sampleAt as S } from "../../test/support/readings";
 
-const T0 = 1_766_095_200; // a midnight-aligned base
-const S = (min: number, o: Partial<Sample> = {}): Sample => ({
-  ts: T0 + min * 60,
-  use_power: 1000,
-  grid_power: 1000,
-  batt_power: 0,
-  soc: 100,
-  grid_v: 230,
-  ...o,
-});
 const off = (min: number, soc: number): Sample => S(min, { grid_power: 0, batt_power: 1000, grid_v: 0, soc });
 
 describe("gridOn", () => {

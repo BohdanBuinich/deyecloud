@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildSnapshot, readDevice } from "./snapshot";
 import { readTrends, storeTrends } from "./trends";
 import { station as freshStation } from "../../../../test/support/sql";
+import { NOW } from "../../../../test/support/readings";
 
-const NOW = 1_797_000_000;
 const report = (at: number, points: Record<string, string>, state = 1) => ({
   sn: "SN1",
   at,

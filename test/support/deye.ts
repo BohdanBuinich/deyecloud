@@ -2,11 +2,12 @@
    function of the request body). Its stored token is valid, so it never logs in.
    `calls` records the paths asked for. */
 import { Deye } from "../../src/worker/deye/client";
+import { NOW } from "./readings";
 import type { Sql } from "../../src/worker/station/storage/sql";
 
 export type DeyeRoutes = Record<string, unknown>;
 
-export function fakeDeye(sql: Sql, routes: DeyeRoutes, clock: () => number = () => 1_797_000_000) {
+export function fakeDeye(sql: Sql, routes: DeyeRoutes, clock: () => number = () => NOW) {
   sql.run("UPDATE deye_auth SET token = 'T', expires_at = ?, issued_at = ?", 4_000_000_000, 1);
   const calls: string[] = [];
   const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {

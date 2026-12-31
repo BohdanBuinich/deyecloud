@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Sample } from "../../shared/power";
 import { dayModel } from "./day";
+import { MIDNIGHT as T0, sampleAt as S } from "../../../test/support/readings";
 
-const T0 = 1_766_095_200; // a midnight-aligned base
 const MIN = 60,
   HOUR = 3600;
-const S = (min: number, o: Partial<Sample> = {}): Sample => ({
-  ts: T0 + min * MIN,
-  use_power: 1000,
-  grid_power: 1000,
-  batt_power: 0,
-  soc: 100,
-  grid_v: 230,
-  ...o,
-});
 /** Off mains; the battery's reading is a little under the load, as the inverter reports it. */
 const off = (min: number, soc: number): Sample => S(min, { grid_power: 0, batt_power: 970, grid_v: 0, soc });
 const slots = { starts: Array.from({ length: 24 }, (_, h) => T0 + h * HOUR), hours: [], end: T0 + 24 * HOUR };

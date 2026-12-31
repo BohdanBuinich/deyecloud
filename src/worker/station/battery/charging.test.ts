@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chargeTimes, secondsToFull } from "./charging";
+import { NOW as T0 } from "../../../../test/support/readings";
 
-const T0 = 1_797_000_000;
 /** A charge from `from` % to full: a percent in 3 minutes up to 90, then in 6. */
 function charge(t0: number, from: number) {
   const samples = [{ ts: t0, soc: from, batt_power: -16_000 }];

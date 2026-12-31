@@ -3,10 +3,10 @@ import { fakeDeye, type DeyeRoutes } from "../../../../test/support/deye";
 import { station as freshStation } from "../../../../test/support/sql";
 import { fetchReading } from "./fetch";
 import { applyReading } from "./store";
+import { KYIV } from "../../../shared/siteTime";
+import { NOW } from "../../../../test/support/readings";
 
 vi.spyOn(console, "warn").mockImplementation(() => {});
-const NOW = 1_797_000_000; // 2026-12-11 16:40 Kyiv
-const ZONE = "Europe/Kyiv";
 
 describe("fetchReading", () => {
   const latest = { success: true, lastUpdateTime: NOW - 30, consumptionPower: 800, batterySOC: 90 };
@@ -41,7 +41,7 @@ describe("fetchReading", () => {
       () => now,
     );
     for (let i = 0; i < 6; i++) {
-      applyReading(sql, await fetchReading({ deye, sql, now, zone: ZONE, nominal: {} }), now, ZONE);
+      applyReading(sql, await fetchReading({ deye, sql, now, zone: KYIV, nominal: {} }), now, KYIV);
       now += 60;
     }
     const count = (p: string) => calls.filter((c) => c === p).length;
@@ -61,7 +61,7 @@ describe("fetchReading", () => {
       () => now,
     );
     for (let i = 0; i < 20; i++) {
-      applyReading(sql, await fetchReading({ deye, sql, now, zone: ZONE, nominal: {} }), now, ZONE);
+      applyReading(sql, await fetchReading({ deye, sql, now, zone: KYIV, nominal: {} }), now, KYIV);
       now += 60;
     }
     expect(sql.one("SELECT COUNT(*) AS n FROM device_samples")).toEqual({ n: 2 });
@@ -85,7 +85,7 @@ describe("fetchReading", () => {
       ...routes(),
       "/station/device": { success: false, msg: "inventory unavailable" },
     });
-    const ctx = { deye, sql, now: NOW, zone: ZONE, nominal: {} };
+    const ctx = { deye, sql, now: NOW, zone: KYIV, nominal: {} };
     expect((await fetchReading(ctx)).device?.sn).toBe("SN1");
     expect(sql.one("SELECT inventory_at FROM health")).toEqual({ inventory_at: stale });
     await fetchReading(ctx);
@@ -108,35 +108,35 @@ describe("fetchReading", () => {
   it("does not ask the station when the inverter's reading is whole", async () => {
     const sql = freshStation();
     const { deye, calls } = fakeDeye(sql, { ...routes(), "/device/latest": inverter(WHOLE) });
-    const f = await fetchReading({ deye, sql, now: NOW, zone: ZONE, nominal: {} });
+    const f = await fetchReading({ deye, sql, now: NOW, zone: KYIV, nominal: {} });
     expect(calls).not.toContain("/station/latest");
     expect(f).toMatchObject({ station: null, error: null });
-    expect(applyReading(sql, f, NOW, ZONE).observedAt).toBe(NOW - 20);
+    expect(applyReading(sql, f, NOW, KYIV).observedAt).toBe(NOW - 20);
   });
 
   it("asks the station when the inverter is silent, incomplete or late", async () => {
     for (const answer of [{ success: false, msg: "down" }, inverter({ SOC: 91 }), inverter(WHOLE, NOW - 400)]) {
       const sql = freshStation();
       const { deye } = fakeDeye(sql, { ...routes(), "/device/latest": answer });
-      const f = await fetchReading({ deye, sql, now: NOW, zone: ZONE, nominal: {} });
+      const f = await fetchReading({ deye, sql, now: NOW, zone: KYIV, nominal: {} });
       expect(f.station?.usePower).toBe(800);
-      expect(applyReading(sql, f, NOW, ZONE).observedAt).toBe(NOW - 30);
+      expect(applyReading(sql, f, NOW, KYIV).observedAt).toBe(NOW - 30);
     }
   });
 
   it("keeps an incomplete inverter reading when the station call fails, and says why there is none at all", async () => {
     const sql = freshStation();
     const down = { ...routes(), "/station/latest": { success: false, msg: "down" } };
-    const partial = await fetchReading({ deye: fakeDeye(sql, down).deye, sql, now: NOW, zone: ZONE, nominal: {} });
+    const partial = await fetchReading({ deye: fakeDeye(sql, down).deye, sql, now: NOW, zone: KYIV, nominal: {} });
     expect(partial.device?.sn).toBe("SN1");
-    expect(applyReading(sql, partial, NOW, ZONE).observedAt).toBe(NOW - 20);
+    expect(applyReading(sql, partial, NOW, KYIV).observedAt).toBe(NOW - 20);
     const none = await fetchReading({
       deye: fakeDeye(freshStation(), { ...down, "/device/latest": { success: false, msg: "down" } }).deye,
       sql: freshStation(),
       now: NOW,
-      zone: ZONE,
+      zone: KYIV,
       nominal: {},
     });
-    expect(() => applyReading(freshStation(), none, NOW, ZONE)).toThrow("down");
+    expect(() => applyReading(freshStation(), none, NOW, KYIV)).toThrow("down");
   });
 });

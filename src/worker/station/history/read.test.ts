@@ -1,29 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { station as freshStation } from "../../../../test/support/sql";
+import { sampleOnMains as sample, station as freshStation } from "../../../../test/support/sql";
 import { decodeSamples } from "../../../shared/contract";
-import { dayBounds } from "../../../shared/siteTime";
+import { KYIV, dayBounds } from "../../../shared/siteTime";
 import { readMonth, readPatch, readYear } from "./read";
 import { importRows } from "./transfer";
+import { at } from "../../../../test/support/readings";
 
-const ZONE = "Europe/Kyiv";
-const NOW = Math.floor(Date.parse("2026-12-10T12:00:00+02:00") / 1000);
-const [DAY_START] = dayBounds("2026-12-10", ZONE);
-const sample = (ts: number, v: number | null = 230) => ({
-  ts,
-  gen_power: 0,
-  use_power: 500,
-  grid_power: 500,
-  batt_power: -50,
-  soc: 80,
-  grid_v: v,
-});
+const NOW = at("2026-12-10T12:00:00+02:00");
+const [DAY_START] = dayBounds("2026-12-10", KYIV);
 
 describe("reads", () => {
   it("reads a day with its points, grid spans and totals", () => {
     const sql = freshStation();
-    importRows(sql, "samples", [sample(DAY_START), sample(DAY_START + 60)], ZONE, DAY_START + 90);
+    importRows(sql, "samples", [sample(DAY_START), sample(DAY_START + 60)], KYIV, DAY_START + 90);
     sql.run("UPDATE daily SET use = 12, buy = 10, charge = 2, discharge = 1 WHERE day = '2026-12-10'");
-    const day = readPatch(sql, "2026-12-10", ZONE);
+    const day = readPatch(sql, "2026-12-10", KYIV);
     const points = decodeSamples(day.samples);
     expect(points).toHaveLength(2);
     expect(points[0]).toEqual({
@@ -48,7 +39,7 @@ describe("reads", () => {
         { day: "2026-11-02", use: 20, buy: 8, charge: 1, discharge: 1, outage_min: 30, known_min: 1440 },
         { day: "2026-12-01", use: 5, buy: 5, charge: 0, discharge: 0, outage_min: 0, known_min: 1440 },
       ],
-      ZONE,
+      KYIV,
       NOW,
     );
     expect(readMonth(sql, "2026-11-15").map((r) => r.day)).toEqual(["2026-11-01", "2026-11-02"]);
