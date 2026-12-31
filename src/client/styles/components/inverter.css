@@ -80,13 +80,16 @@
   padding: var(--s-3) 14px;
   list-style: none;
 }
-.alert-icon {
+.alert-icon,
+.log-icon {
   inline-size: 32px;
   block-size: 32px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 10px;
+}
+.alert-icon {
   background: var(--tone);
   color: var(--surface);
 }
@@ -94,7 +97,8 @@
   background: var(--surface);
   color: var(--tone);
 }
-.alert-icon .i {
+.alert-icon .i,
+.log-icon .i {
   --icon: var(--icon-md);
 }
 .alert-text {
@@ -529,18 +533,9 @@
   border: 0;
 }
 .log-icon {
-  inline-size: 32px;
-  block-size: 32px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
   background: var(--tone-bg);
   color: var(--tone);
   --knock: var(--tone-bg);
-}
-.log-icon .i {
-  --icon: var(--icon-md);
 }
 .log-text {
   flex: 1;

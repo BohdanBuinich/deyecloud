@@ -35,17 +35,6 @@
 html:has(.sheet[open]) {
   overflow: hidden;
 }
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes rise {
-  from {
-    transform: translateY(24px);
-    opacity: 0;
-  }
-}
 
 @media (min-width: 768px) {
   .sheet {

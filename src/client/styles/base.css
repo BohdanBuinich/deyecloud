@@ -130,6 +130,24 @@ table {
   white-space: nowrap;
 }
 
+/* Motion more than one component uses. */
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Reduced motion: animations are off, not short, as every one of them ends in the element's
    own look, and iOS does not redraw a line whose drawing ends at once. Two stay: the
    power-flow dash, slower (flow.css), as it shows the direction of power, and the fade of a

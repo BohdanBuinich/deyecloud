@@ -58,7 +58,7 @@
   color: transparent;
   caret-color: transparent;
   text-align: center;
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 .pin-field input:focus {
   outline: none;

@@ -4,12 +4,7 @@
 .placeholder {
   display: grid;
   gap: var(--s-4);
-  animation: placeholder-in var(--t-base) 0.3s var(--ease) both;
-}
-@keyframes placeholder-in {
-  from {
-    opacity: 0;
-  }
+  animation: fade var(--t-base) 0.3s var(--ease) both;
 }
 .bone {
   display: block;
