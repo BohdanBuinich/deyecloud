@@ -54,6 +54,16 @@ export function Meter({
   );
 }
 
+/** Under a number of a table: its size beside the largest of its column. */
+export function PeakBar({ value, peak }: { value: number | null; peak: number }) {
+  if (value == null || peak <= 0) return null;
+  return (
+    <span className="peak-bar" aria-hidden="true">
+      <i style={{ inlineSize: `${share(Math.abs(value), peak) * 100}%` }} />
+    </span>
+  );
+}
+
 /** Grid / battery parts of the energy used, side by side with a 2 px gap. */
 export function SplitBar({ energy }: { energy: Energy }) {
   const { grid, batt } = energy,

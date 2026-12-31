@@ -1,11 +1,11 @@
 import { WEAR_DAYS, type BatteryHealth } from "../../../shared/contract";
 import { batteryFlow } from "../../../shared/power";
-import { CELSIUS, NO_VALUE, share, valueText, withUnit } from "../../domain/format";
+import { CELSIUS, NO_VALUE, valueText, withUnit } from "../../domain/format";
 import type { InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import type { Loaded } from "../../hooks/useLoad";
-import { KeyValues, Meter, Value } from "../../ui/Measure";
+import { KeyValues, Meter, PeakBar, Value } from "../../ui/Measure";
 import { Ring } from "../../ui/Ring";
 import { RowsPlaceholder } from "../../ui/Placeholder";
 import { Empty, Failed } from "../../ui/States";
@@ -143,11 +143,7 @@ function BatteryChannels({ battery }: { battery: Battery }) {
               </th>
               <td className="num">
                 {valueText(a, (amps) => withUnit(k1.format(Math.abs(amps)), msg("unit.a")))}
-                {a != null && peakCurrent > 0 && (
-                  <span className="phase-inline-bar" aria-hidden="true">
-                    <i style={{ inlineSize: `${share(Math.abs(a), peakCurrent) * 100}%` }} />
-                  </span>
-                )}
+                <PeakBar value={a} peak={peakCurrent} />
               </td>
               <td className="num">{valueText(w, (watts) => kwText(Math.abs(watts)))}</td>
             </tr>

@@ -322,7 +322,7 @@
 .phases td.num {
   font-weight: 600;
 }
-.phase-inline-bar {
+.peak-bar {
   display: block;
   inline-size: min(100%, 78px);
   block-size: 4px;
@@ -332,7 +332,7 @@
   background: var(--track);
   overflow: hidden;
 }
-.phase-inline-bar i {
+.peak-bar i {
   display: block;
   block-size: 100%;
   max-inline-size: 100%;
@@ -343,7 +343,7 @@
   color: var(--batt);
   font-weight: 700;
 }
-.phases tr[data-reverse="true"] .phase-inline-bar i {
+.phases tr[data-reverse="true"] .peak-bar i {
   background: var(--batt-fill);
 }
 @container (max-width: 340px) {

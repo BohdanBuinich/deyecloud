@@ -1,7 +1,8 @@
-import { share, valueText, withUnit } from "../../domain/format";
+import { valueText, withUnit } from "../../domain/format";
 import type { InverterModel, Phase } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
+import { PeakBar } from "../../ui/Measure";
 import { Empty } from "../../ui/States";
 
 type Column = "v" | "a" | "w";
@@ -60,11 +61,7 @@ function PhaseTable({
                 return (
                   <td key={column} className={column === "w" ? "num is-power" : "num"}>
                     {valueText(value, format[column])}
-                    {column === "w" && peak > 0 && value != null && (
-                      <span className="phase-inline-bar" aria-hidden="true">
-                        <i style={{ inlineSize: `${share(Math.abs(value), peak) * 100}%` }} />
-                      </span>
-                    )}
+                    {column === "w" && <PeakBar value={value} peak={peak} />}
                   </td>
                 );
               })}

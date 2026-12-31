@@ -1,14 +1,48 @@
+import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { availableLocales, localeSettings } from "../../shared/locales/config";
 import { pinchZoom, theme, type Theme } from "../state/appearance";
 import { useI18n } from "../i18n/useI18n";
 import { Icon, type IconName } from "./Icon";
 
-const THEMES: [Theme, IconName][] = [
-  ["system", "split"],
-  ["light", "sun"],
-  ["dark", "moon"],
-];
+const THEME_ICONS: Record<Theme, IconName> = { system: "split", light: "sun", dark: "moon" };
+const THEMES = Object.keys(THEME_ICONS) as Theme[];
+
+/** One of a few options, under its heading. */
+function Choice<T extends string>({
+  label,
+  options,
+  chosen,
+  onChoose,
+  children,
+}: {
+  label: string;
+  options: readonly T[];
+  chosen: T;
+  onChoose: (option: T) => void;
+  children: (option: T) => ComponentChildren;
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="menu-heading" aria-hidden="true">
+        {label}
+      </p>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="menuitemradio"
+          tabIndex={-1}
+          aria-checked={option === chosen}
+          onClick={() => onChoose(option)}
+        >
+          {children(option)}
+          {option === chosen && <Icon name="check" className="menu-check" />}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** The menu of this device's preferences: theme, language, pinch zoom. */
 export function SettingsMenu() {
@@ -78,49 +112,33 @@ export function SettingsMenu() {
       </button>
       {open && (
         <div className="menu" role="menu" aria-label={t("app.settings")}>
-          <div role="group" aria-label={t("app.theme")}>
-            <p className="menu-heading" aria-hidden="true">
-              {t("app.theme")}
-            </p>
-            {THEMES.map(([k, ic]) => (
-              <button
-                key={k}
-                type="button"
-                role="menuitemradio"
-                tabIndex={-1}
-                aria-checked={k === theme.value}
-                onClick={() => {
-                  theme.value = k;
-                  close();
-                }}
-              >
-                <Icon name={ic} />
-                <span>{t(`theme.${k}`)}</span>
-                {k === theme.value && <Icon name="check" className="menu-check" />}
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label={t("app.language")}>
-            <p className="menu-heading" aria-hidden="true">
-              {t("app.language")}
-            </p>
-            {availableLocales.map((k) => (
-              <button
-                key={k}
-                type="button"
-                role="menuitemradio"
-                tabIndex={-1}
-                aria-checked={k === locale}
-                onClick={() => {
-                  setLocale(k);
-                  close();
-                }}
-              >
-                <span lang={k}>{localeSettings[k].name}</span>
-                {k === locale && <Icon name="check" className="menu-check" />}
-              </button>
-            ))}
-          </div>
+          <Choice
+            label={t("app.theme")}
+            options={THEMES}
+            chosen={theme.value}
+            onChoose={(next) => {
+              theme.value = next;
+              close();
+            }}
+          >
+            {(option) => (
+              <>
+                <Icon name={THEME_ICONS[option]} />
+                <span>{t(`theme.${option}`)}</span>
+              </>
+            )}
+          </Choice>
+          <Choice
+            label={t("app.language")}
+            options={availableLocales}
+            chosen={locale}
+            onChoose={(next) => {
+              setLocale(next);
+              close();
+            }}
+          >
+            {(option) => <span lang={option}>{localeSettings[option].name}</span>}
+          </Choice>
           {navigator.maxTouchPoints > 0 && (
             <div role="group">
               <button
