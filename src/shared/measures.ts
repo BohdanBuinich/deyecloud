@@ -24,6 +24,10 @@ export type PhaseName = (typeof PHASES)[number];
 export const gridVoltageKey = (phase: PhaseName) => `GridVoltage${phase}` as const;
 export const GRID_VOLTAGES: readonly string[] = PHASES.map(gridVoltageKey);
 
+/** Deye's letters for the phases of the load, in the order of PHASES. */
+export const LOAD_PHASES = ["A", "B", "C"] as const;
+export const loadPhaseKey = (phase: (typeof LOAD_PHASES)[number]) => `LoadPhasePower${phase}` as const;
+
 export const channelCurrentKey = (channel: number) => `BatteryCurrent${channel}`;
 /** The battery channel whose current `key` is, or null for any other point. */
 export const channelOf = (key: string): number | null => {

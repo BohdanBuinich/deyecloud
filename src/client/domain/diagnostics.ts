@@ -7,8 +7,17 @@
    other. */
 import type { DeviceSnapshot } from "../../shared/contract";
 import { APP_LOCALE, localeSettings, localized, type AppLocale } from "../../shared/locales/config";
+import {
+  channelCurrentKey,
+  gridVoltageKey,
+  LOAD_PHASES,
+  loadPhaseKey,
+  PHASES,
+  POINT,
+  readMeasures,
+  type Measures,
+} from "../../shared/measures";
 import { diagnosticsCatalog } from "../i18n/diagnostics";
-import { channelCurrentKey, gridVoltageKey, PHASES, POINT, readMeasures, type Measures } from "../../shared/measures";
 import { HEAT_C, spreadPct } from "./inverter";
 
 interface Insight {
@@ -31,27 +40,27 @@ interface Inspection {
 
 type Check = (inspection: Inspection) => Insight | null;
 
-/** Deye's letters for the phases of the load. */
-const LOAD_PHASES = ["A", "B", "C"] as const;
-
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const isNumber = (n: number | null): n is number => n != null;
 const about = (...sentences: string[]) => sentences.join(" ");
+
+/** How far the phases of the load may differ (%), and what the busiest may carry of its share. */
+const LOAD_SPREAD_PCT = { note: 40, warn: 65 } as const;
+const PHASE_SHARE = { note: 0.5, warn: 0.8 } as const;
 
 /** Imbalance matters only against what a phase can carry, a third of the inverter's rating:
  *  a 1.5 kW air conditioner on a 4 kW phase is normal life. */
 const phaseLoad: Check = ({ read, copy, whole }) => {
-  const loads = LOAD_PHASES.map((phase) => read(`LoadPhasePower${phase}`))
-    .filter(isNumber)
+  const loads = LOAD_PHASES.map((phase) => read(loadPhaseKey(phase)))
+    .filter((w) => w != null)
     .map(Math.abs);
   const rated = read(POINT.ratedPower) ?? 0;
   if (loads.length < LOAD_PHASES.length || rated <= 0) return null;
   const highest = Math.max(...loads),
     stress = highest / (rated / LOAD_PHASES.length),
     spread = spreadPct(loads);
-  if (spread < 40 || stress < 0.5) return null;
+  if (spread < LOAD_SPREAD_PCT.note || stress < PHASE_SHARE.note) return null;
   return {
-    tone: spread >= 65 && stress >= 0.8 ? "warn" : "info",
+    tone: spread >= LOAD_SPREAD_PCT.warn && stress >= PHASE_SHARE.warn ? "warn" : "info",
     title: copy.phaseImbalance(Math.round(spread)),
     detail: about(
       copy.highestPhase(LOAD_PHASES[loads.indexOf(highest)], whole(highest), Math.round((highest / sum(loads)) * 100)) +
@@ -62,13 +71,20 @@ const phaseLoad: Check = ({ read, copy, whole }) => {
   };
 };
 
+/** A channel is idle under IDLE_A, or under IDLE_SHARE of the busiest one's current, which
+ *  tells nothing itself under WORKING_A. */
+const IDLE_A = 0.5,
+  IDLE_SHARE = 0.15,
+  WORKING_A = 2;
+
 const idleChannels: Check = ({ read, channels, copy, tenths }) => {
-  const currents = channels
-    .map((n) => ({ n, amps: read(channelCurrentKey(n)) }))
-    .filter((c): c is { n: number; amps: number } => c.amps != null);
+  const currents = channels.flatMap((n) => {
+    const amps = read(channelCurrentKey(n));
+    return amps == null ? [] : [{ n, amps }];
+  });
   const highest = Math.max(0, ...currents.map(({ amps }) => Math.abs(amps)));
-  const idle = currents.filter(({ amps }) => Math.abs(amps) < Math.max(0.5, highest * 0.15));
-  if (currents.length < 2 || highest < 2 || !idle.length) return null;
+  const idle = currents.filter(({ amps }) => Math.abs(amps) < Math.max(IDLE_A, highest * IDLE_SHARE));
+  if (currents.length < 2 || highest < WORKING_A || !idle.length) return null;
   return {
     tone: "warn",
     title: copy.idleChannels(idle.map(({ n }) => n).join(", ")),
@@ -83,13 +99,16 @@ const idleChannels: Check = ({ read, channels, copy, tenths }) => {
   };
 };
 
+/** The inverter's output, % of its rating. */
+const HIGH_LOAD_PCT = { note: 85, warn: 95 } as const;
+
 const inverterLoad: Check = ({ read, copy, whole }) => {
   const rated = read(POINT.ratedPower) ?? 0,
     output = read(POINT.outputPower) ?? 0;
   const share = rated > 0 ? (output / rated) * 100 : 0;
-  if (share < 85) return null;
+  if (share < HIGH_LOAD_PCT.note) return null;
   return {
-    tone: share >= 95 ? "warn" : "info",
+    tone: share >= HIGH_LOAD_PCT.warn ? "warn" : "info",
     title: copy.highLoad(Math.round(share)),
     detail: copy.highLoadDetail(whole(output), whole(rated)),
   };
@@ -124,11 +143,13 @@ const gridVoltage: Check = ({ read, nominal: { v }, copy, tenths }) => {
   };
 };
 
-/** Healthy three-phase supplies sit well inside 6 %. */
+/** Healthy three-phase supplies sit well inside it. */
+const VOLTAGE_SPREAD_PCT = 6;
+
 const voltageSpread: Check = ({ read, copy, tenths }) => {
   const phases = liveVolts(read),
     spread = spreadPct(phases.map(({ volts }) => volts));
-  if (phases.length < PHASES.length || spread < 6) return null;
+  if (phases.length < PHASES.length || spread < VOLTAGE_SPREAD_PCT) return null;
   return {
     tone: "warn",
     title: copy.voltageSpread(Math.round(spread)),
@@ -170,14 +191,17 @@ const batteryTemperature: Check = ({ read, copy, tenths }) => {
   };
 };
 
+/** Strings are compared from this voltage each and this power together, when they differ this much. */
+const SOLAR = { liveV: 50, minW: 500, spreadPct: 40, weakShare: 0.6 } as const;
+
 const solarStrings: Check = ({ read, copy, whole }) => {
   const strings = [1, 2, 3, 4]
-    .filter((i) => (read(`DCVoltagePV${i}`) ?? 0) > 50)
+    .filter((i) => (read(`DCVoltagePV${i}`) ?? 0) > SOLAR.liveV)
     .map((i) => ({ name: `PV${i}`, watts: read(`DCPowerPV${i}`) ?? 0 }));
   const watts = strings.map((s) => s.watts),
     spread = spreadPct(watts);
-  if (strings.length < 2 || sum(watts) <= 500 || spread < 40) return null;
-  const weak = strings.filter((s) => s.watts < Math.max(...watts) * 0.6).map((s) => s.name);
+  if (strings.length < 2 || sum(watts) <= SOLAR.minW || spread < SOLAR.spreadPct) return null;
+  const weak = strings.filter((s) => s.watts < Math.max(...watts) * SOLAR.weakShare).map((s) => s.name);
   return {
     tone: "info",
     title: copy.unevenSolar(Math.round(spread)),

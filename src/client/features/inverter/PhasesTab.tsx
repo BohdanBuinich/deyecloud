@@ -89,8 +89,7 @@ export function PhasesTab({ model, offline }: { model: InverterModel; offline: b
   const hasReadings = (phases: Phase[]) => phases.some(({ v, a, w }) => v != null || a != null || w != null);
   const total = (watts: number | null) => (watts == null ? null : msg("phase.total", { power: kw(watts) }));
   const gridStatus = grid.on == null ? msg("phase.noVoltage") : !grid.on ? msg("inverter.gridUnavailable") : null;
-  const frequency =
-    grid.on && grid.hz != null && grid.hz > 0 ? msg("phase.frequency", { value: k2.format(grid.hz) }) : null;
+  const frequency = grid.hz == null ? null : msg("phase.frequency", { value: k2.format(grid.hz) });
   const imported = grid.importToday == null ? null : msg("phase.importToday", { energy: k1.format(grid.importToday) });
   const imbalance = load.imbalancePct == null ? null : msg("phase.imbalance", { share: load.imbalancePct });
 

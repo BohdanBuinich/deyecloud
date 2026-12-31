@@ -61,8 +61,7 @@ function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) 
   const gridState = msg(
     grid.on == null ? "inverter.noGridReading" : grid.on ? "inverter.gridVoltagePresent" : "inverter.gridUnavailable",
   );
-  const frequency =
-    grid.on && grid.hz != null && grid.hz > 0 ? msg("inverter.hertz", { value: k2.format(grid.hz) }) : null;
+  const frequency = grid.hz == null ? null : msg("inverter.hertz", { value: k2.format(grid.hz) });
   const gridAside = frequency ? `${gridState} · ${frequency}` : gridState;
   const loadNote =
     load.loadShare != null && ratedW

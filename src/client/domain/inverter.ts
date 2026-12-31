@@ -6,6 +6,8 @@ import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measu
 import {
   channelCurrentKey,
   gridVoltageKey,
+  LOAD_PHASES,
+  loadPhaseKey,
   PHASES,
   POINT,
   readMeasures,
@@ -45,6 +47,7 @@ export interface InverterModel {
   ratedW: number | null;
   collectedAt: number;
   alarmsKnown: boolean;
+  /** `hz` is null unless the grid is on and its frequency is known. */
   grid: { on: boolean | null; hz: number | null; phases: Phase[]; importToday: number | null };
   load: {
     totalW: number | null;
@@ -78,7 +81,6 @@ export function spreadPct(values: number[]): number {
   return max > 0 ? ((max - Math.min(...values)) / max) * 100 : 0;
 }
 
-const ABC = ["A", "B", "C"];
 const OUT_V = ["ACVoltageRUA", "ACVoltageSVB", "ACVoltageTWC"];
 const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];
 
@@ -105,14 +107,16 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
     a: r(`GridCurrent${name}`),
     w: pick(r, `GridPower${name}`, `ExternalCT${i + 1}Power`),
   }));
-  const volts = gridPhases.map((p) => p.v).filter((v): v is number => v != null);
+  const volts = gridPhases.map((p) => p.v).filter((v) => v != null);
+  const gridOn = volts.length ? volts.some((v) => v >= GRID_ON_V) : null;
+  const hz = r(POINT.gridFrequency);
   const loadPhases = PHASES.map((name, i): Phase => ({
     name,
     v: r(`LoadVoltage${name}`),
     a: null,
-    w: pick(r, `LoadPower${name}`, `LoadPhasePower${ABC[i]}`),
+    w: pick(r, `LoadPower${name}`, loadPhaseKey(LOAD_PHASES[i])),
   }));
-  const loadW = loadPhases.map((p) => p.w).filter((w): w is number => w != null);
+  const loadW = loadPhases.map((p) => p.w).filter((w) => w != null);
   const loadTotal = pick(r, POINT.loadPower, "TotalLoadPower");
   const ratedW = r(POINT.ratedPower);
   const bmsLo = r("BMSDisChargeVoltage"),
@@ -125,8 +129,8 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
     collectedAt: dev.collectionTime,
     alarmsKnown: dev.alarms != null,
     grid: {
-      on: volts.length ? volts.some((v) => v >= GRID_ON_V) : null,
-      hz: r(POINT.gridFrequency),
+      on: gridOn,
+      hz: gridOn && hz != null && hz > 0 ? hz : null,
       phases: gridPhases,
       importToday: r("DailyEnergyPurchased"),
     },
