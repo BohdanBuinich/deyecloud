@@ -40,7 +40,7 @@ The station saves the reading, its sample, the outage spans and any gap to repai
 - **Missing is not zero.** A value Deye does not give is stored as `null`.
 - **Sources are not mixed** when they are more than 5 minutes apart.
 - **The grid is on** when any phase has at least 150 V. Without a voltage, the power flow decides: buying from the grid or charging the battery means on, running on the battery alone means off.
-- **Off mains, all energy is the battery's.** The inverter reads load and battery power at slightly different moments, so the difference between them is not grid power. On mains, the battery gives what it discharges and the grid the rest.
+- **Off mains, all energy is the battery's.** The inverter reads load and battery power at slightly different moments, so the difference between them is not grid power, and **Now** and **History** show the load for both. The **Inverter** screen shows each as it was read. On mains, the battery gives what it discharges and the grid the rest.
 - **Silence is not an outage.** A reading counts for at most 10 minutes. After that the grid state is unknown until the next one.
 
 ### Talking to Deye

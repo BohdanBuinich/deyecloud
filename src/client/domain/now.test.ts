@@ -50,6 +50,15 @@ describe("what the Now screen says", () => {
     expect(s.since).toBeNull(); // it is of the other state
   });
 
+  it("off mains the battery gives what the building uses, whatever its own reading says", () => {
+    expect(nowState(base({ usePower: 6880, battPower: 6930 }), now).battW).toBe(6880);
+    expect(nowState(base({ usePower: 1600, battPower: 1590 }), now).battW).toBe(1600);
+    expect(nowState(base({ usePower: 1600, battPower: null }), now).battW).toBe(1600);
+    // Without a load, and on mains, its own reading stands.
+    expect(nowState(base({ usePower: null, battPower: 1590 }), now).battW).toBe(1590);
+    expect(nowState(base({ gridV: 230, usePower: 1600, battPower: 700 }, { on: true }), now).battW).toBe(700);
+  });
+
   it("an old reading keeps the charge but claims nothing live", () => {
     const s = nowState(base({ observedAt: now - 3600 }, {}, { full: now + 600 }), now);
     expect(s).toMatchObject({ kind: "stale", soc: 60, loadW: null, battW: null, forecast: { full: null } });

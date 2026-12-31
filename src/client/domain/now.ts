@@ -1,6 +1,7 @@
 /* What the Now screen says, derived from the live status. */
 import { getBuildingStatus } from "../../shared/buildingStatus";
 import { NO_FORECAST, type Forecast, type Status } from "../../shared/contract";
+import { batteryPower } from "./energy";
 
 /** Colour family of the state. Never the only signal: icons and words carry it too. */
 type Tone = "ok" | "batt" | "low" | "stale";
@@ -37,7 +38,7 @@ export function nowState(status: Status | null, now: number): NowState {
   const { freshness, observedAt, charge: soc, gridOn: measured } = getBuildingStatus(status?.reading ?? null, now);
   if (!status?.reading || freshness === "unavailable") return EMPTY;
   const {
-    reading: { usePower, gridPower: gridW, battPower: battW },
+    reading: { usePower, gridPower: gridW, battPower },
     grid,
     forecast,
     alarms,
@@ -46,6 +47,7 @@ export function nowState(status: Status | null, now: number): NowState {
   if (freshness === "stale") return { ...EMPTY, kind: "stale", soc, observedAt, gridOn: grid.on };
 
   const gridOn = measured ?? grid.on;
+  const loadW = usePower == null ? null : Math.max(0, usePower);
   const low = soc != null && soc < lowSoc;
   return {
     kind: "live",
@@ -55,9 +57,9 @@ export function nowState(status: Status | null, now: number): NowState {
     gridOn,
     // The stored "since" is of the stored state: it says nothing when the reading shows another.
     since: grid.on === gridOn ? grid.since : null,
-    loadW: usePower == null ? null : Math.max(0, usePower),
+    loadW,
     gridW,
-    battW,
+    battW: batteryPower(loadW, battPower, gridOn),
     forecast,
     alarms,
   };

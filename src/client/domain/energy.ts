@@ -26,13 +26,15 @@ interface Supply {
   battW: number;
 }
 
-/** Watts from the battery. Off mains it carries the whole load, whatever its own reading
- *  says: the inverter reads the two at slightly different moments, and they part by
- *  kilowatts when a motor starts. Otherwise it gives what it discharges. */
-function fromBattery(useW: number, battW: number, on: boolean | null): number {
-  if (on === false) return useW;
-  return batteryFlow(battW) === "discharging" ? Math.min(useW, battW) : 0;
-}
+/** The battery's power (W, + discharge / − charge). Off mains it carries the whole load,
+ *  whatever its own reading says: the inverter reads the two at slightly different moments,
+ *  and they part by kilowatts when a motor starts. */
+export const batteryPower = <W extends number | null>(loadW: W, battW: W, on: boolean | null): W =>
+  on === false ? (loadW ?? battW) : battW;
+
+/** The part of the load the battery carries. On mains it gives what it discharges. */
+const fromBattery = (useW: number, battW: number, on: boolean | null): number =>
+  on === false || batteryFlow(battW) === "discharging" ? Math.min(useW, batteryPower(useW, battW, on)) : 0;
 
 /** Each sample with its sources. The grid state comes from the day's stretches, which
  *  change only at a sample, so an hour's bar always agrees with the outage behind it. */
