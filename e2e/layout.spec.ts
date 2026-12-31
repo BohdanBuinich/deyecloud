@@ -226,9 +226,10 @@ async function openNow(page: Page, locale: keyof typeof LOCALES = "uk", whileLoa
 for (const width of [320, 1280]) {
   test(`the first reading keeps the hero and power flow in place (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    // The address appears above them, so they are placed by the hero and not by the page.
     const positions = async () => {
-      const { hero, flow } = await cardPositions(page);
-      return { heroHeight: hero.height, flowOffset: flow.top - hero.top };
+      const { hero, flow } = await cardPositions(page, ".hero");
+      return { heroHeight: hero.height, flowOffset: flow.top };
     };
     let loading: Awaited<ReturnType<typeof positions>> | undefined;
     await openNow(page, "uk", async () => {
@@ -240,20 +241,22 @@ for (const width of [320, 1280]) {
   });
 }
 
-async function cardPositions(page: Page) {
-  return page.evaluate(async () => {
+/** The cards of the Now screen, placed from the top of the page or of `origin`. */
+async function cardPositions(page: Page, origin = "body") {
+  return page.evaluate(async (from) => {
     // Let the browser apply the render and any chart resize before measuring.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const position = (selector: string) => {
       const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
-      return { top: Math.round(top + scrollY), height: Math.round(height) };
+      return { top: Math.round(top - start), height: Math.round(height) };
     };
+    const start = document.querySelector(from)!.getBoundingClientRect().top;
     return {
       hero: position(".hero"),
       flow: position(".flow"),
       today: position(".layout-now > .col:last-child > .card"),
     };
-  });
+  }, origin);
 }
 
 for (const locale of ["uk", "en"] as const) {
