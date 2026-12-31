@@ -19,19 +19,21 @@ export function StackedBar({
   base,
   scale,
   energy,
+  selected,
 }: {
   x: number;
   w: number;
   base: number;
   scale: (v: number) => number;
   energy: Energy;
+  selected: boolean;
 }) {
   const g = energy.grid > VISIBLE,
     b = energy.batt > VISIBLE;
   const yg = scale(energy.grid),
     yt = scale(used(energy));
   return (
-    <>
+    <g className={`bar-group${selected ? " is-sel" : ""}`}>
       {b && <path className="bar" data-tone="batt" d={barPath(x, yt, w, yg - yt - (g ? 2 : 0))} />}
       {g &&
         (b ? (
@@ -39,6 +41,6 @@ export function StackedBar({
         ) : (
           <path className="bar" data-tone="ok" d={barPath(x, yg, w, base - yg)} />
         ))}
-    </>
+    </g>
   );
 }

@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
 import { MINUTE_MS, MINUTE_S } from "../../../shared/durations";
 import { getEvents } from "../../api/endpoints";
-import type { AlertItem } from "../../domain/alerts";
-import { dayOf, hhmm } from "../../domain/format";
+import { alarmTone, type AlertItem } from "../../domain/alerts";
+import { dayOf, hhmm, isoTime } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
@@ -103,7 +103,7 @@ export function LogTab({
         id: `active-${alarm.id}`,
         at: alarm.start,
         icon: "alert",
-        tone: fault ? "low" : "batt",
+        tone: alarmTone(fault),
         code: alarm.code,
         title: alarm.title,
         detail: msg("log.ongoingAlarm", { type: msg(fault ? "alarm.fault" : "alarm.warning") }),
@@ -160,7 +160,7 @@ export function LogTab({
                     </b>
                     <span>{detail}</span>
                   </span>
-                  <time className="num" dateTime={new Date(at * 1000).toISOString()}>
+                  <time className="num" dateTime={isoTime(at)}>
                     {hhmm(at)}
                   </time>
                 </li>

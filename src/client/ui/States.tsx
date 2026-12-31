@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { useI18n } from "../i18n/useI18n";
 import { Icon, type IconName } from "./Icon";
+import { Spinner } from "./Spinner";
 
 /** Tries again, and shows that it is trying until `retry` settles. */
 export function RetryButton({ label, retry }: { label?: string; retry: () => Promise<unknown> }) {
@@ -16,7 +17,7 @@ export function RetryButton({ label, retry }: { label?: string; retry: () => Pro
   // Not `disabled`: that would drop the focus.
   return (
     <button type="button" className="btn-link" aria-disabled={busy} onClick={press}>
-      {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" />}
+      {busy ? <Spinner /> : <Icon name="refresh" />}
       {label ?? msg("common.retry")}
     </button>
   );

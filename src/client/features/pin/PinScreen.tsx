@@ -8,6 +8,7 @@ import { postLogin } from "../../api/endpoints";
 import { useI18n } from "../../i18n/useI18n";
 import type { MessageId } from "../../i18n/catalog";
 import { Icon } from "../../ui/Icon";
+import { Spinner } from "../../ui/Spinner";
 import { useCountdown } from "../../hooks/useCountdown";
 
 const { min: MIN, max: MAX } = PIN_LENGTH;
@@ -117,7 +118,7 @@ export function PinScreen({ onTry, onDone }: { onTry: () => void; onDone: () => 
           data-state={wait ? "locked" : busy ? "busy" : error ? "error" : "idle"}
           role="status"
         >
-          {busy && <span className="spinner" aria-hidden="true" />}
+          {busy && <Spinner />}
           {message}
         </p>
       </form>

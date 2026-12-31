@@ -1,3 +1,4 @@
+import { alarmTone } from "../../domain/alerts";
 import { useI18n } from "../../i18n/useI18n";
 
 const SECTIONS = ["overview", "phases", "battery", "trends", "log"] as const;
@@ -7,13 +8,13 @@ export function InverterNavigation({
   section,
   select,
   alertCount,
-  hasFault,
+  fault,
   panelId,
 }: {
   section: InverterSection;
   select: (section: InverterSection) => void;
   alertCount: number;
-  hasFault: boolean;
+  fault: boolean;
   panelId: string;
 }) {
   const { t: msg } = useI18n();
@@ -33,7 +34,7 @@ export function InverterNavigation({
             {msg(`common.${id}`)}
             {alerts > 0 && (
               <>
-                <span className="segmented-count" data-tone={hasFault ? "low" : "batt"} aria-hidden="true">
+                <span className="segmented-count" data-tone={alarmTone(fault)} aria-hidden="true">
                   {alerts}
                 </span>
                 <span className="sr">

@@ -16,6 +16,9 @@ export interface AlertItem {
   detail?: string;
 }
 
+/** The colour of alarms: a fault among them, or warnings only. */
+export const alarmTone = (fault: boolean) => (fault ? "low" : "batt");
+export const hasFault = (alerts: AlertItem[]) => alerts.some(({ sev }) => sev === "fault");
 export const isActiveAlert = ({ sev }: AlertItem) => sev === "fault" || sev === "warn";
 
 function fromDeye(a: DeyeAlert, sev: Severity, locale: AppLocale): AlertItem {

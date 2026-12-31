@@ -1,6 +1,7 @@
 /* The three screens. One element: a bottom tab bar on phones, a segmented control in the
    bar on wide screens (CSS decides). */
 import { TABS, type Tab } from "../../app/router";
+import { alarmTone } from "../../domain/alerts";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { role } from "../../state/session";
@@ -16,7 +17,7 @@ function InverterBadge({ operator, state }: { operator: boolean; state: NowState
     );
   if (state.kind !== "live" || !state.alarms.count) return null;
   return (
-    <span className="nav-badge" data-tone={state.alarms.fault ? "low" : "batt"}>
+    <span className="nav-badge" data-tone={alarmTone(state.alarms.fault)}>
       {state.alarms.count}
     </span>
   );

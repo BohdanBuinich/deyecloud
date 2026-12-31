@@ -106,9 +106,6 @@ const ICONS = {
       <rect x="15.6" y="8.6" width="3.2" height="8.9" rx="1" />
     </>
   ),
-  phases: (
-    <path d="M3 6.5c1.5-2.6 3-2.6 4.5 0s3 2.6 4.5 0 3-2.6 4.5 0 3 2.6 4.5 0M3 12c1.5-2.6 3-2.6 4.5 0s3 2.6 4.5 0 3-2.6 4.5 0 3 2.6 4.5 0M3 17.5c1.5-2.6 3-2.6 4.5 0s3 2.6 4.5 0 3-2.6 4.5 0 3 2.6 4.5 0" />
-  ),
   check: <path d="m5.2 12.6 4.2 4.2L18.8 7.4" />,
   chevL: <path d="m14.5 6-6 6 6 6" />,
   chevR: <path d="m9.5 6 6 6-6 6" />,
@@ -178,11 +175,6 @@ const ICONS = {
   ),
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   arrowR: <path d="M5 12h14M13 6l6 6-6 6" />,
-  code: (
-    <>
-      <path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" />
-    </>
-  ),
 } satisfies Record<string, ComponentChildren>;
 export type IconName = keyof typeof ICONS;
 

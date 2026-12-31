@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "preact/hooks";
 import { MINUTE_MS } from "../../../shared/durations";
 import { getBatteryHealth, getDevice } from "../../api/endpoints";
-import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
+import { activeAlerts, endedAlerts, hasFault, isActiveAlert } from "../../domain/alerts";
 import { readInverter, reporting } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
@@ -106,7 +106,7 @@ export function InverterScreen({ now }: { now: number }) {
         select={selectSection}
         panelId={panelId}
         alertCount={currentAlerts.filter(isActiveAlert).length}
-        hasFault={currentAlerts.some((alert) => alert.sev === "fault")}
+        fault={hasFault(currentAlerts)}
       />
       <section id={panelId} className="inverter-panel" aria-labelledby={`${panelId}-${section}`}>
         <div

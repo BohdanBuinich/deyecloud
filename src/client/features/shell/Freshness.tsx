@@ -5,6 +5,7 @@ import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { station } from "../../live/station";
 import { Icon } from "../../ui/Icon";
+import { Spinner } from "../../ui/Spinner";
 import { toast } from "../../ui/Toast";
 
 const RESULT = { new: "app.refreshed", same: "app.noNewReadings", failed: "app.offlineToast" } as const;
@@ -50,13 +51,7 @@ export function Freshness({ state, now, offline }: { state: NowState; now: numbe
         onClick={() => void refresh()}
       >
         <span className="fresh-mark" aria-hidden="true">
-          {refreshing ? (
-            <span className="spinner" />
-          ) : offline ? (
-            <Icon name="offline" />
-          ) : (
-            <span className="fresh-dot" />
-          )}
+          {refreshing ? <Spinner /> : offline ? <Icon name="offline" /> : <span className="fresh-dot" />}
         </span>
         <span className="fresh-text" data-width-label={justNow}>
           <span>

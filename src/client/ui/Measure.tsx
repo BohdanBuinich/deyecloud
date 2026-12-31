@@ -165,9 +165,10 @@ export function Tile({
   );
 }
 
-/** A charge change in percent points: green arrow up, red arrow down. */
-export function Delta({ n }: { n: number }) {
+/** How the charge moved, in percent points: green arrow up, red arrow down. */
+export function ChargeChange({ from, to }: { from: number | null; to: number }) {
   const { t: msg } = useI18n();
+  const n = Math.round(to) - Math.round(from ?? to);
   if (!n) return null;
   const up = n > 0;
   return (

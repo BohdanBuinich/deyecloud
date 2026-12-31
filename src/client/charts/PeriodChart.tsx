@@ -56,7 +56,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
         }
       : null,
   );
-  const initial = slots.reduce((a, o, i) => (o ? i : a), 0);
+  const initial = slots.findLastIndex((s) => s != null);
 
   if (!real.length)
     return (
@@ -96,9 +96,15 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
             {items.map(
               (o, i) =>
                 hasEnergy(o) && (
-                  <g key={i} className={`bar-group${i === sel ? " is-sel" : ""}`}>
-                    <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} energy={o.energy} />
-                  </g>
+                  <StackedBar
+                    key={i}
+                    x={cx(i) - bw / 2}
+                    w={bw}
+                    base={base}
+                    scale={y}
+                    energy={o.energy}
+                    selected={i === sel}
+                  />
                 ),
             )}
             {avg != null && (

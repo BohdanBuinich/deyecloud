@@ -6,7 +6,7 @@ import { batteryShare, NO_ENERGY, used } from "../../domain/energy";
 import { endTime, hhmm, NO_VALUE, valueText, withUnit } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import { Delta, Duration, KeyValues, Pill, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";
+import { ChargeChange, Duration, KeyValues, Pill, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";
 import { Empty } from "../../ui/States";
 
 export function DayTiles({ day, now }: { day: DayModel; now: number }) {
@@ -108,7 +108,7 @@ export function OutageList({ day: { from, to, outages, knownMinutes: known }, no
                 <span>
                   {msg("day.chargePrefix")}
                   <b className="num">{Math.round(o.socTo)}%</b>
-                  <Delta n={Math.round(o.socTo) - Math.round(o.socFrom ?? o.socTo)} />
+                  <ChargeChange from={o.socFrom} to={o.socTo} />
                 </span>
               )}
               <span>

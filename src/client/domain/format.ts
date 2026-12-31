@@ -116,6 +116,8 @@ export const share = (value: number | null | undefined, max: number | null | und
 
 /** Clock time at the station: "16:10". */
 export const hhmm = (ts: number) => siteParts(ts, TZ).time.slice(0, 5);
+/** For a <time> element. */
+export const isoTime = (ts: number) => new Date(ts * 1000).toISOString();
 /** The end of a stretch: midnight closes its day. */
 export const endTime = (ts: number, dayEnd: number) => (ts >= dayEnd ? "24:00" : hhmm(ts));
 /** The station gives times once per reading; the page counts down to them in between. */

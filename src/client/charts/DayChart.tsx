@@ -76,7 +76,7 @@ export function DayChart({
           dotY: o.socTo != null ? ySoc(o.socTo) : null,
         },
   );
-  const lastIdx = slots.reduce((a, s, i) => (s ? i : a), -1);
+  const lastIdx = slots.findLastIndex((s) => s != null);
   // Default to the last full hour; the running hour only once it is half done.
   const running = lastIdx >= 0 && model.hours[lastIdx].to > now;
   const initial = running && lastIdx > 0 && now - model.hours[lastIdx].from < HOUR_S / 2 ? lastIdx - 1 : lastIdx;
@@ -175,9 +175,15 @@ export function DayChart({
               <circle key={x} className="soc-point" cx={x} cy={y} r="1.5" />
             ))}
             {past.map((o) => (
-              <g key={o.h} className={`bar-group${o.h === sel ? " is-sel" : ""}`}>
-                <StackedBar x={x0 + o.h * slot + (slot - bw) / 2} w={bw} base={base} scale={yUse} energy={o.energy} />
-              </g>
+              <StackedBar
+                key={o.h}
+                x={x0 + o.h * slot + (slot - bw) / 2}
+                w={bw}
+                base={base}
+                scale={yUse}
+                energy={o.energy}
+                selected={o.h === sel}
+              />
             ))}
             {nowX != null &&
               areas.map(([y1, y2]) => <line key={y1} className="now-line" x1={nowX} x2={nowX} y1={y1} y2={y2} />)}

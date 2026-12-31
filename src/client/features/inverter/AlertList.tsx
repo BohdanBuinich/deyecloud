@@ -1,6 +1,6 @@
 /* Inverter alerts: the overview card and one expandable row. */
 import { MINUTE_S } from "../../../shared/durations";
-import { isActiveAlert, type AlertItem } from "../../domain/alerts";
+import { alarmTone, hasFault, isActiveAlert, type AlertItem } from "../../domain/alerts";
 import { dayOf } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
@@ -8,7 +8,7 @@ import { Icon } from "../../ui/Icon";
 import { Empty } from "../../ui/States";
 
 const SEVERITY = { fault: "alarm.fault", warn: "alarm.warning", done: "alarm.ended" } as const;
-const TONE = { fault: "low", warn: "batt", info: "accent", done: "stale" } as const;
+const TONE = { fault: alarmTone(true), warn: alarmTone(false), info: "accent", done: "stale" } as const;
 
 function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean }) {
   const {
@@ -68,10 +68,9 @@ export function AlertsCard({
   openLog: () => void;
 }) {
   const { t: msg } = useI18n();
-  const faults = alerts.some((a) => a.sev === "fault");
   const active = alerts.filter(isActiveAlert).length;
   const count = active > 0 && (
-    <span className="count" data-tone={faults ? "low" : "batt"}>
+    <span className="count" data-tone={alarmTone(hasFault(alerts))}>
       {msg("alarm.activeCount", { count: active })}
     </span>
   );

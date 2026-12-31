@@ -6,7 +6,7 @@ import { NO_VALUE, withUnit } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { batteryIcon } from "../ui/battery";
 import { Icon } from "../ui/Icon";
-import { Delta, Pill, SplitBar, Unit } from "../ui/Measure";
+import { ChargeChange, Pill, SplitBar, Unit } from "../ui/Measure";
 
 /** Selected slot: its time, total use, the grid / battery split. */
 export function EnergyReadout({
@@ -62,7 +62,7 @@ export function SocPill({ from, to }: { from: number | null; to: number | null }
   return (
     <Pill icon={batteryIcon(to)}>
       <b className="num">{Math.round(to)}%</b>
-      <Delta n={Math.round(to) - Math.round(from ?? to)} />
+      <ChargeChange from={from} to={to} />
     </Pill>
   );
 }

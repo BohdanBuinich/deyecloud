@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
 import type { TrendSeries } from "../../shared/contract";
 import { PHASES, type PhaseName } from "../../shared/measures";
-import { dayOf, hhmm, NO_VALUE } from "../domain/format";
+import { dayOf, hhmm, isoTime, NO_VALUE } from "../domain/format";
 import { trendTimeline, type TrendWindow } from "../domain/trends";
 import { useI18n } from "../i18n/useI18n";
 import { Pill, Unit } from "../ui/Measure";
@@ -62,7 +62,7 @@ function TrendReadout({
   return (
     <div className="trend-readout">
       <div className="readout-top">
-        <time className="readout-title num" dateTime={new Date(time * 1000).toISOString()}>
+        <time className="readout-title num" dateTime={isoTime(time)}>
           {when}
         </time>
         {badge}

@@ -1,6 +1,6 @@
 /* Recorded days, months and years. The period on screen stays until the chosen one is ready. */
 import { useMemo, useState } from "preact/hooks";
-import { getDay, getMonth, getSettings, getYear } from "../../api/endpoints";
+import { getDay, getMonth, getYear } from "../../api/endpoints";
 import { PERIODS, type Day, type Period } from "../../../shared/contract";
 import { MINUTE_MS } from "../../../shared/durations";
 import { dayOf } from "../../domain/format";
@@ -10,6 +10,7 @@ import { role } from "../../state/session";
 import { Segmented, Stepper } from "../../ui/Controls";
 import { useOutgoing } from "../../hooks/useOutgoing";
 import { useLoad } from "../../hooks/useLoad";
+import { useSettings } from "../../hooks/useSettings";
 import { PeriodPlaceholder } from "../../ui/Placeholder";
 import { FailedCard } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";
@@ -36,7 +37,7 @@ export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day
     format: { dayLabelWeek, monthLabel },
   } = useI18n();
   // The tariff is an operator setting: residents see no cost.
-  const { data: settings } = useLoad("settings", role.value === "operator" ? getSettings : null);
+  const { data: settings } = useSettings(role.value === "operator");
   const [period, setPeriod] = useState<Period>("day");
   // A null selection follows the station calendar across midnight.
   const [selectedDate, setSelectedDate] = useState<string | null>(null);

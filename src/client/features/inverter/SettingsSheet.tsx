@@ -2,15 +2,16 @@
 import { useState } from "preact/hooks";
 import * as v from "valibot";
 import { DEFAULT_CUTOFF_SOC, Settings } from "../../../shared/contract";
-import { getSettings, saveSettings } from "../../api/endpoints";
+import { saveSettings } from "../../api/endpoints";
 import { ApiError } from "../../api/http";
 import type { MessageId } from "../../i18n/catalog";
 import { useI18n } from "../../i18n/useI18n";
-import { useLoad } from "../../hooks/useLoad";
+import { SETTINGS_KEY, useSettings } from "../../hooks/useSettings";
 import { screenCache } from "../../state/loaded";
 import { Icon } from "../../ui/Icon";
 import { Sheet } from "../../ui/Sheet";
 import { RowsPlaceholder } from "../../ui/Placeholder";
+import { Spinner } from "../../ui/Spinner";
 import { Failed } from "../../ui/States";
 import { toast } from "../../ui/Toast";
 
@@ -73,7 +74,7 @@ interface SettingsActions {
 
 export function SettingsSheet(props: SettingsActions) {
   const { t: msg } = useI18n();
-  const { data, failed, loading, reload } = useLoad("settings", getSettings);
+  const { data, failed, loading, reload } = useSettings();
   return (
     <Sheet title={msg("common.settings")} onClose={props.onClose}>
       {/* The form is filled once, so it waits for the current values. */}
@@ -114,7 +115,7 @@ function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { ini
     try {
       const saved = await saveSettings(checked.output);
       if (cache !== screenCache()) return;
-      cache.keep("settings", saved);
+      cache.keep(SETTINGS_KEY, saved);
       toast("settings.saved");
       onClose();
     } catch (error) {
@@ -193,7 +194,7 @@ function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { ini
         <button type="submit" className="btn" disabled={!dirty || saving}>
           {saving ? (
             <>
-              <span className="spinner" aria-hidden="true" />
+              <Spinner />
               {msg("settings.saving")}
             </>
           ) : (
