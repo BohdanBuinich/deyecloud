@@ -2,7 +2,7 @@
 import { Hono } from "hono";
 import * as v from "valibot";
 import { API } from "../../../shared/api";
-import { Settings, type GridEvents } from "../../../shared/contract";
+import { LOG_DAYS, Settings, type GridEvents } from "../../../shared/contract";
 import { DAY_S } from "../../../shared/durations";
 import { readDevice } from "../device/snapshot";
 import { DEVICE_RETENTION_DAYS, readTrends } from "../device/trends";
@@ -12,7 +12,6 @@ import { readSettings, saveSettings } from "../settings";
 import type { ApiContext, ApiEnv } from "./context";
 import { json, query, whole } from "./validate";
 
-const EventsQuery = v.object({ days: whole(1, 14) });
 const TrendsQuery = v.object({
   sn: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{1,64}$/, "must be a device serial")),
   days: whole(1, DEVICE_RETENTION_DAYS),
@@ -33,10 +32,9 @@ export function operatorRoutes({ sql, now, changed, operator }: ApiContext) {
       return c.json(readTrends(sql, sn, keys, days, now()));
     })
 
-    .get(API.events, operator, query(EventsQuery), (c) => {
-      const { days } = c.req.valid("query");
-      return c.json({ days, events: gridEvents(sql, now() - days * DAY_S) } satisfies GridEvents);
-    })
+    .get(API.events, operator, (c) =>
+      c.json({ days: LOG_DAYS, events: gridEvents(sql, now() - LOG_DAYS * DAY_S) } satisfies GridEvents),
+    )
 
     .get(API.batteryHealth, operator, (c) => c.json(readLearned(sql).health))
 

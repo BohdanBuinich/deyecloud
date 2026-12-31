@@ -41,6 +41,6 @@ export const getDevice = () => get<DeviceSnapshot | null>(API.device);
 export const getDeviceHistory = (sn: string, days: number, keys: string[]) =>
   get<DeviceHistory>(`${API.deviceHistory}?${new URLSearchParams({ sn, days: String(days), keys: keys.join(",") })}`);
 export const getBatteryHealth = () => get<BatteryHealth | null>(API.batteryHealth);
-export const getEvents = (days: number) => get<GridEvents>(`${API.events}?days=${days}`);
+export const getEvents = () => get<GridEvents>(API.events);
 export const getSettings = () => get<Settings>(API.settings);
 export const saveSettings = (settings: Settings) => post<Settings>(API.settings, settings);
