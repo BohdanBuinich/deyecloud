@@ -155,14 +155,19 @@ describe("collection problems", () => {
 });
 
 describe("deliverAlerts", () => {
-  it("honours rate-limit retries and a changed recipient list", async () => {
+  /** A low-charge alert is queued, and Telegram refuses the first try. */
+  function refusedOnce(error: TelegramError) {
     const { sql, tick, outbox } = fixture();
     tick(0, { soc: 75 });
     tick(300, { soc: 16 });
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const send = vi.fn<TelegramCall>(async () => true);
-    send.mockRejectedValueOnce(new TelegramError(429, "rate limit", 360));
-    const call = send as unknown as TelegramCall;
+    send.mockRejectedValueOnce(error);
+    return { sql, outbox, send, call: send as unknown as TelegramCall };
+  }
+
+  it("honours rate-limit retries and a changed recipient list", async () => {
+    const { sql, outbox, send, call } = refusedOnce(new TelegramError(429, "rate limit", 360));
     await deliverAlerts(sql, call, ["101"], NOW + 300);
     expect(send).toHaveBeenCalledExactlyOnceWith("sendMessage", {
       chat_id: "101",
@@ -181,13 +186,7 @@ describe("deliverAlerts", () => {
   });
 
   it("skips expired deliveries and stops retrying a blocked bot", async () => {
-    const { sql, tick, outbox } = fixture();
-    tick(0, { soc: 75 });
-    tick(300, { soc: 16 });
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const send = vi.fn<TelegramCall>(async () => true);
-    send.mockRejectedValueOnce(new TelegramError(403, "blocked", 0));
-    const call = send as unknown as TelegramCall;
+    const { sql, outbox, send, call } = refusedOnce(new TelegramError(403, "blocked", 0));
     await deliverAlerts(sql, call, ["101"], NOW + 300);
     await deliverAlerts(sql, call, ["101"], NOW + 600);
     await deliverAlerts(sql, call, TO, NOW + 300 + 7201);

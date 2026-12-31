@@ -66,6 +66,13 @@ export function station(now = NOW): Sql {
   return sql;
 }
 
+/** Three samples a minute apart, the middle one without mains. */
+export const minuteOutage = (from: number) => [
+  sampleOnMains(from),
+  sampleOnMains(from + 60, 0),
+  sampleOnMains(from + 120),
+];
+
 /** A stored sample of a building on mains; `volts` 0 is an outage, null an unknown voltage. */
 export const sampleOnMains = (ts: number, volts: number | null = 230) => ({
   ts,

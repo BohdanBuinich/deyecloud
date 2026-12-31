@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampleOnMains as sample, station as freshStation } from "../../../../test/support/sql";
+import { minuteOutage, station as freshStation } from "../../../../test/support/sql";
 import { KYIV, dayBounds } from "../../../shared/siteTime";
 import { dayGrid } from "../grid/spans";
 import { purge } from "./purge";
@@ -10,13 +10,7 @@ const [DAY_START] = dayBounds("2026-12-10", KYIV);
 describe("purge", () => {
   it("counts in a dry run and deletes with grid state rebuilt when confirmed", () => {
     const sql = freshStation();
-    importRows(
-      sql,
-      "samples",
-      [sample(DAY_START), sample(DAY_START + 60, 0), sample(DAY_START + 120)],
-      KYIV,
-      DAY_START + 150,
-    );
+    importRows(sql, "samples", minuteOutage(DAY_START), KYIV, DAY_START + 150);
     expect(purge(sql, DAY_START + 30, DAY_START + 90, KYIV, DAY_START + 150, { confirm: false })).toMatchObject({
       dryRun: true,
       samples: 1,

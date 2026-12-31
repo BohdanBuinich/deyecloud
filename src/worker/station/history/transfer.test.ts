@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at } from "../../../../test/support/readings";
-import { sampleOnMains as sample, station as freshStation } from "../../../../test/support/sql";
+import { minuteOutage, sampleOnMains as sample, station as freshStation } from "../../../../test/support/sql";
 import { TABLES } from "../../../shared/contract/backup";
 import { KYIV, dayBounds } from "../../../shared/siteTime";
 import { dayGrid } from "../grid/spans";
@@ -77,13 +77,7 @@ describe("export and import", () => {
 
   it("rebuilds grid state from imported samples", () => {
     const sql = freshStation();
-    importRows(
-      sql,
-      "samples",
-      [sample(DAY_START), sample(DAY_START + 60, 0), sample(DAY_START + 120)],
-      KYIV,
-      DAY_START + 150,
-    );
+    importRows(sql, "samples", minuteOutage(DAY_START), KYIV, DAY_START + 150);
     expect(dayGrid(sql, "2026-12-10", KYIV)).toEqual([
       { from: DAY_START, to: DAY_START + 60, on: true },
       { from: DAY_START + 60, to: DAY_START + 120, on: false },
