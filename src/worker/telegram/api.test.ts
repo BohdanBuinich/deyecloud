@@ -12,7 +12,11 @@ describe("telegram", () => {
   });
 
   it("throws the error code, description and retry interval", async () => {
-    const f = (async () => Response.json({ ok: false, error_code: 429, description: "Too Many Requests", parameters: { retry_after: 7 } }, { status: 429 })) as typeof fetch;
+    const f = (async () =>
+      Response.json(
+        { ok: false, error_code: 429, description: "Too Many Requests", parameters: { retry_after: 7 } },
+        { status: 429 },
+      )) as typeof fetch;
     const error = await telegram("1:T", f)("sendMessage", {}).catch((e) => e);
     expect(error).toBeInstanceOf(TelegramError);
     expect(error).toMatchObject({ code: 429, description: "Too Many Requests", retryAfter: 7 });

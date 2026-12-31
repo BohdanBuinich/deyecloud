@@ -10,7 +10,7 @@ const MAX_DEYE_CUTOFF = 60;
 /** The energy the BMS rates its pack at (kWh): amp-hours at the nominal voltage. */
 export function ratedEnergy(inverter: Pick<DeviceSnapshot, "dataList"> | null): number | null {
   const read = readMeasures(inverter?.dataList ?? []);
-  const kwh = (read("BatteryRatedCapacity") ?? 0) * (read("BMSChargeVoltage") ?? 0) * NOMINAL_PER_CHARGE_V / 1000;
+  const kwh = ((read("BatteryRatedCapacity") ?? 0) * (read("BMSChargeVoltage") ?? 0) * NOMINAL_PER_CHARGE_V) / 1000;
   return kwh > 0 ? Math.round(kwh * 10) / 10 : null;
 }
 

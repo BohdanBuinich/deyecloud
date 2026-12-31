@@ -13,4 +13,7 @@ export type Problem =
 
 export type ProblemKind = Problem["kind"];
 
-export interface Ping { ok: boolean; problems: ProblemKind[] }
+export interface Ping {
+  ok: boolean;
+  problems: ProblemKind[];
+}

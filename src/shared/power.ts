@@ -28,7 +28,11 @@ export const batteryFlow = (watts: number): BatteryFlow =>
   watts > FLOW_W ? "discharging" : watts < -FLOW_W ? "charging" : "idle";
 
 /** Is mains present at this sample? null = the sample cannot tell. */
-export function gridOn({ grid_v, grid_power, batt_power }: Pick<Sample, "grid_v" | "grid_power" | "batt_power">): boolean | null {
+export function gridOn({
+  grid_v,
+  grid_power,
+  batt_power,
+}: Pick<Sample, "grid_v" | "grid_power" | "batt_power">): boolean | null {
   if (grid_v != null) return grid_v >= GRID_ON_V;
   // Without a voltage: importing means mains is there, and so does charging (there is no
   // solar here); the battery carrying the house with nothing from the grid means it is not.
@@ -38,7 +42,11 @@ export function gridOn({ grid_v, grid_power, batt_power }: Pick<Sample, "grid_v"
 }
 
 /** A stretch of one grid state; null = unknown. */
-export interface Span { from: number; to: number; on: boolean | null }
+export interface Span {
+  from: number;
+  to: number;
+  on: boolean | null;
+}
 
 /** When the sample at `i` stops standing for the building's state. */
 export const sampleEnd = (samples: readonly Pick<Sample, "ts">[], i: number, until?: number): number => {
@@ -68,12 +76,17 @@ export function spans(samples: readonly Sample[], until: number): Span[] {
   return out;
 }
 
+/** Seconds of a span inside the half-open interval [from, to). */
+export const overlapSeconds = (span: Pick<Span, "from" | "to">, from: number, to: number) =>
+  Math.max(0, Math.min(span.to, to) - Math.max(span.from, from));
+
 /** Minutes without mains inside [from, to), and how many minutes the state is known for. */
 export function gridMinutes(stretches: readonly Span[], from: number, to: number): { out: number; known: number } {
-  let out = 0, known = 0;
+  let out = 0,
+    known = 0;
   for (const s of stretches) {
-    const seconds = Math.max(0, Math.min(s.to, to) - Math.max(s.from, from));
     if (s.on == null) continue;
+    const seconds = overlapSeconds(s, from, to);
     known += seconds;
     if (!s.on) out += seconds;
   }
@@ -82,10 +95,10 @@ export function gridMinutes(stretches: readonly Span[], from: number, to: number
 
 /** Battery charge at time `t`: linear between the samples around it, null across a gap. */
 export function socAt(samples: readonly Sample[], t: number): number | null {
-  const known = samples.filter((s): s is Sample & { soc: number } => s.soc != null);
-  const before = known.findLast((s) => s.ts <= t), after = known.find((s) => s.ts > t);
-  if (before && after && after.ts - before.ts <= 2 * SAMPLE_SPAN_S) {
-    return before.soc + (after.soc - before.soc) * (t - before.ts) / (after.ts - before.ts);
+  const before = samples.findLast((s) => s.soc != null && s.ts <= t);
+  const after = samples.find((s) => s.soc != null && s.ts > t);
+  if (before?.soc != null && after?.soc != null && after.ts - before.ts <= 2 * SAMPLE_SPAN_S) {
+    return before.soc + ((after.soc - before.soc) * (t - before.ts)) / (after.ts - before.ts);
   }
   if (before && t - before.ts <= SAMPLE_SPAN_S) return before.soc;
   if (after && after.ts - t <= SAMPLE_SPAN_S) return after.soc;

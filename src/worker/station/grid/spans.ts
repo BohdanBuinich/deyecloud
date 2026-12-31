@@ -18,7 +18,11 @@ import { replaceGridMinutes } from "../storage/daily";
 import { SAMPLE_COLUMNS } from "../storage/samples";
 import type { Sql } from "../storage/sql";
 
-interface Row { start: number; end: number; on_grid: number }
+interface Row {
+  start: number;
+  end: number;
+  on_grid: number;
+}
 
 /** SQL form of "gridOn() is not null". */
 const DECISIVE = `(grid_v IS NOT NULL OR ABS(grid_power) > ${FLOW_W} OR batt_power > ${FLOW_W} OR batt_power < -${FLOW_W})`;
@@ -42,7 +46,10 @@ export const newestSpans = (sql: Sql, limit: number): GridSpan[] =>
  *  Returns the station days whose outage minutes it recomputed. */
 export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string): string[] {
   return sql.tx(() => {
-    const anchor = sql.one<{ ts: number }>(`SELECT ts FROM samples WHERE ts < ? AND ${DECISIVE} ORDER BY ts DESC LIMIT 1`, fromTs);
+    const anchor = sql.one<{ ts: number }>(
+      `SELECT ts FROM samples WHERE ts < ? AND ${DECISIVE} ORDER BY ts DESC LIMIT 1`,
+      fromTs,
+    );
     const cut = anchor?.ts ?? fromTs;
     const rows = sql.all<Sample>(`SELECT ${SAMPLE_COLUMNS} FROM samples WHERE ts >= ? ORDER BY ts`, cut);
     const fresh: GridSpan[] = spans(rows, now).filter((s): s is GridSpan => s.on != null);
@@ -51,12 +58,17 @@ export function replayGrid(sql: Sql, fromTs: number, now: number, zone: string):
     const before = anchor && sql.one<Row>("SELECT * FROM grid_spans WHERE start < ? ORDER BY start DESC LIMIT 1", cut);
     const covering = before && before.end >= cut ? before : null;
     if (covering) {
-      if (fresh[0]?.from === cut && fresh[0].on === (covering.on_grid === 1)) { fresh[0].from = covering.start; deleteFrom = covering.start; }
-      else sql.run("UPDATE grid_spans SET end = ? WHERE start = ?", cut, covering.start);
+      if (fresh[0]?.from === cut && fresh[0].on === (covering.on_grid === 1)) {
+        fresh[0].from = covering.start;
+        deleteFrom = covering.start;
+      } else sql.run("UPDATE grid_spans SET end = ? WHERE start = ?", cut, covering.start);
     }
-    const oldEnd = sql.one<{ end: number | null }>("SELECT MAX(end) AS end FROM grid_spans WHERE start >= ?", deleteFrom)?.end ?? cut;
+    const oldEnd =
+      sql.one<{ end: number | null }>("SELECT MAX(end) AS end FROM grid_spans WHERE start >= ?", deleteFrom)?.end ??
+      cut;
     sql.run("DELETE FROM grid_spans WHERE start >= ?", deleteFrom);
-    for (const s of fresh) sql.run("INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)", s.from, s.to, s.on ? 1 : 0);
+    for (const s of fresh)
+      sql.run("INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)", s.from, s.to, s.on ? 1 : 0);
 
     const last = Math.max(oldEnd, fresh[fresh.length - 1]?.to ?? cut);
     const days = daysBetween(dayAt(cut, zone), addDays(dayAt(Math.max(last - 1, cut), zone), 1));
@@ -73,8 +85,10 @@ function rollUp(sql: Sql, day: string, zone: string) {
 }
 
 function clipped(sql: Sql, from: number, to: number): GridSpan[] {
-  return sql.all<Row>(`SELECT * FROM grid_spans WHERE ${REACHING} AND start < ? ORDER BY start`, from, from, from, to)
-    .map(toSpan).map((s) => ({ ...s, from: Math.max(s.from, from), to: Math.min(s.to, to) }));
+  return sql
+    .all<Row>(`SELECT * FROM grid_spans WHERE ${REACHING} AND start < ? ORDER BY start`, from, from, from, to)
+    .map(toSpan)
+    .map((s) => ({ ...s, from: Math.max(s.from, from), to: Math.min(s.to, to) }));
 }
 
 /** Known grid state inside a station day, clipped to it. */

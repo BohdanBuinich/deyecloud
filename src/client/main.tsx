@@ -7,7 +7,7 @@ import { installSplash } from "./app/splash";
 import { outdated } from "./app/version";
 import { installAppearance } from "./state/appearance";
 import { setRole } from "./state/session";
-import { station } from "./state/station";
+import { station } from "./live/station";
 import "./styles/index.css";
 
 installReporter();

@@ -13,7 +13,8 @@ export function niceAxis(top: number): { max: number; step: number } {
 /** The axis for values anywhere: at least `range` when there is one, else round limits a
  *  little outside the data, and never below 0 for values that are not. */
 export function valueRange(values: number[], range?: [number, number]): [number, number] {
-  const lowest = Math.min(...values), highest = Math.max(...values);
+  const lowest = Math.min(...values),
+    highest = Math.max(...values);
   if (range) return [Math.min(range[0], lowest), Math.max(range[1], highest)];
   const room = (highest - lowest) * 0.15 || 1;
   const { step } = niceAxis(highest - lowest + 2 * room);

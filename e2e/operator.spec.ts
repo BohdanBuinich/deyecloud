@@ -42,7 +42,12 @@ test("the settings dialog keeps focus, and closes by Escape and by its backdrop"
   await expect(dialog.getByRole("heading", { name: "Налаштування" })).toBeFocused();
   const view = page.viewportSize()!;
   // On a phone it is a sheet over the full width of the bottom edge, once it has slid in.
-  await expect.poll(async () => { const box = (await dialog.boundingBox())!; return Math.round(box.y + box.height); }).toBe(view.height);
+  await expect
+    .poll(async () => {
+      const box = (await dialog.boundingBox())!;
+      return Math.round(box.y + box.height);
+    })
+    .toBe(view.height);
   expect((await dialog.boundingBox())!.width).toBeCloseTo(view.width, 0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -84,11 +89,14 @@ test("the phase voltages stand in three equal cells that fill their tile", async
     // The text is measured, not its box: a box fills its cell wherever the text stands.
     const { row, cells } = await page.locator(".grid-voltages").evaluate((list) => {
       const edges = ({ left, right }: DOMRect) => ({ left, right });
-      return { row: edges(list.getBoundingClientRect()), cells: [...list.children].map((cell) => {
-        const text = document.createRange();
-        text.selectNodeContents(cell.querySelector(".value")!);
-        return { ...edges(cell.getBoundingClientRect()), text: edges(text.getBoundingClientRect()) };
-      }) };
+      return {
+        row: edges(list.getBoundingClientRect()),
+        cells: [...list.children].map((cell) => {
+          const text = document.createRange();
+          text.selectNodeContents(cell.querySelector(".value")!);
+          return { ...edges(cell.getBoundingClientRect()), text: edges(text.getBoundingClientRect()) };
+        }),
+      };
     });
     expect(cells).toHaveLength(3);
     expect(cells[0].left).toBeCloseTo(row.left, 0);

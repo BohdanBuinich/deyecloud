@@ -6,7 +6,8 @@ async function send31(address: string): Promise<number[]> {
   const statuses = [];
   for (let i = 0; i < 31; i++) {
     const res = await call("/api/_client", {
-      method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": address },
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": address },
       body: JSON.stringify({ build: "b1", events: [{ k: "first", t: 1 }] }),
     });
     statuses.push(res.status);

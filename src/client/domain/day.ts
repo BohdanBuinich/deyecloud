@@ -57,11 +57,16 @@ function wholeSpans(known: Day["grid"], lastSampleAt: number, until: number | nu
   return out;
 }
 
-export function dayModel({ points, grid }: Pick<Day, "points" | "grid">, { starts, end }: HourSlots, now: number): DayModel {
+export function dayModel(
+  { points, grid }: Pick<Day, "points" | "grid">,
+  { starts, end }: HourSlots,
+  now: number,
+): DayModel {
   const start = starts[0];
   const lastSampleAt = points.at(-1)?.ts ?? start;
   const ongoingUntil = points.length && now - lastSampleAt <= ONGOING_WITHIN_S ? Math.min(now, end) : null;
-  const spans = wholeSpans(grid, lastSampleAt, ongoingUntil), flows = supplies(points, spans);
+  const spans = wholeSpans(grid, lastSampleAt, ongoingUntil),
+    flows = supplies(points, spans);
   const socEnding = (at: number) => socAt(points, Math.min(at, lastSampleAt));
 
   const hours = starts.map((from, i): Hour => {
@@ -69,16 +74,32 @@ export function dayModel({ points, grid }: Pick<Day, "points" | "grid">, { start
     if (from >= now) return { from, to, future: true, known: false, energy: NO_ENERGY, socFrom: null, socTo: null };
     const until = Math.min(to, now);
     return {
-      from, to, future: false, known: gridMinutes(spans, from, until).known > 0,
-      energy: energyBetween(flows, from, until), socFrom: socAt(points, from), socTo: socEnding(until),
+      from,
+      to,
+      future: false,
+      known: gridMinutes(spans, from, until).known > 0,
+      energy: energyBetween(flows, from, until),
+      socFrom: socAt(points, from),
+      socTo: socEnding(until),
     };
   });
-  const outages = spans.filter((s) => s.on === false).map(({ from, to }): Outage => ({
-    from, to, minutes: Math.round((to - from) / 60), ongoing: ongoingUntil != null && to >= ongoingUntil,
-    socFrom: socAt(points, from), socTo: socEnding(to), energy: energyBetween(flows, from, to),
-  }));
+  const outages = spans
+    .filter((s) => s.on === false)
+    .map(({ from, to }): Outage => ({
+      from,
+      to,
+      minutes: Math.round((to - from) / 60),
+      ongoing: ongoingUntil != null && to >= ongoingUntil,
+      socFrom: socAt(points, from),
+      socTo: socEnding(to),
+      energy: energyBetween(flows, from, to),
+    }));
   return {
-    from: start, to: end, hours, spans, outages,
+    from: start,
+    to: end,
+    hours,
+    spans,
+    outages,
     energy: addUp(hours.map((h) => h.energy)),
     outageMinutes: outages.reduce((total, o) => total + o.minutes, 0),
     knownMinutes: gridMinutes(spans, start, Math.min(end, now)).known,

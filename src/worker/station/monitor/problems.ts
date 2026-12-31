@@ -28,9 +28,11 @@ export function problems(f: HealthFacts, now: number): Problem[] {
   const since = f.lastPollOk ?? f.startedAt;
   if (f.lastError != null && now - since > FAILING_AFTER_S) {
     const held = f.login.holdUntil != null && f.login.holdUntil > now;
-    out.push(held
-      ? { kind: "collection", since, cause: "login", detail: f.login.msg, until: f.login.holdUntil! }
-      : { kind: "collection", since, cause: "deye", detail: f.lastError });
+    out.push(
+      held
+        ? { kind: "collection", since, cause: "login", detail: f.login.msg, until: f.login.holdUntil! }
+        : { kind: "collection", since, cause: "deye", detail: f.lastError },
+    );
   }
   if (f.frozenSince != null) out.push({ kind: "frozen", since: f.frozenSince });
   const tried = Math.max(f.lastPollOk ?? 0, f.lastErrorAt ?? 0, f.startedAt);
@@ -39,9 +41,12 @@ export function problems(f: HealthFacts, now: number): Problem[] {
 }
 
 /** Reads the facts; `login` comes from the Deye client, which owns its hold. */
-export function readFacts(sql: Sql, login: HealthFacts["login"]): HealthFacts {
-  const h = sql.one<{ last_poll_ok: number | null; last_error: string | null; last_error_at: number | null; frozen_since: number | null }>(
-    "SELECT last_poll_ok, last_error, last_error_at, frozen_since FROM health")!;
-  const startedAt = sql.one<{ created_at: number }>("SELECT created_at FROM station")!.created_at;
-  return { startedAt, lastPollOk: h.last_poll_ok, lastError: h.last_error, lastErrorAt: h.last_error_at, frozenSince: h.frozen_since, login };
+export function readFacts(sql: Sql, login: HealthFacts["login"]) {
+  const facts = sql.one<Omit<HealthFacts, "login"> & { lastTrendAt: number | null }>(`
+    SELECT station.created_at AS startedAt, health.last_poll_ok AS lastPollOk,
+      health.last_error AS lastError, health.last_error_at AS lastErrorAt,
+      health.frozen_since AS frozenSince, health.last_trend_at AS lastTrendAt
+    FROM station CROSS JOIN health
+  `)!;
+  return { ...facts, login };
 }

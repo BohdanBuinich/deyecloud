@@ -7,7 +7,8 @@ export const uk = {
   "alarm.log": "Журнал за 7 днів",
   "alarm.logUnavailable": "Немає даних із журналу Deye.",
   "alarm.noneActive": "Активних сповіщень немає",
-  "alarm.recentCount": "За 7 днів: {count, plural, one {# завершене сповіщення} few {# завершені сповіщення} other {# завершених сповіщень}}",
+  "alarm.recentCount":
+    "За 7 днів: {count, plural, one {# завершене сповіщення} few {# завершені сповіщення} other {# завершених сповіщень}}",
   "alarm.showAll": "Усі сповіщення за 7 днів",
   "alarm.stale": "Немає свіжих даних від Deye.",
   "alarm.started": "з {time} · триває {duration}",
@@ -257,11 +258,13 @@ export const uk = {
   "period.chartA11y": "{label}. Стрілки — попередній або наступний",
   "period.cost": "З мережі {energy} кВт·год · ≈ {cost} за тарифом {rate}/кВт·год",
   "period.day": "День",
-  "period.dayCoverage": "{share}% виміряного часу · {count, plural, one {# день із відключеннями} few {# дні з відключеннями} other {# днів із відключеннями}}",
+  "period.dayCoverage":
+    "{share}% виміряного часу · {count, plural, one {# день із відключеннями} few {# дні з відключеннями} other {# днів із відключеннями}}",
   "period.dayOfMonth": "День місяця",
   "period.longestOutages": "Найдовші відключення",
   "period.month": "Місяць",
-  "period.monthCoverage": "{share}% виміряного часу · {count, plural, one {# місяць із відключеннями} few {# місяці з відключеннями} other {# місяців із відключеннями}}",
+  "period.monthCoverage":
+    "{share}% виміряного часу · {count, plural, one {# місяць із відключеннями} few {# місяці з відключеннями} other {# місяців із відключеннями}}",
   "period.monthOfYear": "Місяць року",
   "period.monthsWithOutages": "Місяці з найдовшими відключеннями",
   "period.next": "Наступний період",
@@ -295,7 +298,8 @@ export const uk = {
   "settings.check": "Перевірте значення",
   "settings.cutoff": "Вимкнення інвертора при",
   "settings.cutoffError": "Ціле число від 0 до 50",
-  "settings.cutoffHelp": "Заряд, на якому інвертор вимикає живлення; прогноз рахує до нього. Якщо Deye повідомляє своє значення, береться воно. Порожнє — 10%.",
+  "settings.cutoffHelp":
+    "Заряд, на якому інвертор вимикає живлення; прогноз рахує до нього. Якщо Deye повідомляє своє значення, береться воно. Порожнє — 10%.",
   "settings.loadFailed": "Не вдалося завантажити налаштування.",
   "settings.lowCharge": "Поріг низького заряду",
   "settings.lowChargeError": "Ціле число від 5 до 60",

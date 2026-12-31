@@ -6,7 +6,11 @@ import { PowerFlow } from "../features/now/PowerFlow";
 import { nowState } from "./now";
 
 const now = Date.parse("2026-12-19T15:00:00Z") / 1000;
-const base = (reading: Partial<NonNullable<Status["reading"]>> = {}, grid: Partial<Status["grid"]> = {}, forecast: Partial<Status["forecast"]> = {}): Status => ({
+const base = (
+  reading: Partial<NonNullable<Status["reading"]>> = {},
+  grid: Partial<Status["grid"]> = {},
+  forecast: Partial<Status["forecast"]> = {},
+): Status => ({
   reading: { observedAt: now - 120, soc: 60, battPower: 1500, usePower: 1500, gridPower: 0, gridV: 0, ...reading },
   grid: { on: false, since: now - 3600, ...grid },
   forecast: { ...NO_FORECAST, ...forecast },
@@ -24,7 +28,14 @@ describe("what the Now screen says", () => {
   it("on battery: tone, since, and the station's forecast", () => {
     const empty = { cutoffSoc: 10, from: now + 3 * 3600, to: now + 4 * 3600 };
     const s = nowState(base({}, {}, { empty }), now);
-    expect(s).toMatchObject({ kind: "live", tone: "batt", gridOn: false, since: now - 3600, forecast: { empty }, alarms: { count: 1, fault: true } });
+    expect(s).toMatchObject({
+      kind: "live",
+      tone: "batt",
+      gridOn: false,
+      since: now - 3600,
+      forecast: { empty },
+      alarms: { count: 1, fault: true },
+    });
   });
 
   it("turns red below the operator's threshold", () => {
@@ -45,7 +56,14 @@ describe("what the Now screen says", () => {
   });
 
   it("does not draw zero consumption or claim a grid supply without readings", () => {
-    const s = { ...nowState(base(), now), gridOn: null, gridW: null, battW: null, loadW: null, alarms: { count: 0, fault: false } };
+    const s = {
+      ...nowState(base(), now),
+      gridOn: null,
+      gridW: null,
+      battW: null,
+      loadW: null,
+      alarms: { count: 0, fault: false },
+    };
     const html = renderToStaticMarkup(createElement(PowerFlow, { s, contact: "ok" }));
     expect(html).toContain("Стан мережі невідомий");
     expect(html).not.toContain("0,0 кВт");

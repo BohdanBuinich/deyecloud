@@ -4,11 +4,10 @@
    while a collection awaits Deye, requests do run in between. */
 import { DurableObject } from "cloudflare:workers";
 import { PING, PONG } from "../../shared/contract";
-import { dayAt } from "../../shared/siteTime";
 import { Deye } from "../deye/client";
 import type { Env } from "../env";
 import { telegram } from "../telegram/api";
-import { Collector, type LiveOut } from "./collection/collector";
+import { Collector } from "./collection/collector";
 import { deyeConfig, stationId, stationZone } from "./config";
 import { LiveHub } from "./live/hub";
 import { StationView } from "./live/view";
@@ -35,31 +34,20 @@ export class Station extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
       migrate(this.sql, { id, zone }, now());
-      if (await ctx.storage.getAlarm() == null) await ctx.storage.setAlarm(Date.now() + 1000);
+      if ((await ctx.storage.getAlarm()) == null) await ctx.storage.setAlarm(Date.now() + 1000);
     });
     const view = new StationView(this.sql, env, zone);
     this.hub = new LiveHub(ctx, view, now);
-    const live: LiveOut = {
-      collected: (t, previousTs) => {
-        view.refresh(t);
-        const since = previousTs != null && dayAt(previousTs, zone) === dayAt(t, zone) ? previousTs : null;
-        this.hub.broadcast(view.sync(t, since));
-      },
-      dayChanged: (t) => {
-        view.refresh(t);
-        this.hub.broadcast(view.sync(t, null));
-      },
-      forecastChanged: (t) => {
-        view.refresh(t);
-        this.hub.broadcast(view.sync(t, null, false));
-      },
-    };
     this.deye = new Deye(deyeConfig(env), this.sql);
     const parts = {
-      sql: this.sql, env, zone, now, deye: this.deye,
+      sql: this.sql,
+      env,
+      zone,
+      now,
+      deye: this.deye,
       telegram: env.TELEGRAM_BUILDING_BOT_TOKEN ? telegram(env.TELEGRAM_BUILDING_BOT_TOKEN) : null,
     };
-    this.collector = new Collector({ ...parts, live });
+    this.collector = new Collector({ ...parts, live: this.hub });
     this.app = buildApp({ ...parts, view, hub: this.hub });
   }
 
@@ -68,18 +56,31 @@ export class Station extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    const before = this.sql.usage(), asked = this.deye.requests, started = Date.now();
+    const before = this.sql.usage(),
+      asked = this.deye.requests,
+      started = Date.now();
     const outcome = await this.collector.run((at) => void this.ctx.storage.setAlarm(at * 1000));
     const after = this.sql.usage();
     // One line per collection: what it found, requests to Deye against its monthly quota,
     // storage use against the Free plan's daily row limits, open pages, and wall time (Deye's latency, mostly).
-    console.log(JSON.stringify({ tick: { outcome, deyeRequests: this.deye.requests - asked, rowsRead: after.rowsRead - before.rowsRead, rowsWritten: after.rowsWritten - before.rowsWritten,
-      bytes: after.bytes, sockets: this.ctx.getWebSockets().length, ms: Date.now() - started } }));
+    console.log(
+      JSON.stringify({
+        tick: {
+          outcome,
+          deyeRequests: this.deye.requests - asked,
+          rowsRead: after.rowsRead - before.rowsRead,
+          rowsWritten: after.rowsWritten - before.rowsWritten,
+          bytes: after.bytes,
+          sockets: this.ctx.getWebSockets().length,
+          ms: Date.now() - started,
+        },
+      }),
+    );
   }
 
   /** The Worker's cron calls this; it restarts collection if the alarm was lost. */
   async ensureAlarm(): Promise<boolean> {
-    if (await this.ctx.storage.getAlarm() != null) return false;
+    if ((await this.ctx.storage.getAlarm()) != null) return false;
     await this.ctx.storage.setAlarm(Date.now() + 1000);
     return true;
   }
@@ -89,6 +90,10 @@ export class Station extends DurableObject<Env> {
   }
 
   override webSocketClose(ws: WebSocket, code: number): void {
-    try { ws.close(code === 1005 ? 1000 : code); } catch { /* already closed */ }
+    try {
+      ws.close(code === 1005 ? 1000 : code);
+    } catch {
+      /* already closed */
+    }
   }
 }

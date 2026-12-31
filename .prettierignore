@@ -1,0 +1,7 @@
+# Generated files
+**/package-lock.json
+site/_site/
+# Preserve the inline bootstrap and its content security policy.
+index.html
+# The documentation site renders embedded HTML in these guides.
+*.md

@@ -12,7 +12,9 @@ import { StationLink } from "./link";
 
 export const station = new StationLink({
   openSocket: (holding, on) => {
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${LIVE_PATH}${holdingQuery(holding)}`);
+    const ws = new WebSocket(
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${LIVE_PATH}${holdingQuery(holding)}`,
+    );
     ws.onmessage = (event) => on.message(event.data);
     ws.onclose = (event) => on.close(event.code);
     return ws;
@@ -30,9 +32,15 @@ export const station = new StationLink({
 export function startStation(): () => void {
   station.start();
   const stops = [
-    onPage(["visibilitychange", "pageshow"], () => { if (document.hidden) station.hide(); else station.show(); }),
+    onPage(["visibilitychange", "pageshow"], () => {
+      if (document.hidden) station.hide();
+      else station.show();
+    }),
     onPage(["online"], () => void station.retryNow()),
     onPage(["offline"], () => station.check()),
   ];
-  return () => { for (const stop of stops) stop(); station.stop(); };
+  return () => {
+    for (const stop of stops) stop();
+    station.stop();
+  };
 }

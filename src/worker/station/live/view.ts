@@ -13,20 +13,28 @@ import { buildStatus } from "./status";
 export class StationView {
   private status: Status | null = null;
 
-  constructor(private readonly sql: Sql, private readonly env: StationEnv, private readonly zone: string) {}
+  constructor(
+    private readonly sql: Sql,
+    private readonly env: StationEnv,
+    private readonly zone: string,
+  ) {}
 
   /** Rebuilds the status from storage and keeps it. */
   refresh(now: number): Status {
     this.status = buildStatus(this.sql, this.env, now);
-    this.sql.run(`INSERT INTO live_status (id, build, status) VALUES (1, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET build = excluded.build, status = excluded.status`, BUILD, JSON.stringify(this.status));
+    this.sql.run(
+      `INSERT INTO live_status (id, build, status) VALUES (1, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET build = excluded.build, status = excluded.status`,
+      BUILD,
+      JSON.stringify(this.status),
+    );
     return this.status;
   }
 
   current(now: number): Status {
     if (this.status) return this.status;
     const row = this.sql.one<{ status: string }>("SELECT status FROM live_status WHERE build = ?", BUILD);
-    this.status = row ? JSON.parse(row.status) as Status : this.refresh(now);
+    this.status = row ? (JSON.parse(row.status) as Status) : this.refresh(now);
     return this.status;
   }
 
@@ -35,6 +43,11 @@ export class StationView {
     const msg: Sync = { t: "sync", build: BUILD, serverTime: now, status: this.current(now) };
     if (withDay) msg.day = readPatch(this.sql, dayAt(now, this.zone), this.zone, since);
     return msg;
+  }
+
+  /** Only a previous sample from today can serve as the start of an update. */
+  sinceSample(now: number, previous: number | null): number | null {
+    return previous == null ? null : this.since(now, { date: dayAt(previous, this.zone), after: previous });
   }
 
   /** Where today's patch for a page starts: after what it holds of today, or from the start. */

@@ -4,8 +4,12 @@ import { readTrends, storeTrends } from "./trends";
 import { station as freshStation } from "../../../../test/support/sql";
 
 const NOW = 1_797_000_000;
-const report = (at: number, points: Record<string, string>, state = 1) =>
-  ({ sn: "SN1", at, state, points: Object.entries(points).map(([key, value]) => ({ key, value, unit: "V" })) });
+const report = (at: number, points: Record<string, string>, state = 1) => ({
+  sn: "SN1",
+  at,
+  state,
+  points: Object.entries(points).map(([key, value]) => ({ key, value, unit: "V" })),
+});
 
 describe("buildSnapshot", () => {
   const inverter = { sn: "SN1", type: "INVERTER", connected: true };
@@ -16,12 +20,20 @@ describe("buildSnapshot", () => {
       { alertId: "2", deviceSn: "OTHER", name: "F2", level: 2, impact: 0, start: NOW - 100, end: null, status: 0 },
     ];
     const s = buildSnapshot(inverter, report(NOW - 30, { SOC: "50" }), alarms, [1, 2], NOW, { v: 230 });
-    expect(s).toMatchObject({ sn: "SN1", online: true, availability: { status: "online" }, battChannelsActive: [1, 2], gridNominal: { v: 230 } });
+    expect(s).toMatchObject({
+      sn: "SN1",
+      online: true,
+      availability: { status: "online" },
+      battChannelsActive: [1, 2],
+      gridNominal: { v: 230 },
+    });
     expect(s.alarms?.active.map((a) => a.alertId)).toEqual(["1"]);
   });
 
   it("marks a report older than twelve minutes offline", () => {
-    expect(buildSnapshot(inverter, report(NOW - 800, { SOC: "50" }), null, [], NOW, {}).availability?.status).toBe("offline");
+    expect(buildSnapshot(inverter, report(NOW - 800, { SOC: "50" }), null, [], NOW, {}).availability?.status).toBe(
+      "offline",
+    );
   });
 
   it("keeps the newest resolutions ordered by their end time, even if the alarm started earlier", () => {
@@ -43,7 +55,11 @@ describe("readDevice", () => {
   it("returns the stored snapshot, or null when its time is invalid", () => {
     const sql = freshStation();
     expect(readDevice(sql, NOW)).toBeNull();
-    sql.run("INSERT INTO device (sn, snapshot, snapshot_at) VALUES ('SN1', ?, ?)", JSON.stringify({ sn: "SN1", collectionTime: NOW - 10, dataList: [] }), NOW);
+    sql.run(
+      "INSERT INTO device (sn, snapshot, snapshot_at) VALUES ('SN1', ?, ?)",
+      JSON.stringify({ sn: "SN1", collectionTime: NOW - 10, dataList: [] }),
+      NOW,
+    );
     expect(readDevice(sql, NOW)?.sn).toBe("SN1");
     sql.run("UPDATE device SET snapshot = ?", JSON.stringify({ sn: "SN1", collectionTime: NOW + 3600, dataList: [] }));
     expect(readDevice(sql, NOW)).toBeNull();
@@ -53,10 +69,19 @@ describe("readDevice", () => {
 describe("readTrends", () => {
   it("averages numeric points per bucket and ignores other keys and text values", () => {
     const sql = freshStation();
-    const row = (ts: number, v: string) => sql.run("INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?)", ts,
-      JSON.stringify([{ key: "BatteryVoltage", value: v, unit: "V" }, { key: "Other", value: "1", unit: "" }]));
+    const row = (ts: number, v: string) =>
+      sql.run(
+        "INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?)",
+        ts,
+        JSON.stringify([
+          { key: "BatteryVoltage", value: v, unit: "V" },
+          { key: "Other", value: "1", unit: "" },
+        ]),
+      );
     const start = Math.floor((NOW - 3 * 3600) / 900) * 900;
-    row(start, "50"); row(start + 60, "52"); row(start + 900, "n/a");
+    row(start, "50");
+    row(start + 60, "52");
+    row(start + 900, "n/a");
     const t = readTrends(sql, "SN1", ["BatteryVoltage"], 1, NOW);
     expect(t.bucketSeconds).toBe(900);
     expect(t.series.BatteryVoltage).toEqual({ unit: "V", points: [{ t: start, avg: 51, min: 50, max: 52 }] });
@@ -65,8 +90,12 @@ describe("readTrends", () => {
   it("keeps the energized minimum in a bucket with an outage and skips future readings", () => {
     const sql = freshStation();
     const start = Math.floor((NOW - 3600) / 900) * 900;
-    const row = (ts: number, v: number) => sql.run("INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?)", ts,
-      JSON.stringify([{ key: "GridVoltageL2", value: String(v), unit: "V" }]));
+    const row = (ts: number, v: number) =>
+      sql.run(
+        "INSERT INTO device_samples (sn, ts, data) VALUES ('SN1', ?, ?)",
+        ts,
+        JSON.stringify([{ key: "GridVoltageL2", value: String(v), unit: "V" }]),
+      );
     row(start, 0);
     row(start + 60, 215);
     row(start + 900, 0);

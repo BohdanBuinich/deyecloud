@@ -9,7 +9,9 @@ export function useWidth<T extends HTMLElement>(fallback: number): [RefObject<T 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => { if (el.clientWidth > 0) setW(el.clientWidth); };
+    const read = () => {
+      if (el.clientWidth > 0) setW(el.clientWidth);
+    };
     read();
     let frame: number | null = null;
     const ro = new ResizeObserver(() => {

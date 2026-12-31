@@ -2,7 +2,12 @@
 
 /** Deye understood the call and will not do it. */
 export class DeyeRefusal extends Error {
-  constructor(path: string, readonly code: string, readonly reason: string, readonly status: number) {
+  constructor(
+    path: string,
+    readonly code: string,
+    readonly reason: string,
+    readonly status: number,
+  ) {
     super(`Deye ${path} refused: ${[code, reason].filter(Boolean).join(" ").slice(0, 80) || `HTTP ${status}`}`);
     this.name = "DeyeRefusal";
   }
@@ -17,7 +22,11 @@ export class DeyeUnavailable extends Error {
   /** Seconds Deye asked to wait. */
   readonly retryAfter: number | undefined;
 
-  constructor(path: string, reason: string, { detail, overLimit = false, retryAfter }: { detail?: string; overLimit?: boolean; retryAfter?: number } = {}) {
+  constructor(
+    path: string,
+    reason: string,
+    { detail, overLimit = false, retryAfter }: { detail?: string; overLimit?: boolean; retryAfter?: number } = {},
+  ) {
     super(`Deye ${path} ${reason}`);
     this.name = "DeyeUnavailable";
     this.detail = detail;
@@ -28,5 +37,11 @@ export class DeyeUnavailable extends Error {
 
 /** The call was not made: Deye is left alone until `until`. */
 export class DeyeHold extends Error {
-  constructor(message: string, readonly until: number) { super(message); this.name = "DeyeHold"; }
+  constructor(
+    message: string,
+    readonly until: number,
+  ) {
+    super(message);
+    this.name = "DeyeHold";
+  }
 }

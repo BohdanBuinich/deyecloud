@@ -12,24 +12,45 @@ function allowed(query: string): string {
   return query;
 }
 
-export function memorySql(): Sql {
+function memorySql(): Sql {
   const db = new DatabaseSync(":memory:");
   let depth = 0;
   // Approximate: rows returned and rows changed.
   const counted = { since: 0, rowsRead: 0, rowsWritten: 0 };
   return {
-    all: <T>(q: string, ...b: SqlValue[]) => { const r = db.prepare(allowed(q)).all(...b) as T[]; counted.rowsRead += r.length; return r; },
-    one: <T>(q: string, ...b: SqlValue[]) => { const r = (db.prepare(allowed(q)).get(...b) as T | undefined) ?? null; counted.rowsRead += r ? 1 : 0; return r; },
-    run: (q: string, ...b: SqlValue[]) => { const n = Number(db.prepare(allowed(q)).run(...b).changes); counted.rowsWritten += n; return n; },
-    exec: (q: string) => { db.exec(allowed(q)); },
+    all: <T>(q: string, ...b: SqlValue[]) => {
+      const r = db.prepare(allowed(q)).all(...b) as T[];
+      counted.rowsRead += r.length;
+      return r;
+    },
+    one: <T>(q: string, ...b: SqlValue[]) => {
+      const r = (db.prepare(allowed(q)).get(...b) as T | undefined) ?? null;
+      counted.rowsRead += r ? 1 : 0;
+      return r;
+    },
+    run: (q: string, ...b: SqlValue[]) => {
+      const n = Number(db.prepare(allowed(q)).run(...b).changes);
+      counted.rowsWritten += n;
+      return n;
+    },
+    exec: (q: string) => {
+      db.exec(allowed(q));
+    },
     usage: () => ({ ...counted, bytes: null }),
     tx<T>(fn: () => T): T {
       if (depth) return fn();
       depth++;
       db.exec("BEGIN");
-      try { const out = fn(); db.exec("COMMIT"); return out; }
-      catch (error) { db.exec("ROLLBACK"); throw error; }
-      finally { depth--; }
+      try {
+        const out = fn();
+        db.exec("COMMIT");
+        return out;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      } finally {
+        depth--;
+      }
     },
   };
 }

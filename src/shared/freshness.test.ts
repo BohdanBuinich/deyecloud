@@ -30,19 +30,40 @@ describe("freshness", () => {
 });
 
 describe("observedAtOf", () => {
-  const station = NOW, device = NOW - 4 * 86_400;
+  const station = NOW,
+    device = NOW - 4 * 86_400;
 
   it("takes the time of the only contributing source", () => {
-    expect(observedAtOf([{ used: false, ts: station }, { used: true, ts: device }])).toBe(device);
-    expect(observedAtOf([{ used: true, ts: station }, { used: false, ts: null }])).toBe(station);
+    expect(
+      observedAtOf([
+        { used: false, ts: station },
+        { used: true, ts: device },
+      ]),
+    ).toBe(device);
+    expect(
+      observedAtOf([
+        { used: true, ts: station },
+        { used: false, ts: null },
+      ]),
+    ).toBe(station);
   });
 
   it("takes the oldest when several sources contribute", () => {
-    expect(observedAtOf([{ used: true, ts: station }, { used: true, ts: device }])).toBe(device);
+    expect(
+      observedAtOf([
+        { used: true, ts: station },
+        { used: true, ts: device },
+      ]),
+    ).toBe(device);
   });
 
   it("is null when a contributing source has no timestamp, or nothing contributed", () => {
-    expect(observedAtOf([{ used: true, ts: station }, { used: true, ts: null }])).toBeNull();
+    expect(
+      observedAtOf([
+        { used: true, ts: station },
+        { used: true, ts: null },
+      ]),
+    ).toBeNull();
     expect(observedAtOf([{ used: false, ts: station }])).toBeNull();
   });
 });

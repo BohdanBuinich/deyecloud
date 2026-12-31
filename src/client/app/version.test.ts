@@ -1,7 +1,9 @@
 import { beforeEach, expect, it } from "vitest";
 import { outdated, seenBuild } from "./version";
 
-beforeEach(() => { outdated.value = false; });
+beforeEach(() => {
+  outdated.value = false;
+});
 
 it("is outdated once the server names another build, and stays so", () => {
   seenBuild("b1", "b1");
@@ -12,6 +14,12 @@ it("is outdated once the server names another build, and stays so", () => {
 });
 
 it("ignores an answer without a build, and development builds", () => {
-  for (const [server, own] of [[null, "b1"], ["", "b1"], ["dev", "b1"], ["b2", "dev"]] as const) seenBuild(server, own);
+  for (const [server, own] of [
+    [null, "b1"],
+    ["", "b1"],
+    ["dev", "b1"],
+    ["b2", "dev"],
+  ] as const)
+    seenBuild(server, own);
   expect(outdated.value).toBe(false);
 });

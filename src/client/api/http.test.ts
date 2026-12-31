@@ -1,41 +1,66 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
-describe("client: an open app returns to the PIN screen", () => {
+import { getSettings, postLogin } from "./endpoints";
+import { SIGNED_OUT } from "./http";
+import { outdated } from "../app/version";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  outdated.value = false;
+});
+
+describe("station HTTP client", () => {
+  it("rejects a malformed success so the previous good value stays visible", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{"));
+    await expect(getSettings()).rejects.toThrow(SyntaxError);
+  });
+
+  it("keeps a newer login when an earlier request returns 401", async () => {
+    const win = new EventTarget();
+    const expired = vi.fn<() => void>();
+    win.addEventListener(SIGNED_OUT, expired);
+    vi.stubGlobal("window", win);
+    const pending = Promise.withResolvers<Response>();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce(Response.json({ ok: true })),
+    );
+    const older = getSettings();
+    await postLogin("123456");
+    pending.resolve(new Response(null, { status: 401 }));
+    await expect(older).rejects.toThrow("HTTP 401");
+    expect(expired).not.toHaveBeenCalled();
+  });
+
   it("shows the operator login configuration error instead of a generic network error", async () => {
     const error = "operator_not_configured";
     vi.stubGlobal("fetch", async () => Response.json({ ok: false, error }, { status: 503 }));
-    try {
-      const { postLogin } = await import("./endpoints");
-      await expect(postLogin("123456")).resolves.toEqual({ ok: false, error });
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    await expect(postLogin("123456")).resolves.toEqual({ ok: false, error });
   });
 
   it("a 401 from a data call signals sign-out; a wrong-PIN 401 does not", async () => {
     const win = new EventTarget();
     vi.stubGlobal("window", win);
-    vi.stubGlobal("fetch", async () => new Response('{"error":"unauthorized"}', { status: 401, headers: { "content-type": "application/json" } }));
-    const api = { ...(await import("./endpoints")), ...(await import("./http")) };
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response('{"error":"unauthorized"}', { status: 401, headers: { "content-type": "application/json" } }),
+    );
     let n = 0;
-    win.addEventListener(api.SIGNED_OUT, () => n++);
-    await api.postLogin("0000");
+    win.addEventListener(SIGNED_OUT, () => n++);
+    await postLogin("0000");
     expect(n).toBe(0);
-    await expect(api.getSettings()).rejects.toThrow("HTTP 401");
+    await expect(getSettings()).rejects.toThrow("HTTP 401");
     expect(n).toBe(1);
-    vi.unstubAllGlobals();
   });
 
   it("notes the build of every answer", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ role: "public" }, { headers: { "X-App-Build": "newer" } }));
-    try {
-      const { outdated } = await import("../app/version");
-      const { getSettings } = await import("./endpoints");
-      expect(outdated.value).toBe(false);
-      await getSettings();
-      expect(outdated.value).toBe(true);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(outdated.value).toBe(false);
+    await getSettings();
+    expect(outdated.value).toBe(true);
   });
 });

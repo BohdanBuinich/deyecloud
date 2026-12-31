@@ -8,9 +8,18 @@ import { Icon } from "../../ui/Icon";
 
 /** On the Inverter tab: a lock for residents, the number of active alarms for the operator. */
 function InverterBadge({ operator, state }: { operator: boolean; state: NowState }) {
-  if (!operator) return <span className="nav-badge" data-kind="lock"><Icon name="lockSolid" /></span>;
+  if (!operator)
+    return (
+      <span className="nav-badge" data-kind="lock">
+        <Icon name="lockSolid" />
+      </span>
+    );
   if (state.kind !== "live" || !state.alarms.count) return null;
-  return <span className="nav-badge" data-tone={state.alarms.fault ? "low" : "batt"}>{state.alarms.count}</span>;
+  return (
+    <span className="nav-badge" data-tone={state.alarms.fault ? "low" : "batt"}>
+      {state.alarms.count}
+    </span>
+  );
 }
 
 export function Navigation({ tab, go, state }: { tab: Tab; go: (tab: Tab) => void; state: NowState }) {
@@ -21,9 +30,17 @@ export function Navigation({ tab, go, state }: { tab: Tab; go: (tab: Tab) => voi
       {TABS.map(({ id, label, icon }) => {
         const inverter = id === "inverter";
         return (
-          <button key={id} type="button" aria-current={tab === id ? "page" : undefined}
-            aria-label={inverter && !operator ? msg("auth.pinRequired", { tab: msg(label) }) : undefined} onClick={() => go(id)}>
-            <span className="nav-icon"><Icon name={icon} />{inverter && <InverterBadge operator={operator} state={state} />}</span>
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id ? "page" : undefined}
+            aria-label={inverter && !operator ? msg("auth.pinRequired", { tab: msg(label) }) : undefined}
+            onClick={() => go(id)}
+          >
+            <span className="nav-icon">
+              <Icon name={icon} />
+              {inverter && <InverterBadge operator={operator} state={state} />}
+            </span>
             <span className="nav-label">{msg(label)}</span>
           </button>
         );

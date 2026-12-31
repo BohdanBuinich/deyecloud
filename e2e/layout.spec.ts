@@ -26,77 +26,133 @@ function emptyForecast(now: number, fromHours: number, toHours = fromHours) {
   return { empty: { cutoffSoc: 10, from: now + fromHours * HOUR, to: now + toHours * HOUR } };
 }
 
-const CHARGING: Scenario = ["charging", 64, (now) => ({
-  reading: charging,
-  grid: { on: true, since: now - 1.6 * HOUR },
-  forecast: { full: now + 2 * HOUR, reserveHours: 17.5 },
-})];
+const CHARGING: Scenario = [
+  "charging",
+  64,
+  (now) => ({
+    reading: charging,
+    grid: { on: true, since: now - 1.6 * HOUR },
+    forecast: { full: now + 2 * HOUR, reserveHours: 17.5 },
+  }),
+];
 
 // Each charge identifies the reading in the UI, so the test can wait for that rendering.
 const SCENARIOS: Scenario[] = [
   CHARGING,
-  ["charging past midnight", 65, (now) => ({
-    reading: charging,
-    grid: { on: true, since: now - 50 * HOUR },
-    forecast: { full: now + 25 * HOUR, reserveHours: 2.4 },
-  })],
-  ["full", 100, (now) => ({
-    grid: { on: true, since: now - 400 * HOUR },
-    forecast: { reserveHours: 17.5 },
-  })],
+  [
+    "charging past midnight",
+    65,
+    (now) => ({
+      reading: charging,
+      grid: { on: true, since: now - 50 * HOUR },
+      forecast: { full: now + 25 * HOUR, reserveHours: 2.4 },
+    }),
+  ],
+  [
+    "full",
+    100,
+    (now) => ({
+      grid: { on: true, since: now - 280 * HOUR },
+      forecast: { reserveHours: 17.5 },
+    }),
+  ],
   ["on grid without a forecast", 66, (now) => ({ grid: { on: true, since: now - 5 * HOUR } })],
-  ["grid and battery", 67, (now) => ({
-    reading: { battPower: 1500, gridPower: 1540 },
-    grid: { on: true, since: now - 5 * HOUR },
-  })],
-  ["outage", 68, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - 4.6 * HOUR },
-    forecast: emptyForecast(now, 14.3),
-  })],
-  ["outage with a range", 69, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - 4.6 * HOUR },
-    forecast: emptyForecast(now, 13.8, 17.7),
-  })],
-  ["outage with a distant end", 70, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - 28 * HOUR },
-    forecast: emptyForecast(now, 20, 27),
-  })],
-  ["outage over four days", 71, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - 4.6 * HOUR },
-    forecast: emptyForecast(now, 80, 120),
-  })],
+  [
+    "grid and battery",
+    67,
+    (now) => ({
+      reading: { battPower: 1500, gridPower: 1540 },
+      grid: { on: true, since: now - 5 * HOUR },
+    }),
+  ],
+  [
+    "outage",
+    68,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - 4.6 * HOUR },
+      forecast: emptyForecast(now, 14.3),
+    }),
+  ],
+  [
+    "outage with a range",
+    69,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - 4.6 * HOUR },
+      forecast: emptyForecast(now, 13.8, 17.7),
+    }),
+  ],
+  [
+    "outage with a distant end",
+    70,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - 28 * HOUR },
+      forecast: emptyForecast(now, 20, 27),
+    }),
+  ],
+  [
+    "outage over four days",
+    71,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - 4.6 * HOUR },
+      forecast: emptyForecast(now, 80, 120),
+    }),
+  ],
   ["outage without a forecast", 72, () => ({ reading: offGrid, grid: { on: false, since: null } })],
-  ["low charge", 14, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - 11 * HOUR },
-    forecast: emptyForecast(now, 1.4, 2.6),
-  })],
-  ["low charge without a forecast", 13, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - 11 * HOUR },
-  })],
-  ["inverter fault", 73, (now) => ({
-    reading: offGrid,
-    grid: { on: false, since: now - HOUR },
-    forecast: emptyForecast(now, 5),
-    alarms: { count: 1, fault: true },
-  })],
-  ["grid unknown", 74, () => ({
-    reading: { battPower: null, gridPower: null, gridV: null },
-    grid: { on: null, since: null },
-  })],
-  ["offline after grid power", 75, (now) => ({
-    reading: { observedAt: now - 3 * HOUR },
-    grid: { on: true, since: null },
-  })],
-  ["offline for days after an outage", 76, (now) => ({
-    reading: { ...offGrid, observedAt: now - 60 * HOUR },
-    grid: { on: false, since: null },
-  })],
+  [
+    "low charge",
+    14,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - 11 * HOUR },
+      forecast: emptyForecast(now, 1.4, 2.6),
+    }),
+  ],
+  [
+    "low charge without a forecast",
+    13,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - 11 * HOUR },
+    }),
+  ],
+  [
+    "inverter fault",
+    73,
+    (now) => ({
+      reading: offGrid,
+      grid: { on: false, since: now - HOUR },
+      forecast: emptyForecast(now, 5),
+      alarms: { count: 1, fault: true },
+    }),
+  ],
+  [
+    "grid unknown",
+    74,
+    () => ({
+      reading: { battPower: null, gridPower: null, gridV: null },
+      grid: { on: null, since: null },
+    }),
+  ],
+  [
+    "offline after grid power",
+    75,
+    (now) => ({
+      reading: { observedAt: now - 3 * HOUR },
+      grid: { on: true, since: null },
+    }),
+  ],
+  [
+    "offline for days after an outage",
+    76,
+    (now) => ({
+      reading: { ...offGrid, observedAt: now - 60 * HOUR },
+      grid: { on: false, since: null },
+    }),
+  ],
 ];
 
 test.describe.configure({ mode: "parallel" });
@@ -121,15 +177,21 @@ async function openNow(page: Page, locale: keyof typeof LOCALES = "uk", whileLoa
   let scenario = CHARGING;
   let sendUpdate: ((next: Scenario) => void) | undefined;
   let releaseSync: (() => void) | undefined;
-  const initialLoad = whileLoading && new Promise<void>((resolve) => { releaseSync = resolve; });
+  const initialLoad =
+    whileLoading &&
+    new Promise<void>((resolve) => {
+      releaseSync = resolve;
+    });
   await page.routeWebSocket(LIVE_SOCKET, (socket) => {
     socket.connectToServer().onMessage(async (message) => {
       if (typeof message !== "string" || !message.startsWith("{")) return socket.send(message);
       const sync = JSON.parse(message) as Sync;
       if (sync.t !== "sync") return socket.send(message);
       await initialLoad;
-      socket.send(JSON.stringify(withScenario(sync, scenario)));
-      sendUpdate = (next) => socket.send(JSON.stringify(withScenario({ ...sync, day: undefined }, next)));
+      // Keep the month and digit widths stable, including the long "14 груд, 22:20" subtitle.
+      const fixed = dayWithOutages(sync);
+      socket.send(JSON.stringify(withScenario(fixed, scenario)));
+      sendUpdate = (next) => socket.send(JSON.stringify(withScenario({ ...fixed, day: undefined }, next)));
     });
   });
 
@@ -140,7 +202,9 @@ async function openNow(page: Page, locale: keyof typeof LOCALES = "uk", whileLoa
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript((value) => { localStorage.setItem("deye_language", value); }, locale);
+  await page.addInitScript((value) => {
+    localStorage.setItem("deye_language", value);
+  }, locale);
   await page.goto("/");
   try {
     await whileLoading?.();
@@ -261,17 +325,29 @@ for (const width of [320, 360, 390, 400, 430]) {
 
 /** 26 December until 14:20 in Kyiv: off mains 00:00–01:22, and again since 08:15. */
 function dayWithOutages(sync: Sync): Sync {
-  const start = Date.parse("2026-12-26T00:00:00+02:00") / 1000, now = start + 14 * HOUR + 20 * 60;
-  const back = start + 82 * 60, lost = start + 8.25 * HOUR;
+  const start = Date.parse("2026-12-26T00:00:00+02:00") / 1000,
+    now = start + 14 * HOUR + 20 * 60;
+  const back = start + 82 * 60,
+    lost = start + 8.25 * HOUR;
   const points = Array.from({ length: (now - start) / 180 }, (_, i): Sample => {
-    const ts = start + i * 180, on = ts >= back && ts < lost;
+    const ts = start + i * 180,
+      on = ts >= back && ts < lost;
     const soc = on ? 100 : ts < back ? 97 - (ts - start) / 1200 : 100 - (ts - lost) / 800;
     return { ts, use_power: 2600, grid_power: on ? 2600 : 0, batt_power: on ? 0 : 2580, soc, grid_v: on ? 230 : 0 };
   });
-  const grid = [{ from: start, to: back, on: false }, { from: back, to: lost, on: true }, { from: lost, to: now, on: false }];
+  const grid = [
+    { from: start, to: back, on: false },
+    { from: back, to: lost, on: true },
+    { from: lost, to: now, on: false },
+  ];
   return {
-    ...sync, serverTime: now,
-    status: { ...sync.status, reading: { observedAt: now - 60, soc: 73, ...offGrid }, grid: { on: false, since: lost } },
+    ...sync,
+    serverTime: now,
+    status: {
+      ...sync.status,
+      reading: { observedAt: now - 60, soc: 73, ...offGrid },
+      grid: { on: false, since: lost },
+    },
     day: dayPatch({ date: "2026-12-26", points, grid, totals: null }, null),
   };
 }
@@ -280,11 +356,13 @@ for (const locale of ["uk", "en"] as const) {
   test(`an ongoing outage has the shape of an ended one (${locale})`, async ({ page }) => {
     await page.routeWebSocket(LIVE_SOCKET, (socket) => {
       socket.connectToServer().onMessage((message) => {
-        const sync = typeof message === "string" && message.startsWith("{") ? JSON.parse(message) as Sync : null;
+        const sync = typeof message === "string" && message.startsWith("{") ? (JSON.parse(message) as Sync) : null;
         socket.send(sync?.t === "sync" ? JSON.stringify(dayWithOutages(sync)) : message);
       });
     });
-    await page.addInitScript((value) => { localStorage.setItem("deye_language", value); }, locale);
+    await page.addInitScript((value) => {
+      localStorage.setItem("deye_language", value);
+    }, locale);
     await page.goto("/history");
     const list = page.locator(".outages");
     await expect(list.locator("li")).toHaveCount(2);
@@ -292,16 +370,22 @@ for (const locale of ["uk", "en"] as const) {
 
     for (const width of [320, 360, 390, 430, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      const [ongoing, ended] = await list.locator("li").evaluateAll((rows) => rows.map((row) => {
-        const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
-        const facts = [...row.querySelectorAll(".outage-meta > span")].map((fact) => fact.getBoundingClientRect());
-        return {
-          head: Math.round(box(".outage-head").height), meta: Math.round(box(".outage-meta").height), facts: facts.length,
-          fits: facts.every((fact) => fact.right <= row.getBoundingClientRect().right + 1) && box(".outage-head").right >= box(".outage-head > :last-child").right - 1,
-          oneLine: facts.every((fact) => fact.top === facts[0].top),
-          text: row.querySelector(".outage-head")!.textContent,
-        };
-      }));
+      const [ongoing, ended] = await list.locator("li").evaluateAll((rows) =>
+        rows.map((row) => {
+          const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
+          const facts = [...row.querySelectorAll(".outage-meta > span")].map((fact) => fact.getBoundingClientRect());
+          return {
+            head: Math.round(box(".outage-head").height),
+            meta: Math.round(box(".outage-meta").height),
+            facts: facts.length,
+            fits:
+              facts.every((fact) => fact.right <= row.getBoundingClientRect().right + 1) &&
+              box(".outage-head").right >= box(".outage-head > :last-child").right - 1,
+            oneLine: facts.every((fact) => fact.top === facts[0].top),
+            text: row.querySelector(".outage-head")!.textContent,
+          };
+        }),
+      );
       expect(ongoing.text).toContain(LOCALES[locale]["common.ongoing"]);
       expect(ongoing, `${width} px`).toMatchObject({ head: ended.head, meta: ended.meta, facts: 2, fits: true });
       if (width >= 360) expect(ongoing.oneLine, `one line at ${width} px`).toBe(true);

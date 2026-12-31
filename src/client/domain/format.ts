@@ -44,19 +44,32 @@ function createFormat(locale: AppLocale) {
   };
   const dur = (min: number) => {
     const m = Math.max(0, Math.round(min));
-    const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
+    const d = Math.floor(m / 1440),
+      h = Math.floor((m % 1440) / 60),
+      r = m % 60;
     const [day, hour, minute] = durationUnits;
     const part = (n: number, unit: string) => `${k0.format(n)}${NBSP}${unit}`;
-    return (d ? [part(d, day), h ? part(h, hour) : ""] : h ? [part(h, hour), r ? part(r, minute) : ""] : [part(r, minute)]).filter(Boolean).join(NBSP);
+    return (
+      d ? [part(d, day), h ? part(h, hour) : ""] : h ? [part(h, hour), r ? part(r, minute) : ""] : [part(r, minute)]
+    )
+      .filter(Boolean)
+      .join(NBSP);
   };
   return {
-    k0, k1, k2, kw, axisN, dayLabel, dur,
+    k0,
+    k1,
+    k2,
+    kw,
+    axisN,
+    dayLabel,
+    dur,
     money: nf({ style: "currency", currency: "UAH", maximumFractionDigits: 0 }),
     tariff: nf({ style: "currency", currency: "UAH", maximumFractionDigits: 2 }),
     inputNumber: nf({ useGrouping: false, maximumFractionDigits: 12 }),
-    measurement: (value: string) => value.trim() && Number.isFinite(Number(value)) ? measurementNumber.format(Number(value)) : value,
+    measurement: (value: string) =>
+      value.trim() && Number.isFinite(Number(value)) ? measurementNumber.format(Number(value)) : value,
     /** Energy in kWh: one decimal, two below 0.1 so a small share never reads as "0". */
-    kwh: (v: number) => v < 0.005 ? "0" : v < 0.095 ? k2.format(v) : k1.format(v),
+    kwh: (v: number) => (v < 0.005 ? "0" : v < 0.095 ? k2.format(v) : k1.format(v)),
     kwText: (w: number) => `${kw.format(w / 1000)}${NBSP}${powerUnits.kw}`,
     dayShort,
     dayRangeShort: (from: string, to: string) => shortDay.formatRange(dayDate(from), dayDate(to)).replace(/\.$/, ""),
@@ -65,8 +78,12 @@ function createFormat(locale: AppLocale) {
     monthName: (m: number) => capital(monthLong(Date.UTC(2000, m - 1, 1))),
     monthShort: (m: number) => monthAbbr(Date.UTC(2000, m - 1, 1)).replace(/\.$/, ""),
     /** "Today", "Yesterday" or the date. */
-    relDay: (day: string, currentDay: string) => day === currentDay ? capital(relative.format(0, "day"))
-      : day === addDays(currentDay, -1) ? capital(relative.format(-1, "day")) : dayLabel(day),
+    relDay: (day: string, currentDay: string) =>
+      day === currentDay
+        ? capital(relative.format(0, "day"))
+        : day === addDays(currentDay, -1)
+          ? capital(relative.format(-1, "day"))
+          : dayLabel(day),
     /** The clock time, with the date on any other day than `currentDay`. */
     whenText: (ts: number, currentDay: string) => when(ts, currentDay, dayLabel),
     whenShort: (ts: number, currentDay: string) => when(ts, currentDay, dayShort),
@@ -89,12 +106,7 @@ export const minutesUntil = (at: number, now: number) => Math.max(0, (at - now) 
 /** Station-local day of a timestamp: "2026-12-19". */
 export const dayOf = (ts: number) => dayAt(ts, TZ);
 export const siteOffsetMinutes = (ts: number) => offsetMinutes(ts, TZ);
-export const shiftDay = addDays;
-
-const ymd = (day: string) => day.split("-").map(Number) as [number, number, number];
-const dayDate = (day: string) => { const [y, m, d] = ymd(day); return Date.UTC(y, m - 1, d); };
-
+const dayDate = (day: string) => Date.parse(day);
 
 /** The real hours of a station-local day (23 or 25 on a clock change). */
 export const hourSlotsOf = (day: string) => hourSlots(day, TZ);
-export const daysInMonth = (day: string) => { const [y, m] = ymd(day); return new Date(Date.UTC(y, m, 0)).getUTCDate(); };

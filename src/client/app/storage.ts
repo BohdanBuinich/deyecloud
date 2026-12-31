@@ -9,12 +9,21 @@ export interface Store {
 
 export function storeOver(area: () => Pick<Storage, "getItem" | "setItem" | "removeItem">): Store {
   return {
-    get(key) { try { return area().getItem(key); } catch { return null; } },
+    get(key) {
+      try {
+        return area().getItem(key);
+      } catch {
+        return null;
+      }
+    },
     set(key, value) {
       try {
-        if (value == null) area().removeItem(key); else area().setItem(key, value);
+        if (value == null) area().removeItem(key);
+        else area().setItem(key, value);
         return true;
-      } catch { return false; }
+      } catch {
+        return false;
+      }
     },
   };
 }

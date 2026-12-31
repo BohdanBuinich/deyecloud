@@ -8,21 +8,30 @@ import { HOUR_S } from "../../../shared/durations";
 import type { Sql } from "../storage/sql";
 
 const FREE_FAILS = 3;
-const HOLD_BASE_S = 5, HOLD_MAX_S = 15 * 60;
+const HOLD_BASE_S = 5,
+  HOLD_MAX_S = 15 * 60;
 export const FORGET_AFTER_S = HOUR_S;
 export const GLOBAL_FAILS = 100;
 const GLOBAL_WINDOW_S = 15 * 60;
 
-export const holdFor = (fails: number) => fails <= FREE_FAILS ? 0 : Math.min(HOLD_MAX_S, HOLD_BASE_S * 2 ** (fails - FREE_FAILS - 1));
+export const holdFor = (fails: number) =>
+  fails <= FREE_FAILS ? 0 : Math.min(HOLD_MAX_S, HOLD_BASE_S * 2 ** (fails - FREE_FAILS - 1));
 
 function clientHold(sql: Sql, client: string, now: number): number {
   const { fails, last } = sql.one<{ fails: number; last: number | null }>(
-    "SELECT COUNT(*) AS fails, MAX(at) AS last FROM pin_failures WHERE client = ? AND at > ?", client, now - FORGET_AFTER_S)!;
+    "SELECT COUNT(*) AS fails, MAX(at) AS last FROM pin_failures WHERE client = ? AND at > ?",
+    client,
+    now - FORGET_AFTER_S,
+  )!;
   return last == null ? 0 : last + holdFor(fails) - now;
 }
 
 function globalHold(sql: Sql, now: number): number {
-  const oldest = sql.one<{ at: number }>("SELECT at FROM pin_failures WHERE at > ? ORDER BY at DESC LIMIT 1 OFFSET ?", now - GLOBAL_WINDOW_S, GLOBAL_FAILS - 1);
+  const oldest = sql.one<{ at: number }>(
+    "SELECT at FROM pin_failures WHERE at > ? ORDER BY at DESC LIMIT 1 OFFSET ?",
+    now - GLOBAL_WINDOW_S,
+    GLOBAL_FAILS - 1,
+  );
   return oldest ? oldest.at + GLOBAL_WINDOW_S - now : 0;
 }
 

@@ -6,7 +6,8 @@ import { call, openSocket, ORIGIN, stationStub } from "../../../../test/support/
 import { LiveHub, MAX_SOCKETS, MESSAGES_PER_MINUTE } from "./hub";
 import type { StationView } from "./view";
 
-const upgrade = (query: string, origin = ORIGIN) => call(`/api/live${query}`, { headers: { Upgrade: "websocket", Origin: origin } });
+const upgrade = (query: string, origin = ORIGIN) =>
+  call(`/api/live${query}`, { headers: { Upgrade: "websocket", Origin: origin } });
 const today = () => dayAt(Date.now() / 1000, "Europe/Kyiv");
 
 describe("live socket", () => {
@@ -59,7 +60,10 @@ describe("live socket", () => {
 
 describe("LiveHub limits", () => {
   it("turns a page away when MAX_SOCKETS are open", () => {
-    const ctx = { getWebSockets: () => Array.from({ length: MAX_SOCKETS }), acceptWebSocket: () => {} } as unknown as DurableObjectState;
+    const ctx = {
+      getWebSockets: () => Array.from({ length: MAX_SOCKETS }),
+      acceptWebSocket: () => {},
+    } as unknown as DurableObjectState;
     const hub = new LiveHub(ctx, {} as StationView, () => 0);
     const res = hub.accept(new Request(`${ORIGIN}/api/live`, { headers: { Upgrade: "websocket" } }));
     expect(res.status).toBe(503);

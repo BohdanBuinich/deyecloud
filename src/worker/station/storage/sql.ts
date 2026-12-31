@@ -17,7 +17,12 @@ export interface Sql {
   usage(): Usage;
 }
 
-interface Usage { since: number; rowsRead: number; rowsWritten: number; bytes: number | null }
+interface Usage {
+  since: number;
+  rowsRead: number;
+  rowsWritten: number;
+  bytes: number | null;
+}
 
 export function fromStorage(storage: DurableObjectStorage): Sql {
   const db = storage.sql;
@@ -37,12 +42,18 @@ export function fromStorage(storage: DurableObjectStorage): Sql {
       rows(q, b);
       return Number(db.exec("SELECT changes() AS n").one().n);
     },
-    exec(q: string) { rows(q, []); },
+    exec(q: string) {
+      rows(q, []);
+    },
     usage: () => ({ ...counted, bytes: db.databaseSize }),
     tx<T>(fn: () => T): T {
       if (depth) return fn();
       depth++;
-      try { return storage.transactionSync(fn); } finally { depth--; }
+      try {
+        return storage.transactionSync(fn);
+      } finally {
+        depth--;
+      }
     },
   };
 }

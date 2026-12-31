@@ -13,8 +13,12 @@ const MAX_AGE_S = 365 * DAY_S;
 
 const signingKey = ({ SESSION_SECRET, APP_PIN }: OperatorSecrets) => `${SESSION_SECRET}|${APP_PIN}`;
 const epochOf = (sql: Sql) => sql.one<{ epoch: number }>("SELECT epoch FROM auth")!.epoch;
-const options = (c: Context): CookieOptions =>
-  ({ path: "/", httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax" });
+const options = (c: Context): CookieOptions => ({
+  path: "/",
+  httpOnly: true,
+  secure: new URL(c.req.url).protocol === "https:",
+  sameSite: "Lax",
+});
 
 export const startSession = (c: Context, sql: Sql, secrets: OperatorSecrets, now: number): Promise<void> =>
   setSignedCookie(c, COOKIE, `${epochOf(sql)}.${now}`, signingKey(secrets), { ...options(c), maxAge: MAX_AGE_S });

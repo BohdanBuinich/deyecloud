@@ -26,7 +26,9 @@ export function getBuildingStatus(reading: Reading | null, now: number): Buildin
   if (fresh === "stale") return { ...nothing, freshness: "stale", observedAt, charge };
   const flow = batteryFlow(battPower ?? 0);
   return {
-    freshness: "current", observedAt, charge,
+    freshness: "current",
+    observedAt,
+    charge,
     gridOn: gridOn({ grid_v: gridV, grid_power: gridPower, batt_power: battPower }),
     flow: flow === "idle" ? null : flow,
     loadW: usePower != null && usePower > 0 ? usePower : null,

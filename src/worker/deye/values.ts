@@ -9,7 +9,8 @@ export function number(value: unknown): number | null {
 }
 
 /** A string or number as text; anything else is "". */
-export const text = (value: unknown): string => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
+export const text = (value: unknown): string =>
+  typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
 
 /** A figure Deye may leave out. */
 export const Num = v.optional(v.pipe(v.unknown(), v.transform(number)), null);
@@ -19,8 +20,13 @@ export const Name = v.pipe(v.string(), v.trim(), v.minLength(1));
 export const Seconds = v.pipe(v.unknown(), v.transform(number), v.number(), v.minValue(1), v.transform(Math.floor));
 
 /** A list that must be there. An item without what makes it one is left out. */
-export const list = <const S extends v.GenericSchema>(item: S) => v.pipe(v.array(v.unknown()),
-  v.transform((items) => items.flatMap((value) => {
-    const parsed = v.safeParse(item, value);
-    return parsed.success ? [parsed.output] : [];
-  })));
+export const list = <const S extends v.GenericSchema>(item: S) =>
+  v.pipe(
+    v.array(v.unknown()),
+    v.transform((items) =>
+      items.flatMap((value) => {
+        const parsed = v.safeParse(item, value);
+        return parsed.success ? [parsed.output] : [];
+      }),
+    ),
+  );

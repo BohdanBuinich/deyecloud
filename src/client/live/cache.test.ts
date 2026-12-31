@@ -8,13 +8,29 @@ const T = 1_797_789_000;
 const status: Status = {
   reading: { observedAt: T, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
   grid: { on: false, since: null },
-  forecast: NO_FORECAST, lowSoc: 20, alarms: { count: 0, fault: false }, station: { name: "Будинок", address: null },
+  forecast: NO_FORECAST,
+  lowSoc: 20,
+  alarms: { count: 0, fault: false },
+  station: { name: "Будинок", address: null },
 };
-const day: Day = { date: "2026-12-20", points: [{ ts: T, use_power: 900, grid_power: 0, batt_power: 500, soc: 60, grid_v: 0 }], grid: [{ from: T, to: T + 60, on: false }], totals: null };
+const day: Day = {
+  date: "2026-12-20",
+  points: [{ ts: T, use_power: 900, grid_power: 0, batt_power: 500, soc: 60, grid_v: 0 }],
+  grid: [{ from: T, to: T + 60, on: false }],
+  totals: null,
+};
 
 function memory() {
   const data = new Map<string, string>();
-  const area = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
+  const area = {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+    },
+    removeItem: (k: string) => {
+      data.delete(k);
+    },
+  };
   return { data, area, ...storeOver(() => area) };
 }
 
@@ -25,8 +41,13 @@ function clockAt(serverTime: number, offset = 0) {
   return clock;
 }
 
-beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(T * 1000); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(T * 1000);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("saved station data", () => {
   it("round-trips the status and today", () => {
@@ -43,7 +64,8 @@ describe("saved station data", () => {
   });
 
   it("remembers how far off the phone's clock is, for a page opened offline", () => {
-    const storage = memory(), opened = new ServerClock();
+    const storage = memory(),
+      opened = new ServerClock();
     save(storage, clockAt(T, 600), { status, day });
     loadSaved(storage, opened);
     expect(opened.now(T)).toBe(T + 600);
@@ -60,8 +82,20 @@ describe("saved station data", () => {
     const storage = memory();
     storage.set("deye:station", "{not json");
     expect(loadSaved(storage, new ServerClock())).toBeNull();
-    const full = storeOver(() => ({ ...memory().area, setItem: () => { throw new Error("quota"); } }));
+    const full = storeOver(() => ({
+      ...memory().area,
+      setItem: () => {
+        throw new Error("quota");
+      },
+    }));
     expect(() => save(full, clockAt(T), { status, day })).not.toThrow();
-    expect(loadSaved(storeOver(() => { throw new Error("blocked"); }), new ServerClock())).toBeNull();
+    expect(
+      loadSaved(
+        storeOver(() => {
+          throw new Error("blocked");
+        }),
+        new ServerClock(),
+      ),
+    ).toBeNull();
   });
 });

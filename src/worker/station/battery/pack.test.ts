@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import { cutoffCharge, ratedEnergy } from "./pack";
 
 describe("ratedEnergy", () => {
-  const rated = (ah: string, volts: string) => ratedEnergy({ dataList: [{ key: "BatteryRatedCapacity", value: ah, unit: "AH" }, { key: "BMSChargeVoltage", value: volts, unit: "V" }] });
+  const rated = (ah: string, volts: string) =>
+    ratedEnergy({
+      dataList: [
+        { key: "BatteryRatedCapacity", value: ah, unit: "AH" },
+        { key: "BMSChargeVoltage", value: volts, unit: "V" },
+      ],
+    });
 
   it("is known for a pack of any voltage", () => {
     expect(rated("100", "691.20")).toBe(61.4); // 192 cells
-    expect(rated("400", "57.6")).toBe(20.5);   // 16 cells
+    expect(rated("400", "57.6")).toBe(20.5); // 16 cells
   });
 
   it("is unknown when the BMS does not say", () => {

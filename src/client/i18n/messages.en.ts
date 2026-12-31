@@ -9,7 +9,8 @@ export const en: Record<keyof typeof uk, string> = {
   "alarm.log": "7-day log",
   "alarm.logUnavailable": "No data from the Deye alert log.",
   "alarm.noneActive": "No active alerts",
-  "alarm.recentCount": "{count, plural, one {# resolved alert in the last 7 days} other {# resolved alerts in the last 7 days}}",
+  "alarm.recentCount":
+    "{count, plural, one {# resolved alert in the last 7 days} other {# resolved alerts in the last 7 days}}",
   "alarm.showAll": "All alerts from the last 7 days",
   "alarm.stale": "No recent readings from Deye.",
   "alarm.started": "since {time} · ongoing for {duration}",
@@ -259,11 +260,13 @@ export const en: Record<keyof typeof uk, string> = {
   "period.chartA11y": "{label}. Use the arrow keys to move between readings",
   "period.cost": "{energy} kWh from the grid · approx. {cost} at {rate}/kWh",
   "period.day": "Day",
-  "period.dayCoverage": "{share}% of measured time · {count, plural, one {# day with outages} other {# days with outages}}",
+  "period.dayCoverage":
+    "{share}% of measured time · {count, plural, one {# day with outages} other {# days with outages}}",
   "period.dayOfMonth": "Day of the month",
   "period.longestOutages": "Longest outages",
   "period.month": "Month",
-  "period.monthCoverage": "{share}% of measured time · {count, plural, one {# month with outages} other {# months with outages}}",
+  "period.monthCoverage":
+    "{share}% of measured time · {count, plural, one {# month with outages} other {# months with outages}}",
   "period.monthOfYear": "Month of the year",
   "period.monthsWithOutages": "Months with the longest outages",
   "period.next": "Next period",
@@ -293,11 +296,13 @@ export const en: Record<keyof typeof uk, string> = {
   "settings.capacity": "Capacity used in estimates",
   "settings.capacityError": "Enter a number from 1 to 200",
   "settings.capacityExample": " ({capacity} kWh)",
-  "settings.capacityHelp": "Usable battery capacity. Leave blank to use the measured capacity{measured}, or the rated one until it is measured.",
+  "settings.capacityHelp":
+    "Usable battery capacity. Leave blank to use the measured capacity{measured}, or the rated one until it is measured.",
   "settings.check": "Check the values",
   "settings.cutoff": "Inverter shuts down at",
   "settings.cutoffError": "A whole number from 0 to 50",
-  "settings.cutoffHelp": "The charge at which the inverter cuts power; the forecast counts down to it. When Deye reports its own value, that one is used. Empty means 10%.",
+  "settings.cutoffHelp":
+    "The charge at which the inverter cuts power; the forecast counts down to it. When Deye reports its own value, that one is used. Empty means 10%.",
   "settings.loadFailed": "Could not load settings.",
   "settings.lowCharge": "Low-charge threshold",
   "settings.lowChargeError": "Enter a whole number from 5 to 60",

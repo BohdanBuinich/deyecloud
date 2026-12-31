@@ -10,8 +10,9 @@ const INLINE_SCRIPT = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
 
 /** The policy for a built page: every inline script is allowed by its SHA-256. */
 export function contentSecurityPolicy(html: string): string {
-  const hashes = [...html.matchAll(INLINE_SCRIPT)]
-    .map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+  const hashes = [...html.matchAll(INLINE_SCRIPT)].map(
+    (m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`,
+  );
   return [
     "default-src 'self'",
     `script-src 'self' ${hashes.join(" ")}`.trim(),

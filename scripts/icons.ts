@@ -8,7 +8,11 @@ const SIDE = 512;
 const COLOUR = { tile: "#15171b", house: "#f3f1ec", bolt: "#1fb877" };
 
 /** `mark`: the width of the mark as a part of the icon's. */
-interface Look { mark: number; corner: number; line: number }
+interface Look {
+  mark: number;
+  corner: number;
+  line: number;
+}
 /** Systems that cut their own shape get a full square. */
 const APP: Look = { mark: 0.67, corner: 112, line: 1.75 };
 const SQUARE: Look = { ...APP, corner: 0 };
@@ -30,8 +34,11 @@ function draw({ mark, corner, line }: Look): string {
 }
 
 const PNGS: [file: string, size: number, look: Look][] = [
-  ["pwa-192.png", 192, APP], ["pwa-512.png", 512, APP], ["maskable-512.png", 512, MASKABLE],
-  ["apple-touch-icon.png", 180, SQUARE], ["favicon-32.png", 32, TAB],
+  ["pwa-192.png", 192, APP],
+  ["pwa-512.png", 512, APP],
+  ["maskable-512.png", 512, MASKABLE],
+  ["apple-touch-icon.png", 180, SQUARE],
+  ["favicon-32.png", 32, TAB],
 ];
 
 await writeFile("public/icon.svg", draw(APP));
@@ -40,7 +47,9 @@ const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage();
 for (const [file, size, look] of PNGS) {
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<style>body { margin: 0 } svg { display: block; width: 100vw; height: 100vh }</style>${draw(look)}`);
+  await page.setContent(
+    `<style>body { margin: 0 } svg { display: block; width: 100vw; height: 100vh }</style>${draw(look)}`,
+  );
   await page.screenshot({ path: `public/${file}`, omitBackground: true });
 }
 await browser.close();

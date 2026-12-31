@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { addDays, calendarDayMs, dayAt, dayBounds, daysBetween, hourSlots, KYIV, monthBounds, selectSiteTimeZone, siteHourStart, siteParts } from "./siteTime";
+import {
+  addDays,
+  calendarDayMs,
+  dayAt,
+  dayBounds,
+  daysBetween,
+  hourSlots,
+  KYIV,
+  monthBounds,
+  selectSiteTimeZone,
+  siteHourStart,
+  siteParts,
+} from "./siteTime";
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 
@@ -30,7 +42,10 @@ describe("station calendar", () => {
   });
 
   it("takes a valid configured zone and falls back to Kyiv", () => {
-    expect(dayBounds("2026-03-29", selectSiteTimeZone("UTC"))).toEqual([at("2026-03-29T00:00:00Z"), at("2026-03-30T00:00:00Z")]);
+    expect(dayBounds("2026-03-29", selectSiteTimeZone("UTC"))).toEqual([
+      at("2026-03-29T00:00:00Z"),
+      at("2026-03-30T00:00:00Z"),
+    ]);
     expect(selectSiteTimeZone("not/a-timezone")).toBe(KYIV);
     expect(selectSiteTimeZone(undefined)).toBe(KYIV);
   });

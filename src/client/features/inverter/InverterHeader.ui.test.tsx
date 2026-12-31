@@ -5,7 +5,8 @@ import { InverterHeader } from "./InverterHeader";
 
 const NOW = 1_766_400_000;
 const model = { sn: "TEST", model: "Інвертор Deye", ratedW: 30_000, collectedAt: NOW - 7200 } as InverterModel;
-const show = (state: Reporting) => render(<InverterHeader model={model} state={state} waiting={false} now={NOW} onSettings={() => {}} />).container;
+const show = (state: Reporting) =>
+  render(<InverterHeader model={model} state={state} waiting={false} now={NOW} onSettings={() => {}} />).container;
 
 it("offers the settings and nothing else", () => {
   show("live");

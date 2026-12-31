@@ -22,7 +22,12 @@ describe("chargeTimes", () => {
   });
 
   it("learns nothing across a gap, a discharge or a trickle", () => {
-    expect(chargeTimes([{ ts: T0, soc: 70, batt_power: -9000 }, { ts: T0 + 3600, soc: 90, batt_power: -9000 }])).toEqual({});
+    expect(
+      chargeTimes([
+        { ts: T0, soc: 70, batt_power: -9000 },
+        { ts: T0 + 3600, soc: 90, batt_power: -9000 },
+      ]),
+    ).toEqual({});
     expect(chargeTimes([90, 88, 86].map((soc, i) => ({ ts: T0 + i * 180, soc, batt_power: 3000 })))).toEqual({});
     expect(chargeTimes([90, 91, 92].map((soc, i) => ({ ts: T0 + i * 180, soc, batt_power: -60 })))).toEqual({});
   });
@@ -31,11 +36,15 @@ describe("chargeTimes", () => {
 describe("chargeTimes over several charges", () => {
   it("evens out readings that show each time only in steps", () => {
     // 100 s a percent, read every 180 s, each charge at its own offset.
-    const charges = [0, 50, 90, 130, 170].flatMap((offset, day) => Array.from({ length: 30 }, (_, i) => {
-      const ts = T0 + day * 86_400 + i * 180;
-      return { ts, soc: Math.min(100, 50 + Math.floor((i * 180 + offset) / 100)), batt_power: -16_000 };
-    }));
-    const times = Object.entries(chargeTimes(charges)).filter(([percent]) => +percent >= 55 && +percent < 95).map(([, s]) => s);
+    const charges = [0, 50, 90, 130, 170].flatMap((offset, day) =>
+      Array.from({ length: 30 }, (_, i) => {
+        const ts = T0 + day * 86_400 + i * 180;
+        return { ts, soc: Math.min(100, 50 + Math.floor((i * 180 + offset) / 100)), batt_power: -16_000 };
+      }),
+    );
+    const times = Object.entries(chargeTimes(charges))
+      .filter(([percent]) => +percent >= 55 && +percent < 95)
+      .map(([, s]) => s);
     expect(times).toHaveLength(40);
     expect(times.reduce((sum, s) => sum + s, 0) / 40).toBeCloseTo(100, -1);
   });
@@ -52,7 +61,15 @@ describe("secondsToFull", () => {
 
   it("adds up the percents left, each like the nearest one seen", () => {
     // 98 and 99 are nearest to 99.
-    expect(secondsToFull([{ ts: T0 - 180, soc: 97, batt_power: -6500 }, { ts: T0, soc: 98, batt_power: -6500 }], times)).toBe(1800);
+    expect(
+      secondsToFull(
+        [
+          { ts: T0 - 180, soc: 97, batt_power: -6500 },
+          { ts: T0, soc: 98, batt_power: -6500 },
+        ],
+        times,
+      ),
+    ).toBe(1800);
   });
 
   it("counts the time already spent at this percent", () => {
@@ -61,7 +78,10 @@ describe("secondsToFull", () => {
   });
 
   it("does not count rest at this percent as charging", () => {
-    const rested = [...Array.from({ length: 200 }, (_, i) => ({ ts: T0 - (200 - i) * 180, soc: 99, batt_power: 0 })), { ts: T0, soc: 99, batt_power: -6500 }];
+    const rested = [
+      ...Array.from({ length: 200 }, (_, i) => ({ ts: T0 - (200 - i) * 180, soc: 99, batt_power: 0 })),
+      { ts: T0, soc: 99, batt_power: -6500 },
+    ];
     expect(secondsToFull(rested, times)).toBe(900);
   });
 

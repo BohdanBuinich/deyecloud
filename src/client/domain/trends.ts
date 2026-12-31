@@ -1,7 +1,7 @@
 import type { DeviceHistory, TrendPoint, TrendSeries } from "../../shared/contract";
 
 export const GRID_PHASES = ["L1", "L2", "L3"] as const;
-export type GridPhase = typeof GRID_PHASES[number];
+export type GridPhase = (typeof GRID_PHASES)[number];
 export const voltageKey = (phase: GridPhase) => `GridVoltage${phase}`;
 
 /** Give every server bucket a slot, including the ones without a measurement. */
@@ -17,11 +17,16 @@ export function trendTimeline({ from, to, bucketSeconds }: TrendWindow, traces: 
   });
 }
 
-function extreme(series: TrendSeries | undefined, kind: "min" | "max", valueOf: (point: TrendPoint) => number | null = (point) => point[kind]) {
+function extreme(
+  series: TrendSeries | undefined,
+  kind: "min" | "max",
+  valueOf: (point: TrendPoint) => number | null = (point) => point[kind],
+) {
   let best: { value: number; time: number } | undefined;
   for (const point of series?.points ?? []) {
     const value = valueOf(point);
-    if (value != null && (!best || (kind === "min" ? value < best.value : value > best.value))) best = { value, time: point.t };
+    if (value != null && (!best || (kind === "min" ? value < best.value : value > best.value)))
+      best = { value, time: point.t };
   }
   return best;
 }

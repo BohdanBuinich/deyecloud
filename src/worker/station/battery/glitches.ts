@@ -10,7 +10,7 @@ export function withoutGlitches<S extends Pick<Sample, "ts" | "soc">>(samples: r
   return samples.map((sample) => {
     const { ts, soc } = sample;
     if (soc == null) return sample;
-    if (last && Math.abs(soc - last.soc) > MAX_RATE * (ts - last.ts) / 60) return { ...sample, soc: null };
+    if (last && Math.abs(soc - last.soc) > (MAX_RATE * (ts - last.ts)) / 60) return { ...sample, soc: null };
     last = { ts, soc };
     return sample;
   });

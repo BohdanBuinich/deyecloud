@@ -10,12 +10,32 @@
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); margin-block-end: var(--s-3); }
-.card-head h3 { font: 650 var(--card-title)/1.25 var(--font-display); text-wrap: balance; }
-.card-aside { flex: none; font-size: var(--text-sm); color: var(--ink-3); }
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-block-end: var(--s-3);
+}
+.card-head h3 {
+  font: 650 var(--card-title)/1.25 var(--font-display);
+  text-wrap: balance;
+}
+.card-aside {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
 
-.foot { margin-block-start: var(--s-3); font-size: var(--text-sm); line-height: 1.45; color: var(--ink-2); }
+.foot {
+  margin-block-start: var(--s-3);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
 
 @container (max-width: 300px) {
-  .card-head { flex-wrap: wrap; }
+  .card-head {
+    flex-wrap: wrap;
+  }
 }

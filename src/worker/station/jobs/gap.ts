@@ -10,7 +10,12 @@ import { readJob, saveJob } from "./store";
 import type { Job } from "./types";
 
 /** `at` is when Deye was last asked, `until` when to give up. */
-export interface PendingGap { from: number; to: number; at: number; until: number }
+export interface PendingGap {
+  from: number;
+  to: number;
+  at: number;
+  until: number;
+}
 
 const GAP_RETRY_S = HOUR_S;
 /** A gap Deye has not filled within this long is given up. */
@@ -29,9 +34,15 @@ export const gapJob: Job<PendingGap | null> = {
     const gap = { ...state, from: Math.max(state.from, earliest) };
     if (gap.to <= gap.from || now > gap.until) return { state: null, next: now + DAY_S };
     const want = Math.max(1, Math.floor((gap.to - gap.from) / READING_EVERY_S) - 1);
-    const have = sql.one<{ n: number }>("SELECT COUNT(*) AS n FROM samples WHERE ts > ? AND ts < ?", gap.from, gap.to)!.n;
+    const have = sql.one<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM samples WHERE ts > ? AND ts < ?",
+      gap.from,
+      gap.to,
+    )!.n;
     if (have >= want * FILLED) return { state: null, next: now + DAY_S };
-    await history.refillDays(dayAt(gap.from, zone), dayAt(gap.to, zone)).catch((e) => console.warn("Gap refill failed", e));
+    await history
+      .refillDays(dayAt(gap.from, zone), dayAt(gap.to, zone))
+      .catch((e) => console.warn("Gap refill failed", e));
     return { state: { ...gap, at: now }, next: now + GAP_RETRY_S };
   },
 };
@@ -40,6 +51,11 @@ export const gapJob: Job<PendingGap | null> = {
 export function noteGap(sql: Sql, from: number, to: number, now: number): void {
   const saved = readJob<PendingGap>(sql, gapJob.name);
   const pending = saved?.state;
-  const state: PendingGap = { from: Math.min(pending?.from ?? from, from), to: Math.max(pending?.to ?? to, to), at: 0, until: now + GAP_GIVE_UP_S };
+  const state: PendingGap = {
+    from: Math.min(pending?.from ?? from, from),
+    to: Math.max(pending?.to ?? to, to),
+    at: 0,
+    until: now + GAP_GIVE_UP_S,
+  };
   saveJob(sql, gapJob.name, { next_run: now, state, last_run: saved?.last_run ?? null, last_error: null });
 }

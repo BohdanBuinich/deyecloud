@@ -11,7 +11,8 @@ import { WEBHOOK_PATH, WEBHOOK_SECRET_HEADER } from "./telegram/endpoint";
 
 export { Station } from "./station/Station";
 
-const refuse = (error: string, status: number) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+const refuse = (error: string, status: number) =>
+  Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 function station(env: Env, ctx: ExecutionContext) {
   const id = stationId(env);
@@ -34,7 +35,8 @@ export default {
     const { pathname } = new URL(request.url);
     if (!pathname.startsWith("/api/")) return page(request, env);
     if (pathname === CLIENT_REPORT_PATH) return clientReport(request, { limiter: env.CLIENT_REPORTS });
-    if (pathname === WEBHOOK_PATH && !fromTelegram(request, env.TELEGRAM_BUILDING_WEBHOOK_SECRET)) return refuse("not found", 404);
+    if (pathname === WEBHOOK_PATH && !fromTelegram(request, env.TELEGRAM_BUILDING_WEBHOOK_SECRET))
+      return refuse("not found", 404);
     return station(env, ctx)?.fetch(request) ?? refuse("DEYE_STATION_ID is not configured", 503);
   },
   async scheduled(_event, env, ctx) {

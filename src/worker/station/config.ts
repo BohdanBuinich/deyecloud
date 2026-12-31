@@ -26,13 +26,21 @@ export interface StationEnv {
 }
 
 /** The configured station ID, or null when it is not a positive integer. */
-export const stationId = ({ DEYE_STATION_ID: id }: Pick<StationEnv, "DEYE_STATION_ID">): string | null => (isStationId(id) ? id : null);
+export const stationId = ({ DEYE_STATION_ID: id }: Pick<StationEnv, "DEYE_STATION_ID">): string | null =>
+  isStationId(id) ? id : null;
 
 export const stationZone = (env: Pick<StationEnv, "SITE_TIME_ZONE">) => selectSiteTimeZone(env.SITE_TIME_ZONE);
 
 export function deyeConfig(env: StationEnv): DeyeConfig {
-  return { baseUrl: env.DEYE_BASE_URL, appId: env.DEYE_APP_ID, appSecret: env.DEYE_APP_SECRET,
-    email: env.DEYE_EMAIL, password: env.DEYE_PASSWORD, companyId: env.DEYE_COMPANY_ID, stationId: Number(stationId(env)) };
+  return {
+    baseUrl: env.DEYE_BASE_URL,
+    appId: env.DEYE_APP_ID,
+    appSecret: env.DEYE_APP_SECRET,
+    email: env.DEYE_EMAIL,
+    password: env.DEYE_PASSWORD,
+    companyId: env.DEYE_COMPANY_ID,
+    stationId: Number(stationId(env)),
+  };
 }
 
 function range(raw: string | undefined, min: number, max: number) {
@@ -41,9 +49,15 @@ function range(raw: string | undefined, min: number, max: number) {
 }
 
 /** Nominal grid voltage and frequency for diagnostics, when configured. */
-export const gridNominal = (env: StationEnv) => ({ v: range(env.GRID_NOMINAL_V, 50, 1000), hz: range(env.GRID_NOMINAL_HZ, 40, 70) });
+export const gridNominal = (env: StationEnv) => ({
+  v: range(env.GRID_NOMINAL_V, 50, 1000),
+  hz: range(env.GRID_NOMINAL_HZ, 40, 70),
+});
 
-export interface OperatorSecrets { APP_PIN: string; SESSION_SECRET: string }
+export interface OperatorSecrets {
+  APP_PIN: string;
+  SESSION_SECRET: string;
+}
 
 /** The PIN and session secret when both are fit for use; null turns operator sign-in off. */
 export const operatorSecrets = ({ APP_PIN, SESSION_SECRET }: StationEnv): OperatorSecrets | null =>

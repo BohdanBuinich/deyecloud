@@ -33,18 +33,29 @@ function must(ok: boolean, problem: string): asserts ok {
 
 function httpsUrl(name: string, value: string | undefined): URL {
   const url = value ? URL.parse(value) : null;
-  if (url?.protocol !== "https:" || url.username || url.password || url.hash) throw new Error(`Set ${name} to an HTTPS URL without credentials (${ENV_FILE}).`);
+  if (url?.protocol !== "https:" || url.username || url.password || url.hash)
+    throw new Error(`Set ${name} to an HTTPS URL without credentials (${ENV_FILE}).`);
   return url;
 }
 
 function telegramConfig(values: Values, origin: URL): Telegram | null {
-  const { TELEGRAM_BUILDING_BOT_TOKEN: token, TELEGRAM_BUILDING_WEBHOOK_SECRET: webhookSecret, TELEGRAM_BUILDING_GROUP_ID: groupId,
-    TELEGRAM_BUILDING_STATISTICS_URL: statistics, TELEGRAM_ALERT_USER_IDS: recipients } = values;
+  const {
+    TELEGRAM_BUILDING_BOT_TOKEN: token,
+    TELEGRAM_BUILDING_WEBHOOK_SECRET: webhookSecret,
+    TELEGRAM_BUILDING_GROUP_ID: groupId,
+    TELEGRAM_BUILDING_STATISTICS_URL: statistics,
+    TELEGRAM_ALERT_USER_IDS: recipients,
+  } = values;
   if (!token && !webhookSecret && !recipients) return null;
   must(!!token && /^\d+:[\w-]+$/.test(token), "Set a valid TELEGRAM_BUILDING_BOT_TOKEN.");
   must(!!webhookSecret && /^[\w-]{1,256}$/.test(webhookSecret), "Set a valid TELEGRAM_BUILDING_WEBHOOK_SECRET.");
-  return { token, webhookSecret, groupId, webhook: new URL(WEBHOOK_PATH, origin),
-    statistics: statistics ? httpsUrl("TELEGRAM_BUILDING_STATISTICS_URL", statistics) : origin };
+  return {
+    token,
+    webhookSecret,
+    groupId,
+    webhook: new URL(WEBHOOK_PATH, origin),
+    statistics: statistics ? httpsUrl("TELEGRAM_BUILDING_STATISTICS_URL", statistics) : origin,
+  };
 }
 
 export function parseProduction(text: string): Production {
@@ -57,19 +68,23 @@ export function parseProduction(text: string): Production {
   must(isStationId(DEYE_STATION_ID), "Set DEYE_STATION_ID to a positive integer.");
   const origin = httpsUrl("WORKER_URL", values.WORKER_URL);
   must(origin.href === `${origin.origin}/`, "Set WORKER_URL to the dashboard's origin, without a path.");
-  const secrets = Object.fromEntries([...requiredSecrets, ...optionalSecrets].flatMap((name) => (values[name] ? [[name, values[name]]] : [])));
+  const secrets = Object.fromEntries(
+    [...requiredSecrets, ...optionalSecrets].flatMap((name) => (values[name] ? [[name, values[name]]] : [])),
+  );
   return { secrets, origin, pin, telegram: telegramConfig(values, origin) };
 }
 
 export function readProduction(): Production {
-  if (!existsSync(ENV_FILE)) throw new Error(`Create ${ENV_FILE} from .dev.vars.example and configure it for production.`);
+  if (!existsSync(ENV_FILE))
+    throw new Error(`Create ${ENV_FILE} from .dev.vars.example and configure it for production.`);
   return parseProduction(readFileSync(ENV_FILE, "utf8"));
 }
 
 /** Runs a script; what stops it is printed as one line. */
 export async function main(script: () => Promise<void>): Promise<void> {
-  try { await script(); }
-  catch (error) {
+  try {
+    await script();
+  } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   }

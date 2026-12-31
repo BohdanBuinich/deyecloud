@@ -1,49 +1,144 @@
 /* History's controls, a day's outages and the history rankings. */
 
-.history-bar { display: grid; row-gap: var(--s-2); }
+.history-bar {
+  display: grid;
+  row-gap: var(--s-2);
+}
 .history-bar .stepper {
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
 }
-.history-bar .stepper .icon-btn { background: var(--surface-2); }
-.history-bar .stepper b { font-size: var(--text-md); }
+.history-bar .stepper .icon-btn {
+  background: var(--surface-2);
+}
+.history-bar .stepper b {
+  font-size: var(--text-md);
+}
 
-.outages { display: grid; }
-.outages li { display: grid; gap: var(--s-2); padding-block: 14px; border-block-start: 1px solid var(--line); }
-.outages li:first-child { padding-block-start: 0; border: 0; }
-.outages li:last-child { padding-block-end: 0; }
-.outage-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); font: 650 var(--text-lg)/1.2 var(--font-display); }
-.outage-head > :last-child { color: var(--batt); }
-.outage-when { white-space: nowrap; }
+.outages {
+  display: grid;
+}
+.outages li {
+  display: grid;
+  gap: var(--s-2);
+  padding-block: 14px;
+  border-block-start: 1px solid var(--line);
+}
+.outages li:first-child {
+  padding-block-start: 0;
+  border: 0;
+}
+.outages li:last-child {
+  padding-block-end: 0;
+}
+.outage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+  font: 650 var(--text-lg)/1.2 var(--font-display);
+}
+.outage-head > :last-child {
+  color: var(--batt);
+}
+.outage-when {
+  white-space: nowrap;
+}
 /* The pill stands in the line without making it higher than an ended outage's. */
-.outage-when .pill { margin-block: -4px; margin-inline-start: 6px; padding: 2px 8px; font-family: var(--font-text); vertical-align: 1px; }
-.pulse { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--batt-fill); animation: beat 1.6s ease-in-out infinite; }
-@keyframes beat { 50% { opacity: .35; } }
+.outage-when .pill {
+  margin-block: -4px;
+  margin-inline-start: 6px;
+  padding: 2px 8px;
+  font-family: var(--font-text);
+  vertical-align: 1px;
+}
+.pulse {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--batt-fill);
+  animation: beat 1.6s ease-in-out infinite;
+}
+@keyframes beat {
+  50% {
+    opacity: 0.35;
+  }
+}
 
 /* Charge at the start of the line, energy at its end, in every row. */
-.outage-meta { display: flex; justify-content: space-between; gap: 4px var(--s-3); font-size: var(--text-sm); color: var(--ink-2); }
-.outage-meta > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.outage-meta b { color: var(--ink); font-weight: 650; }
+.outage-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.outage-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.outage-meta b {
+  color: var(--ink);
+  font-weight: 650;
+}
 @container (max-width: 285px) {
   /* "now" already says it: the dot alone stays beside it. */
-  .outage-when .pill { padding: 0; background: none; }
-  .outage-when .pill > span { display: none; }
-  .outage-meta { flex-direction: column; }
+  .outage-when .pill {
+    padding: 0;
+    background: none;
+  }
+  .outage-when .pill > span {
+    display: none;
+  }
+  .outage-meta {
+    flex-direction: column;
+  }
 }
 
 /* Ranking of the longest outages (month / year) */
-.ranking { display: grid; gap: 14px; }
-.ranking li { display: flex; align-items: center; gap: var(--s-3); }
-.rank {
-  inline-size: 28px; block-size: 28px; flex: none;
-  display: grid; place-items: center;
-  border-radius: 50%;
-  background: var(--surface-2); color: var(--ink-2);
-  font-size: var(--text-sm); font-weight: 700;
+.ranking {
+  display: grid;
+  gap: 14px;
 }
-.ranking li:first-child .rank { background: var(--batt-bg); color: var(--batt); }
-.ranking-main { flex: 1; min-inline-size: 0; display: grid; gap: 6px; }
-.ranking-head { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--text-md); font-weight: 600; }
-.ranking-head small { color: var(--ink-3); font-weight: 500; }
+.ranking li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.rank {
+  inline-size: 28px;
+  block-size: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ranking li:first-child .rank {
+  background: var(--batt-bg);
+  color: var(--batt);
+}
+.ranking-main {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: 6px;
+}
+.ranking-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.ranking-head small {
+  color: var(--ink-3);
+  font-weight: 500;
+}

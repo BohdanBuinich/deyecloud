@@ -9,7 +9,9 @@ const RESUME_EVENTS: readonly PageEvent[] = ["visibilitychange", "pageshow", "fo
 export function onPage(events: readonly PageEvent[], handler: () => void): () => void {
   const target = (event: PageEvent) => (event === "visibilitychange" ? document : window);
   for (const event of events) target(event).addEventListener(event, handler);
-  return () => { for (const event of events) target(event).removeEventListener(event, handler); };
+  return () => {
+    for (const event of events) target(event).removeEventListener(event, handler);
+  };
 }
 
 /** One resume is often reported by several events. */
@@ -19,7 +21,10 @@ const SAME_RESUME_MS = 500;
 export function repeatWhileShown(everyMs: number, refresh: () => void): () => void {
   let last = Date.now();
   let timer: ReturnType<typeof setInterval> | undefined;
-  const run = () => { last = Date.now(); refresh(); };
+  const run = () => {
+    last = Date.now();
+    refresh();
+  };
   const resume = () => {
     clearInterval(timer);
     if (document.hidden) return;
@@ -28,5 +33,8 @@ export function repeatWhileShown(everyMs: number, refresh: () => void): () => vo
   };
   resume();
   const stop = onPage(RESUME_EVENTS, resume);
-  return () => { clearInterval(timer); stop(); };
+  return () => {
+    clearInterval(timer);
+    stop();
+  };
 }

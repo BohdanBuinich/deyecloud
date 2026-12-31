@@ -27,7 +27,10 @@ export function monthGaps(certified: CertifiedDay[], stored: DayEnergy[], month:
   const confirmed = new Set(certified.filter(hasFigures).map(({ day }) => day));
   const [first, next] = monthBounds(month);
   const end = today < next ? today : next;
-  const known = [...certified, ...stored].map(({ day }) => day).filter((day) => day >= first && day < end).sort();
+  const known = [...certified, ...stored]
+    .map(({ day }) => day)
+    .filter((day) => day >= first && day < end)
+    .sort();
   return daysBetween(known[0] ?? end, end).filter((day) => !confirmed.has(day));
 }
 
@@ -36,11 +39,18 @@ export async function refreshMonth(sql: Sql, deye: Deye, month: string, today: s
   const certified = await monthTotals(deye, month);
   const stored = readEnergy(sql, ...monthBounds(month));
   const differing = monthDiff(certified, stored, today);
-  if (write) sql.tx(() => { for (const day of differing) replaceEnergy(sql, day); });
+  if (write)
+    sql.tx(() => {
+      for (const day of differing) replaceEnergy(sql, day);
+    });
   return {
     month,
     deyeDays: certified.length,
-    changes: differing.map((after) => ({ day: after.day, before: stored.find((row) => row.day === after.day) ?? null, after })),
+    changes: differing.map((after) => ({
+      day: after.day,
+      before: stored.find((row) => row.day === after.day) ?? null,
+      after,
+    })),
     gaps: monthGaps(certified, stored, month, today),
   };
 }

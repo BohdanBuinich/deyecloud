@@ -10,36 +10,69 @@ const SEVERITY = { fault: "alarm.fault", warn: "alarm.warning", done: "alarm.end
 const TONE = { fault: "low", warn: "batt", info: "accent", done: "stale" } as const;
 
 function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean }) {
-  const { t: msg, format: { dur, whenText } } = useI18n();
-  const when = a.start == null ? null : msg("alarm.started", { time: whenText(a.start, dayOf(now)), duration: dur((now - a.start) / 60) });
-  const row = <>
-    <span className="alert-icon"><Icon name={a.sev === "info" ? "info" : a.sev === "done" ? "check" : "alert"} /></span>
-    <span className="alert-text">
-      <span className="alert-meta">
-        {a.code && <b className="code">{a.code}</b>}
-        {a.source === "diagnostics" && <span className="tag">{msg("alarm.diagnostics")}</span>}
-        {a.sev !== "info" && <span>{msg(SEVERITY[a.sev])}</span>}
+  const {
+    t: msg,
+    format: { dur, whenText },
+  } = useI18n();
+  const when =
+    a.start == null
+      ? null
+      : msg("alarm.started", { time: whenText(a.start, dayOf(now)), duration: dur((now - a.start) / 60) });
+  const row = (
+    <>
+      <span className="alert-icon">
+        <Icon name={a.sev === "info" ? "info" : a.sev === "done" ? "check" : "alert"} />
       </span>
-      <b className="alert-title">{a.title}</b>
-      {when && <span className="alert-when">{when}</span>}
-    </span>
-  </>;
-  return <li className="alert" data-tone={TONE[a.sev]}>
-    {a.detail ? (
-      <details open={open}>
-        <summary className="alert-row">{row}<Icon name="chevR" className="alert-chevron" /></summary>
-        <p className="alert-detail">{a.detail}</p>
-      </details>
-    ) : <div className="alert-row">{row}</div>}
-  </li>;
+      <span className="alert-text">
+        <span className="alert-meta">
+          {a.code && <b className="code">{a.code}</b>}
+          {a.source === "diagnostics" && <span className="tag">{msg("alarm.diagnostics")}</span>}
+          {a.sev !== "info" && <span>{msg(SEVERITY[a.sev])}</span>}
+        </span>
+        <b className="alert-title">{a.title}</b>
+        {when && <span className="alert-when">{when}</span>}
+      </span>
+    </>
+  );
+  return (
+    <li className="alert" data-tone={TONE[a.sev]}>
+      {a.detail ? (
+        <details open={open}>
+          <summary className="alert-row">
+            {row}
+            <Icon name="chevR" className="alert-chevron" />
+          </summary>
+          <p className="alert-detail">{a.detail}</p>
+        </details>
+      ) : (
+        <div className="alert-row">{row}</div>
+      )}
+    </li>
+  );
 }
 
-export function AlertsCard({ offline, alarmsKnown, alerts, ended, now, openLog }: { offline: boolean; alarmsKnown: boolean; alerts: AlertItem[]; ended: number; now: number; openLog: () => void }) {
+export function AlertsCard({
+  offline,
+  alarmsKnown,
+  alerts,
+  ended,
+  now,
+  openLog,
+}: {
+  offline: boolean;
+  alarmsKnown: boolean;
+  alerts: AlertItem[];
+  ended: number;
+  now: number;
+  openLog: () => void;
+}) {
   const { t: msg } = useI18n();
   const faults = alerts.some((a) => a.sev === "fault");
   const active = alerts.filter(isActiveAlert).length;
   const count = active > 0 && (
-    <span className="count" data-tone={faults ? "low" : "batt"}>{msg("alarm.activeCount", { count: active })}</span>
+    <span className="count" data-tone={faults ? "low" : "batt"}>
+      {msg("alarm.activeCount", { count: active })}
+    </span>
   );
   const link = (
     <button type="button" className="row-link" onClick={openLog}>
@@ -49,14 +82,26 @@ export function AlertsCard({ offline, alarmsKnown, alerts, ended, now, openLog }
   );
   return (
     <Card title={msg("common.alerts")} aside={count || undefined}>
-      {offline ? <Empty icon="offline">{msg("alarm.stale")}</Empty>
-        : alerts.length ? <ul className="alerts">{alerts.map((a, i) => <AlertRow key={a.id} a={a} now={now} open={i === 0} />)}</ul>
-        : alarmsKnown && (
+      {offline ? (
+        <Empty icon="offline">{msg("alarm.stale")}</Empty>
+      ) : alerts.length ? (
+        <ul className="alerts">
+          {alerts.map((a, i) => (
+            <AlertRow key={a.id} a={a} now={now} open={i === 0} />
+          ))}
+        </ul>
+      ) : (
+        alarmsKnown && (
           <div className="all-clear">
-            <span className="alert-icon" data-tone="ok"><Icon name="check" /></span>
-            <div><b>{msg("alarm.noneActive")}</b></div>
+            <span className="alert-icon" data-tone="ok">
+              <Icon name="check" />
+            </span>
+            <div>
+              <b>{msg("alarm.noneActive")}</b>
+            </div>
           </div>
-        )}
+        )
+      )}
       {!offline && !alarmsKnown && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
       {!offline && link}
     </Card>

@@ -6,28 +6,46 @@ import { list, Num } from "./values";
 
 /** Figures (kWh) of a day, by the name the station stores them under. */
 export const ENERGY_FIELDS = ["gen", "use", "buy", "sell", "charge", "discharge"] as const;
-type EnergyField = typeof ENERGY_FIELDS[number];
+type EnergyField = (typeof ENERGY_FIELDS)[number];
 
 export type DayEnergy = { day: string } & Record<EnergyField, number | null>;
 /** A day of Deye's month list, with every figure. */
 export type CertifiedDay = { day: string } & Record<EnergyField, number>;
 
 const DayItem = v.pipe(
-  v.object({ year: v.number(), month: v.number(), day: v.number(), generationValue: Num, consumptionValue: Num,
-    purchaseValue: Num, gridValue: Num, chargeValue: Num, dischargeValue: Num }),
+  v.object({
+    year: v.number(),
+    month: v.number(),
+    day: v.number(),
+    generationValue: Num,
+    consumptionValue: Num,
+    purchaseValue: Num,
+    gridValue: Num,
+    chargeValue: Num,
+    dischargeValue: Num,
+  }),
   v.transform((x): DayEnergy => ({
     day: [String(x.year).padStart(4, "0"), String(x.month).padStart(2, "0"), String(x.day).padStart(2, "0")].join("-"),
-    gen: x.generationValue, use: x.consumptionValue, buy: x.purchaseValue, sell: x.gridValue, charge: x.chargeValue, discharge: x.dischargeValue,
+    gen: x.generationValue,
+    use: x.consumptionValue,
+    buy: x.purchaseValue,
+    sell: x.gridValue,
+    charge: x.chargeValue,
+    discharge: x.dischargeValue,
   })),
   v.check(({ day }) => calendarDayMs(day) != null, "must name a real day"),
 );
 
-const isWhole = (energy: DayEnergy): energy is CertifiedDay => ENERGY_FIELDS.every((field) => energy[field] != null && energy[field] >= 0);
+const isWhole = (energy: DayEnergy): energy is CertifiedDay =>
+  ENERGY_FIELDS.every((field) => energy[field] != null && energy[field] >= 0);
 
 /** `granularity` 2 is one item a day. */
 async function days(deye: Deye, [startAt, endAt]: [string, string]): Promise<DayEnergy[]> {
-  const { stationDataItems } = await deye.call("/station/history",
-    { stationId: deye.stationId, granularity: 2, startAt, endAt }, v.object({ stationDataItems: list(DayItem) }));
+  const { stationDataItems } = await deye.call(
+    "/station/history",
+    { stationId: deye.stationId, granularity: 2, startAt, endAt },
+    v.object({ stationDataItems: list(DayItem) }),
+  );
   return stationDataItems;
 }
 

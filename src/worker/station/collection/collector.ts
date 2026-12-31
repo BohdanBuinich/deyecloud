@@ -2,20 +2,18 @@
    re-arm → read Deye when a new reading is due → store → rebuild grid state → note a gap → due jobs → alerts → push.
    Alerts see every cycle, failed collections included, so a stopped collection is noticed.
    Each step after the re-arm may fail without stopping the next minute. */
-import { READING_EVERY_S, STALE_AFTER_S } from "../../../shared/freshness";
+import { READING_EVERY_S } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
 import { errorText } from "../../errorText";
 import type { TelegramCall } from "../../telegram/api";
 import { gridNominal, type StationEnv } from "../config";
 import { readDevice } from "../device/snapshot";
-import { replayGrid } from "../grid/spans";
 import { refreshMonth } from "../history/month";
-import { refillDays } from "../history/refill";
+import { affectsLive, refillDays } from "../history/refill";
 import { runDueJobs } from "../jobs";
 import { batteryJob } from "../jobs/battery";
 import { cutoffJob } from "../jobs/cutoff";
-import { noteGap } from "../jobs/gap";
 import { queueAlerts } from "../monitor/alerts";
 import { deliverAlerts, recipients } from "../monitor/outbox";
 import { problems, readFacts } from "../monitor/problems";
@@ -26,14 +24,14 @@ import { applyReading, readReading, type Applied } from "./store";
 
 /** How often the station checks whether there is something to do. */
 const CYCLE_S = 60;
-/** A reading reaches Deye Cloud up to a minute after its own time (measured in December 2026).
+/** A reading reaches Deye Cloud up to a minute after its own time.
     Asking sooner than this mostly finds the reading before it. */
 const ARRIVES_AFTER_S = 15;
 
 /** What a collection tells open pages. */
 export interface LiveOut {
-  /** New samples were stored; pages hold today up to `previousTs`. */
-  collected(now: number, previousTs: number | null): void;
+  /** Send the new or corrected samples starting at `patchFrom`. */
+  collected(now: number, patchFrom: number | null): void;
   /** Stored history of today changed. */
   dayChanged(now: number): void;
   /** Only the forecast can have changed. */
@@ -51,7 +49,7 @@ export interface CollectorDeps {
 }
 
 /** What a cycle found: no reading due yet, a new sample, the one already stored, a reading too old to store, or nothing. */
-export type Outcome = "waiting" | "stored" | "same" | "frozen" | "failed";
+type Outcome = "waiting" | "stored" | "same" | "frozen" | "failed";
 
 function outcomeOf(applied: Applied | null): Outcome {
   if (!applied) return "failed";
@@ -72,11 +70,13 @@ export class Collector {
     rearm(now + CYCLE_S);
     const due = this.readingDue(now);
     const applied = due ? await this.collect(now) : null;
-    const { todayChanged, learned } = await this.runJobs(now)
-      .catch((error: unknown) => { console.warn("Jobs failed", errorText(error)); return { todayChanged: false, learned: false }; });
+    const { todayChanged, learned } = await this.runJobs(now).catch((error: unknown) => {
+      console.warn("Jobs failed", errorText(error));
+      return { todayChanged: false, learned: false };
+    });
     await this.alert(now, due && !applied).catch((error: unknown) => console.warn("Alerts failed", errorText(error)));
     if (todayChanged) live.dayChanged(now);
-    else if (applied?.sampleTs != null) live.collected(now, applied.previousTs);
+    else if (applied?.sampleTs != null) live.collected(now, applied.patchFrom);
     else if (learned) live.forecastChanged(now);
     return due ? outcomeOf(applied) : "waiting";
   }
@@ -91,13 +91,8 @@ export class Collector {
   private async collect(now: number): Promise<Applied | null> {
     const { sql, deye, zone, env } = this.deps;
     try {
-      const applied = applyReading(sql, await fetchReading({ deye, sql, now, zone, nominal: gridNominal(env) }), now);
-      const { sampleTs, previousTs } = applied;
-      if (sampleTs != null) {
-        replayGrid(sql, Math.min(sampleTs, previousTs ?? sampleTs), now, zone);
-        if (previousTs != null && sampleTs - previousTs > STALE_AFTER_S) noteGap(sql, previousTs, sampleTs, now);
-      }
-      return applied;
+      const fetched = await fetchReading({ deye, sql, now, zone, nominal: gridNominal(env) });
+      return applyReading(sql, fetched, now, zone);
     } catch (error) {
       console.warn("Collection failed", errorText(error));
       sql.run("UPDATE health SET last_error = ?, last_error_at = ?", errorText(error), now);
@@ -111,11 +106,15 @@ export class Collector {
     const today = dayAt(now, zone);
     let todayChanged = false;
     const ran = await runDueJobs({
-      sql, deye, now, zone, sn: readDevice(sql, now)?.sn ?? null,
+      sql,
+      deye,
+      now,
+      zone,
+      sn: readDevice(sql, now)?.sn ?? null,
       history: {
         async refillDays(from, to) {
           const report = await refillDays(sql, deye, from, to, zone, now);
-          todayChanged ||= report.days.includes(today);
+          todayChanged ||= affectsLive(report, today);
           return report;
         },
         refreshMonth: (month) => refreshMonth(sql, deye, month, today, { write: true }),
@@ -128,13 +127,18 @@ export class Collector {
     const { sql, env, telegram, deye } = this.deps;
     const to = recipients(env.TELEGRAM_ALERT_USER_IDS);
     if (!telegram || !to.length) return;
-    queueAlerts(sql, {
-      reading: failed ? null : readReading(sql),
-      activeAlarms: readDevice(sql, now)?.alarms?.active,
-      pollStartedAt: now,
-      problems: problems(readFacts(sql, deye.login.status()), now),
-      lowSoc: readSettings(sql).lowSoc,
-    }, to, now);
+    queueAlerts(
+      sql,
+      {
+        reading: failed ? null : readReading(sql),
+        activeAlarms: readDevice(sql, now)?.alarms?.active,
+        pollStartedAt: now,
+        problems: problems(readFacts(sql, deye.login.status()), now),
+        lowSoc: readSettings(sql).lowSoc,
+      },
+      to,
+      now,
+    );
     await deliverAlerts(sql, telegram, to, now);
   }
 }

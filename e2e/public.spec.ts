@@ -4,7 +4,9 @@ const hero = /Світло є|Світла немає/;
 
 test("shows the building's state over the live socket, without polling", async ({ page }) => {
   const statusCalls: string[] = [];
-  page.on("request", (r) => { if (r.url().includes("/api/status")) statusCalls.push(r.url()); });
+  page.on("request", (r) => {
+    if (r.url().includes("/api/status")) statusCalls.push(r.url());
+  });
   const socket = page.waitForEvent("websocket", (ws) => ws.url().includes("/api/live"));
   await page.goto("/");
   await socket;
@@ -72,7 +74,9 @@ test("History keeps the period controls aligned with their cards on desktop and 
 
 test("the Inverter tab asks for the PIN and does not load the operator's screen", async ({ page }) => {
   const chunks: string[] = [];
-  page.on("request", (r) => { if (/InverterScreen/.test(r.url())) chunks.push(r.url()); });
+  page.on("request", (r) => {
+    if (/InverterScreen/.test(r.url())) chunks.push(r.url());
+  });
   await page.goto("/inverter");
   await expect(page.getByText("Вхід для оператора")).toBeVisible();
   expect(chunks).toEqual([]);

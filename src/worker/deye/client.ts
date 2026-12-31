@@ -7,7 +7,9 @@ import { DeyeRefusal } from "./errors";
 import { DeyeLogin, type LoginConfig } from "./login";
 import { DeyeTransport, type Outside, type TransportConfig } from "./transport";
 
-export interface DeyeConfig extends TransportConfig, LoginConfig { stationId: number }
+export interface DeyeConfig extends TransportConfig, LoginConfig {
+  stationId: number;
+}
 
 const world: Outside = { fetch, now: () => Math.floor(Date.now() / 1000) };
 
@@ -22,14 +24,17 @@ export class Deye {
     this.login = new DeyeLogin(cfg, sql, this.transport, outside.now);
   }
 
-  get requests(): number { return this.transport.requests; }
+  get requests(): number {
+    return this.transport.requests;
+  }
 
   /** Asks `path` and reads the answer by `schema`. */
   async call<const S extends v.GenericSchema>(path: string, payload: object, schema: S): Promise<v.InferOutput<S>> {
     const answer = await this.ask(path, payload);
     this.login.recordSuccess();
     const parsed = v.safeParse(schema, answer);
-    if (!parsed.success) throw new Error(`Deye ${path} answered without ${v.getDotPath(parsed.issues[0]) ?? "an object"}`);
+    if (!parsed.success)
+      throw new Error(`Deye ${path} answered without ${v.getDotPath(parsed.issues[0]) ?? "an object"}`);
     return parsed.output;
   }
 
@@ -40,7 +45,7 @@ export class Deye {
       return await this.transport.post(path, payload, { token });
     } catch (error) {
       const doubt = error instanceof DeyeRefusal && tokenDoubt(error);
-      const fresh = doubt && await this.login.replace(token, doubt);
+      const fresh = doubt && (await this.login.replace(token, doubt));
       if (!fresh) throw error;
       return this.askAgain(path, payload, fresh);
     }
@@ -50,7 +55,8 @@ export class Deye {
     try {
       return await this.transport.post(path, payload, { token });
     } catch (error) {
-      if (error instanceof DeyeRefusal && tokenDoubt(error)) this.login.recordFailure(`token refreshed but still rejected: ${error.reason}`);
+      if (error instanceof DeyeRefusal && tokenDoubt(error))
+        this.login.recordFailure(`token refreshed but still rejected: ${error.reason}`);
       throw error;
     }
   }

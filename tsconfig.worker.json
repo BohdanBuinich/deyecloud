@@ -1,19 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "lib": [
-      "ES2024"
-    ],
-    "types": [
-      "@cloudflare/workers-types",
-      "@cloudflare/vitest-plugin/types",
-      "vite/client",
-      "node"
-    ]
+    "lib": ["ES2024"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types", "vite/client", "node"]
   },
-  "include": [
-    "src/worker",
-    "src/shared",
-    "test/support"
-  ]
+  "include": ["src/worker", "src/shared", "test/support"]
 }

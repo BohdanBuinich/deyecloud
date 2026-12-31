@@ -1,10 +1,23 @@
 /* Shapes of the Deye device payload shared by the Worker and the browser. */
 
 /** One measure point from /device/latest: Deye key, raw value, unit. */
-export interface DeviceData { key: string; value: string; unit: string }
+export interface DeviceData {
+  key: string;
+  value: string;
+  unit: string;
+}
 
 /** One entry of Deye's station alarm log. `end` is null while the alarm is ongoing. */
-export interface DeyeAlert { alertId: string; deviceSn: string; name: string; level: number; impact: number; start: number; end: number | null; status: number }
+export interface DeyeAlert {
+  alertId: string;
+  deviceSn: string;
+  name: string;
+  level: number;
+  impact: number;
+  start: number;
+  end: number | null;
+  status: number;
+}
 
 /** Deye's alarm levels: 1 is a warning, from 2 on a fault. */
 export const isFault = ({ level }: Pick<DeyeAlert, "level">): boolean => level >= 2;
@@ -30,5 +43,15 @@ export interface TrendPoint {
   minOn?: number | null;
 }
 
-export interface TrendSeries { unit: string | null; points: TrendPoint[] }
-export interface DeviceHistory { sn: string; days: number; bucketSeconds: number; from: number; to: number; series: Record<string, TrendSeries> }
+export interface TrendSeries {
+  unit: string | null;
+  points: TrendPoint[];
+}
+export interface DeviceHistory {
+  sn: string;
+  days: number;
+  bucketSeconds: number;
+  from: number;
+  to: number;
+  series: Record<string, TrendSeries>;
+}

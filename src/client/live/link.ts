@@ -1,17 +1,5 @@
-/* The page's link to the station. It shows the data saved on this device at once, then
-   keeps it current over the live socket, and over plain HTTP whenever the socket cannot.
-   Either way the page says which day it holds and its newest sample, and gets only what
-   it lacks.
-
-   - The socket must bring a sync within 5 s. A socket that fails before one triggers an
-     HTTP fetch and a retry after 1, 2, then 4 s; after three such failures in a row the
-     page polls over HTTP every minute and tries the socket every 5 minutes.
-   - A live socket is pinged every 25 s while the page is visible and dropped when nothing
-     comes back within 8 s. The station answers pings without waking.
-   - After a minute hidden the socket closes and polling stops; showing the page
-     reconnects, or checks the open socket and asks for what it missed.
-
-   Everything outside it is injected, so it is tested in Node with fake timers. */
+/* WebSocket lifecycle and HTTP fallback. Only a valid sync makes a socket live.
+   A hidden page keeps its socket for one minute before pausing both transports. */
 import { batch, signal, type Signal } from "@preact/signals";
 import * as v from "valibot";
 import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type Status } from "../../shared/contract";
@@ -22,15 +10,21 @@ import type { ServerClock } from "./clock";
  *  page opened, or came back after a while in the background · ok: it answered · lost: the
  *  last try failed. A dropped socket alone changes nothing: the next try tells. */
 export type Contact = "checking" | "ok" | "lost";
-export type RefreshResult = "new" | "same" | "failed";
-export interface Saved { status: Status; day: Day | null }
+type RefreshResult = "new" | "same" | "failed";
+export interface Saved {
+  status: Status;
+  day: Day | null;
+}
 
 export interface SocketLike {
   readonly readyState: number;
   send(data: string): void;
   close(code?: number): void;
 }
-export interface SocketEvents { message(data: unknown): void; close(code: number): void }
+export interface SocketEvents {
+  message(data: unknown): void;
+  close(code: number): void;
+}
 
 export interface LinkDeps {
   openSocket(holding: Holding, on: SocketEvents): SocketLike;
@@ -46,9 +40,14 @@ export interface LinkDeps {
   elapsedNow(): number;
 }
 
-const SYNC_WITHIN_MS = 5000, RETRY_MS = [1000, 2000, 4000], FAILS_TO_POLL = 3;
-const POLL_MS = 60_000, SOCKET_WHILE_POLLING_MS = 300_000;
-const PING_EVERY_MS = 25_000, PONG_WITHIN_MS = 8000, HIDDEN_CLOSE_MS = 60_000, REFRESH_WITHIN_MS = 8000;
+const SYNC_WITHIN_MS = 5000,
+  RETRY_MS = [1000, 2000];
+const POLL_MS = 60_000,
+  SOCKET_WHILE_POLLING_MS = 300_000;
+const PING_EVERY_MS = 25_000,
+  PONG_WITHIN_MS = 8000,
+  HIDDEN_CLOSE_MS = 60_000,
+  REFRESH_WITHIN_MS = 8000;
 const OPEN = 1;
 
 const NamesBuild = v.object({ build: v.string() });
@@ -72,7 +71,7 @@ export class StationLink {
   private startedAt = 0;
   private readonly hadCache: boolean;
   private reportedFirst = false;
-  private waiters: ((ok: boolean) => void)[] = [];
+  private readonly waiters = new Set<(ok: boolean) => void>();
   private readonly timers = new Map<Timer, ReturnType<typeof setTimeout>>();
 
   /** The saved data is there before the first paint. */
@@ -84,7 +83,7 @@ export class StationLink {
   }
 
   /** What the page holds of the station's day, for the station to send the rest. */
-  holding(): Holding {
+  private holding(): Holding {
     const day = this.day.value;
     return { date: day?.date ?? null, after: day?.points.at(-1)?.ts ?? null };
   }
@@ -98,6 +97,9 @@ export class StationLink {
 
   stop(): void {
     this.stopped = true;
+    this.paused = false;
+    this.hiddenAt = null;
+    this.fetching = null;
     for (const key of this.timers.keys()) this.clear(key);
     this.dropSocket();
   }
@@ -107,12 +109,16 @@ export class StationLink {
     this.hiddenAt = Date.now();
     this.clear("pong");
     this.clear("hidden");
-    this.timers.set("hidden", setTimeout(() => {
-      this.paused = true;
-      this.clear("retry");
-      this.clear("poll");
-      this.dropSocket();
-    }, HIDDEN_CLOSE_MS));
+    this.timers.set(
+      "hidden",
+      setTimeout(() => {
+        this.paused = true;
+        this.fetching = null;
+        this.clear("retry");
+        this.clear("poll");
+        this.dropSocket();
+      }, HIDDEN_CLOSE_MS),
+    );
   }
 
   /** The page is visible again. A page that was never hidden has nothing to catch up on. */
@@ -156,19 +162,18 @@ export class StationLink {
   /** Asks for news now; tells whether a newer reading arrived. */
   refresh(): Promise<RefreshResult> {
     const before = this.status.value?.reading?.observedAt;
-    const result = (ok: boolean): RefreshResult => !ok ? "failed" : this.status.value?.reading?.observedAt !== before ? "new" : "same";
+    const result = (ok: boolean): RefreshResult =>
+      !ok ? "failed" : this.status.value?.reading?.observedAt !== before ? "new" : "same";
     const ws = this.socket;
     if (!ws || !this.socketLive || ws.readyState !== OPEN) return this.fetchHttp().then(result);
     return new Promise((resolve) => {
-      let done = false;
       const timer = setTimeout(() => finish(false), REFRESH_WITHIN_MS);
       const finish = (ok: boolean) => {
-        if (done) return;
-        done = true;
+        this.waiters.delete(finish);
         clearTimeout(timer);
         resolve(result(ok));
       };
-      this.waiters.push(finish);
+      this.waiters.add(finish);
       this.askResync(ws);
     });
   }
@@ -189,7 +194,10 @@ export class StationLink {
     });
     this.socket = ws;
     this.socketLive = false;
-    this.timers.set("sync", setTimeout(() => this.failed(ws, 0), SYNC_WITHIN_MS));
+    this.timers.set(
+      "sync",
+      setTimeout(() => this.failed(ws, 0), SYNC_WITHIN_MS),
+    );
   }
 
   private askResync(ws: SocketLike) {
@@ -201,9 +209,15 @@ export class StationLink {
     this.clear("pong");
     if (data === PONG) return;
     let json: unknown;
-    try { json = JSON.parse(String(data)); } catch { return; }
+    try {
+      json = JSON.parse(String(data));
+    } catch {
+      return;
+    }
     const out = this.receive(json, "ws");
     if (out === "invalid") return;
+    // The socket has superseded any outstanding HTTP fallback.
+    this.fetching = null;
     if (!this.socketLive) {
       this.clear("sync");
       this.becameLive(ws);
@@ -218,7 +232,7 @@ export class StationLink {
     if (v.is(NamesBuild, json)) this.deps.onBuild(json.build);
     const parsed = v.safeParse(Sync, json);
     if (!parsed.success) {
-      this.deps.report({ k: "invalid", via, path: parsed.issues[0]?.path?.map((p) => String(p.key)).join(".") ?? "" });
+      this.deps.report({ k: "invalid", via, path: v.getDotPath(parsed.issues[0]) ?? "" });
       return "invalid";
     }
     const msg = parsed.output;
@@ -245,13 +259,21 @@ export class StationLink {
       this.deps.report({ k: "mode", mode: "live", t: this.elapsed() });
     }
     this.clear("ping");
-    this.timers.set("ping", setInterval(() => { if (this.hiddenAt == null) this.ping(ws); }, PING_EVERY_MS));
+    this.timers.set(
+      "ping",
+      setInterval(() => {
+        if (this.hiddenAt == null) this.ping(ws);
+      }, PING_EVERY_MS),
+    );
   }
 
   private ping(ws: SocketLike) {
     // Offline, visibility and the heartbeat can all request a ping for the same socket.
     if (this.timers.has("pong")) return;
-    this.timers.set("pong", setTimeout(() => this.failed(ws, 4000), PONG_WITHIN_MS));
+    this.timers.set(
+      "pong",
+      setTimeout(() => this.failed(ws, 4000), PONG_WITHIN_MS),
+    );
     ws.send(PING);
   }
 
@@ -263,24 +285,20 @@ export class StationLink {
     if (this.stopped || this.paused) return;
     this.fails = wasLive ? 0 : this.fails + 1;
     this.deps.report({ k: "ws", t: this.elapsed(), code, n: this.fails, live: wasLive });
-    if (wasLive) {
-      // A drop after a healthy session (a deploy, a network switch): reconnect quietly.
-      this.timers.set("retry", setTimeout(() => this.connect(), RETRY_MS[0]));
-      return;
+    if (!wasLive && !this.polling) {
+      void this.fetchHttp();
+      if (this.fails > RETRY_MS.length) {
+        this.polling = true;
+        this.deps.report({ k: "mode", mode: "polling", t: this.elapsed() });
+        this.schedulePoll();
+      }
     }
-    if (this.polling) {
-      this.timers.set("retry", setTimeout(() => this.connect(), SOCKET_WHILE_POLLING_MS));
-      return;
-    }
-    void this.fetchHttp();
-    if (this.fails >= FAILS_TO_POLL) {
-      this.polling = true;
-      this.deps.report({ k: "mode", mode: "polling", t: this.elapsed() });
-      this.schedulePoll();
-      this.timers.set("retry", setTimeout(() => this.connect(), SOCKET_WHILE_POLLING_MS));
-      return;
-    }
-    this.timers.set("retry", setTimeout(() => this.connect(), RETRY_MS[this.fails - 1]));
+    // A dropped live connection gets the shortest retry without switching to HTTP.
+    const delay = this.polling ? SOCKET_WHILE_POLLING_MS : RETRY_MS[Math.max(0, this.fails - 1)];
+    this.timers.set(
+      "retry",
+      setTimeout(() => this.connect(), delay),
+    );
   }
 
   private dropSocket() {
@@ -290,31 +308,45 @@ export class StationLink {
     for (const key of ["sync", "ping", "pong"] as const) this.clear(key);
     this.settle(false);
     if (ws && ws.readyState <= OPEN) {
-      try { ws.close(1000); } catch { /* already closing */ }
+      try {
+        ws.close(1000);
+      } catch {
+        /* already closing */
+      }
     }
   }
 
   private schedulePoll() {
     this.clear("poll");
-    this.timers.set("poll", setInterval(() => { if (!this.paused) void this.fetchHttp(); }, POLL_MS));
+    this.timers.set(
+      "poll",
+      setInterval(() => {
+        if (!this.paused) void this.fetchHttp();
+      }, POLL_MS),
+    );
   }
 
   /** One HTTP sync (a second, whole one when the first could not be applied); resolves
    *  whether the station answered. */
   private fetchHttp(): Promise<boolean> {
     if (this.fetching) return this.fetching;
-    const once = async (holding: Holding) => {
-      const out = this.receive(await this.deps.fetchSync(holding), "http");
-      if (out === "invalid") throw new Error("invalid answer");
-      return out;
+    const request = async (holding: Holding) => {
+      const json = await this.deps.fetchSync(holding);
+      // Check ownership before touching the signals, server clock or offline cache.
+      if (this.fetching !== mine) return this.socketLive ? "ok" : "invalid";
+      return this.receive(json, "http");
     };
-    const mine: Promise<boolean> = once(this.holding())
-      .then((out) => (out === "resync" ? once({ date: null, after: null }) : out))
-      .then(() => true, () => false)
+    const mine: Promise<boolean> = request(this.holding())
+      .then((result) => (result === "resync" ? request({ date: null, after: null }) : result))
+      .then(
+        (result) => result === "ok",
+        () => false,
+      )
       .then((ok) => {
-        if (this.fetching !== mine) return ok;
-        this.fetching = null;
-        if (!this.socketLive && !this.stopped) this.contact.value = ok ? "ok" : "lost";
+        if (this.fetching === mine) {
+          this.fetching = null;
+          if (!this.socketLive && !this.stopped) this.contact.value = ok ? "ok" : "lost";
+        }
         return ok;
       });
     this.fetching = mine;
@@ -322,10 +354,12 @@ export class StationLink {
   }
 
   private settle(ok: boolean) {
-    for (const waiter of this.waiters.splice(0)) waiter(ok);
+    for (const waiter of this.waiters) waiter(ok);
   }
 
-  private elapsed() { return Math.round(this.deps.elapsedNow() - this.startedAt); }
+  private elapsed() {
+    return Math.round(this.deps.elapsedNow() - this.startedAt);
+  }
 
   private clear(key: Timer) {
     const t = this.timers.get(key);

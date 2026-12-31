@@ -6,7 +6,7 @@ import { upsert } from "./upsert";
 
 const GRID_FIELDS = ["outage_min", "known_min"] as const;
 const DAY_FIELDS = [...ENERGY_FIELDS, ...GRID_FIELDS] as const;
-export type DailyRow = { day: string } & Record<typeof DAY_FIELDS[number], number | null>;
+export type DailyRow = { day: string } & Record<(typeof DAY_FIELDS)[number], number | null>;
 
 export const DAILY_COLUMNS = ["day", ...DAY_FIELDS].join(", ");
 
@@ -23,4 +23,8 @@ export const readDayTotals = (sql: Sql, day: string): DayTotals | null =>
 
 /** Stored energy of the days in [from, to). */
 export const readEnergy = (sql: Sql, from: string, to: string): DayEnergy[] =>
-  sql.all<DayEnergy>(`SELECT day, ${ENERGY_FIELDS.join(", ")} FROM daily WHERE day >= ? AND day < ? ORDER BY day`, from, to);
+  sql.all<DayEnergy>(
+    `SELECT day, ${ENERGY_FIELDS.join(", ")} FROM daily WHERE day >= ? AND day < ? ORDER BY day`,
+    from,
+    to,
+  );

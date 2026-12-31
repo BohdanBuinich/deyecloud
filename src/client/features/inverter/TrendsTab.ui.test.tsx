@@ -11,7 +11,11 @@ it("requests all three phases and lets the operator independently toggle their t
   const point = (i: number, value: number) => ({ t: from + i * 900, avg: value, min: value, max: value });
   const series = (...points: TrendSeries["points"]): TrendSeries => ({ unit: "V", points });
   vi.mocked(getDeviceHistory).mockResolvedValue({
-    sn: "TEST", days: 1, from, to: from + 2700, bucketSeconds: 900,
+    sn: "TEST",
+    days: 1,
+    from,
+    to: from + 2700,
+    bucketSeconds: 900,
     series: {
       GridVoltageL1: series(point(0, 230), point(1, 231), point(3, 0)),
       GridVoltageL2: series({ ...point(0, 107.5), min: 0, max: 215, minOn: 215 }, point(1, 226), point(2, 227)),
@@ -22,7 +26,11 @@ it("requests all three phases and lets the operator independently toggle their t
   render(<TrendsTab sn="TEST" now={from + 2700} />);
   fireEvent.click(screen.getByRole("button", { name: "Мережа" }));
   const chart = await screen.findByRole("slider");
-  expect(getDeviceHistory).toHaveBeenCalledWith("TEST", 1, expect.arrayContaining(["GridVoltageL1", "GridVoltageL2", "GridVoltageL3"]));
+  expect(getDeviceHistory).toHaveBeenCalledWith(
+    "TEST",
+    1,
+    expect.arrayContaining(["GridVoltageL1", "GridVoltageL2", "GridVoltageL3"]),
+  );
   expect(chart.querySelectorAll(".trend-line")).toHaveLength(3);
   expect(chart.querySelectorAll(".trend-gap")).toHaveLength(0);
   expect(chart.getAttribute("aria-valuetext")).toContain("L2: Немає вимірювання");

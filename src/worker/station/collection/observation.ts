@@ -14,7 +14,8 @@ const reports = (values: Values) => FIELDS.some((f) => values[f] != null);
 
 /** The inverter's reading leaves nothing for the station to add: every value, recent enough. */
 export function inverterSuffices(device: DeviceSnapshot | null, now: number): boolean {
-  if (device == null || device.availability?.status === "offline" || now - device.collectionTime > SOURCE_WINDOW_S) return false;
+  if (device == null || device.availability?.status === "offline" || now - device.collectionTime > SOURCE_WINDOW_S)
+    return false;
   const values = measures(device.dataList);
   return FIELDS.every((field) => values[field] != null);
 }
@@ -23,8 +24,13 @@ export function observation(station: StationLatest | null, device: DeviceSnapsho
   const { gridV: volts, ...inverter } = measures(device?.dataList ?? []);
   const plant: Values = station ? { ...station, soc: percent(station.soc) } : {};
 
-  const inverterAt = device && device.availability?.status !== "offline" && (volts != null || reports(inverter))
-    && isObservationTime(device.collectionTime, now) ? device.collectionTime : null;
+  const inverterAt =
+    device &&
+    device.availability?.status !== "offline" &&
+    (volts != null || reports(inverter)) &&
+    isObservationTime(device.collectionTime, now)
+      ? device.collectionTime
+      : null;
   const plantAt = station && reports(plant) && isObservationTime(station.at, now) ? station.at : null;
   const useInverter = inverterAt != null && inverterAt >= (plantAt ?? 0) - SOURCE_WINDOW_S;
   const usePlant = plantAt != null && plantAt >= (inverterAt ?? 0) - SOURCE_WINDOW_S;
@@ -34,7 +40,12 @@ export function observation(station: StationLatest | null, device: DeviceSnapsho
   const read = (f: Field) => (fromInverter(f) ? inverter[f] : fromPlant(f) ? plant[f] : null) ?? null;
   const gridV = useInverter ? volts : null;
   return {
-    genPower: read("genPower"), usePower: read("usePower"), gridPower: read("gridPower"), battPower: read("battPower"), soc: read("soc"), gridV,
+    genPower: read("genPower"),
+    usePower: read("usePower"),
+    gridPower: read("gridPower"),
+    battPower: read("battPower"),
+    soc: read("soc"),
+    gridV,
     observedAt: observedAtOf([
       { used: FIELDS.some(fromPlant), ts: plantAt },
       { used: gridV != null || FIELDS.some(fromInverter), ts: inverterAt },

@@ -7,12 +7,12 @@ const num = v.nullable(v.number());
 export const DEFAULT_CUTOFF_SOC = 10;
 
 export const Reading = v.object({
-  observedAt: v.number(),    // the inverter's own measurement time (unix s)
-  soc: num,                  // battery charge, %
-  battPower: num,            // W, + discharge / − charge
-  usePower: num,             // W, building load
-  gridPower: num,            // W, + import / − export
-  gridV: num,                // highest grid phase voltage
+  observedAt: v.number(), // the inverter's own measurement time (unix s)
+  soc: num, // battery charge, %
+  battPower: num, // W, + discharge / − charge
+  usePower: num, // W, building load
+  gridPower: num, // W, + import / − export
+  gridV: num, // highest grid phase voltage
 });
 export type Reading = v.InferOutput<typeof Reading>;
 

@@ -11,7 +11,9 @@ export function UpdateScreen() {
   const loading = phase === "loading";
   const title = useRef<HTMLHeadingElement>(null);
   // It replaces everything, also what had the focus.
-  useEffect(() => { title.current?.focus(); }, []);
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
 
   function refresh() {
     if (loading) return;
@@ -22,11 +24,19 @@ export function UpdateScreen() {
   return (
     <main className="update">
       <div className="update-card" role="alertdialog" aria-labelledby="update-title" aria-describedby="update-text">
-        <span className="update-badge" data-busy={loading}><Icon name="refresh" /></span>
-        <h1 id="update-title" ref={title} tabIndex={-1}>{msg("update.title")}</h1>
+        <span className="update-badge" data-busy={loading}>
+          <Icon name="refresh" />
+        </span>
+        <h1 id="update-title" ref={title} tabIndex={-1}>
+          {msg("update.title")}
+        </h1>
         <p id="update-text">{msg("update.text")}</p>
-        <button type="button" className="btn" aria-disabled={loading} onClick={refresh}>{msg(loading ? "update.loading" : "update.refresh")}</button>
-        <p className="update-error" role="status">{phase === "failed" && msg("update.failed")}</p>
+        <button type="button" className="btn" aria-disabled={loading} onClick={refresh}>
+          {msg(loading ? "update.loading" : "update.refresh")}
+        </button>
+        <p className="update-error" role="status">
+          {phase === "failed" && msg("update.failed")}
+        </p>
       </div>
     </main>
   );

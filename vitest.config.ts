@@ -12,7 +12,10 @@ import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 /** The mock runs inside the Workers runtime, which takes JavaScript. */
 const mockDeye = stripTypeScriptTypes(readFileSync("mock/deye.ts", "utf8"));
 const define = { __APP_BUILD__: JSON.stringify("test") };
-const client = { plugins: [precompiledMessages(MESSAGE_TABLES)], oxc: { jsx: { runtime: "automatic" as const, importSource: "preact" } } };
+const client = {
+  plugins: [precompiledMessages(MESSAGE_TABLES)],
+  oxc: { jsx: { runtime: "automatic" as const, importSource: "preact" } },
+};
 
 export default defineConfig({
   test: {
@@ -38,27 +41,32 @@ export default defineConfig({
       },
       {
         define,
-        plugins: [cloudflareTest({
-          main: "./src/worker/index.ts",
-          remoteBindings: false,
-          miniflare: {
-            ...runtime,
-            durableObjects: { STATION: { className: "Station", useSQLite: true } },
-            ratelimits: { CLIENT_REPORTS: { namespace_id: "1001", simple: clientReportLimit } },
-            bindings: {
-              SITE_TIME_ZONE: "Europe/Kyiv",
-              DEYE_BASE_URL: "https://deye.mock/v1.0",
-              DEYE_APP_ID: "app", DEYE_APP_SECRET: "secret", DEYE_EMAIL: "op@example.test", DEYE_PASSWORD: "pw",
-              DEYE_STATION_ID: "1",
-              APP_PIN: "123456",
-              SESSION_SECRET: "test-session-secret-at-least-32-chars",
-              TELEGRAM_BUILDING_BOT_TOKEN: "bot-token",
-              TELEGRAM_BUILDING_WEBHOOK_SECRET: "hook-secret",
+        plugins: [
+          cloudflareTest({
+            main: "./src/worker/index.ts",
+            remoteBindings: false,
+            miniflare: {
+              ...runtime,
+              durableObjects: { STATION: { className: "Station", useSQLite: true } },
+              ratelimits: { CLIENT_REPORTS: { namespace_id: "1001", simple: clientReportLimit } },
+              bindings: {
+                SITE_TIME_ZONE: "Europe/Kyiv",
+                DEYE_BASE_URL: "https://deye.mock/v1.0",
+                DEYE_APP_ID: "app",
+                DEYE_APP_SECRET: "secret",
+                DEYE_EMAIL: "op@example.test",
+                DEYE_PASSWORD: "pw",
+                DEYE_STATION_ID: "1",
+                APP_PIN: "123456",
+                SESSION_SECRET: "test-session-secret-at-least-32-chars",
+                TELEGRAM_BUILDING_BOT_TOKEN: "bot-token",
+                TELEGRAM_BUILDING_WEBHOOK_SECRET: "hook-secret",
+              },
+              outboundService: "deye",
+              workers: [{ name: "deye", modules: [{ type: "ESModule", path: "deye.mjs", contents: mockDeye }] }],
             },
-            outboundService: "deye",
-            workers: [{ name: "deye", modules: [{ type: "ESModule", path: "deye.mjs", contents: mockDeye }] }],
-          },
-        })],
+          }),
+        ],
         test: {
           name: "worker",
           include: ["src/**/*.worker.test.ts"],

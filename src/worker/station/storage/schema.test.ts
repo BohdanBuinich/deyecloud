@@ -12,8 +12,26 @@ const VERSION_8 = `ALTER TABLE device ADD COLUMN mid_v REAL; ALTER TABLE device 
 
 describe("migrate", () => {
   it("creates the station's tables", () => {
-    expect(tables(station())).toEqual(["alert_outbox", "alert_state", "auth", "daily", "device", "device_samples", "deye_auth", "deye_pauses",
-      "grid_spans", "health", "jobs", "live_status", "pin_failures", "reading", "samples", "schema_version", "settings", "station"]);
+    expect(tables(station())).toEqual([
+      "alert_outbox",
+      "alert_state",
+      "auth",
+      "daily",
+      "device",
+      "device_samples",
+      "deye_auth",
+      "deye_pauses",
+      "grid_spans",
+      "health",
+      "jobs",
+      "live_status",
+      "pin_failures",
+      "reading",
+      "samples",
+      "schema_version",
+      "settings",
+      "station",
+    ]);
   });
 
   it("upgrades earlier versions to the same tables and keeps their data", () => {
@@ -22,9 +40,19 @@ describe("migrate", () => {
       ${VERSION_8}; UPDATE schema_version SET version = 7`);
     migrate(sql, STATION, 2);
     expect(sql.one("SELECT version FROM schema_version")).toEqual({ version: VERSION });
-    const columns = (of: typeof sql) => tables(of).map((table) => [table, of.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).map((c) => c.name).sort()]);
+    const columns = (of: typeof sql) =>
+      tables(of).map((table) => [
+        table,
+        of
+          .all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`)
+          .map((c) => c.name)
+          .sort(),
+      ]);
     expect(columns(sql)).toEqual(columns(station()));
-    expect(sql.one("SELECT * FROM deye_auth")).toEqual({ ...station().one<object>("SELECT * FROM deye_auth"), token: "T" });
+    expect(sql.one("SELECT * FROM deye_auth")).toEqual({
+      ...station().one<object>("SELECT * FROM deye_auth"),
+      token: "T",
+    });
   });
 
   it("keeps the measured battery for the forecast, and has it analysed at once", () => {
@@ -34,7 +62,10 @@ describe("migrate", () => {
       INSERT INTO jobs (name, next_run, state) VALUES ('battery', 5000, '{"capKwh":62}'), ('batteryConfig', 5000, NULL), ('month', 5000, NULL)`);
     migrate(sql, STATION, 2);
     expect(sql.one("SELECT * FROM live_status")).toBeNull();
-    expect(sql.all("SELECT name, next_run FROM jobs ORDER BY name")).toEqual([{ name: "battery", next_run: 0 }, { name: "month", next_run: 5000 }]);
+    expect(sql.all("SELECT name, next_run FROM jobs ORDER BY name")).toEqual([
+      { name: "battery", next_run: 0 },
+      { name: "month", next_run: 5000 },
+    ]);
     expect(readLearned(sql)).toEqual({ health: { capKwh: 62 }, margin: null, chargeTimes: {} });
   });
 
@@ -43,6 +74,21 @@ describe("migrate", () => {
     sql.run("UPDATE schema_version SET version = 6");
     expect(() => migrate(sql, STATION, 2)).toThrow("Station storage of version 6 is too old to upgrade");
     expect(sql.one("SELECT version FROM schema_version")).toEqual({ version: 6 });
+  });
+
+  it("rejects a newer schema before writing any rows", () => {
+    const sql = station();
+    sql.run("UPDATE schema_version SET version = ?", VERSION + 1);
+    sql.run("DELETE FROM settings");
+    expect(() => migrate(sql, STATION, 2)).toThrow(/newer/);
+    expect(sql.one("SELECT * FROM settings")).toBeNull();
+  });
+
+  it("rolls back an upgrade when the station identity is wrong", () => {
+    const sql = station();
+    sql.exec(`${VERSION_8}; UPDATE schema_version SET version = 8`);
+    expect(() => migrate(sql, { ...STATION, id: "2" }, 2)).toThrow(/station 1/);
+    expect(sql.one("SELECT version FROM schema_version")).toEqual({ version: 8 });
   });
 
   it("is idempotent", () => {

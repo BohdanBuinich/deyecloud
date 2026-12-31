@@ -10,28 +10,55 @@ import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 
 /** The first of several keys that this inverter model reports. */
 const pick = (r: Measures, ...keys: string[]) => {
-  for (const k of keys) { const v = r(k); if (v != null) return v; }
+  for (const k of keys) {
+    const v = r(k);
+    if (v != null) return v;
+  }
   return null;
 };
 
 /** One phase. Power keeps Deye's sign: on the grid + is import, on the inverter
  *  output − means the phase pushes energy back into the inverter. */
-export interface Phase { name: "L1" | "L2" | "L3"; v: number | null; a: number | null; w: number | null }
-interface Channel { n: number; a: number | null; w: number | null }
+export interface Phase {
+  name: "L1" | "L2" | "L3";
+  v: number | null;
+  a: number | null;
+  w: number | null;
+}
+interface Channel {
+  n: number;
+  a: number | null;
+  w: number | null;
+}
 
 export interface InverterModel {
   sn: string;
-  model: string;               // "Three-phase hybrid inverter"
+  model: string; // "Three-phase hybrid inverter"
   ratedW: number | null;
   collectedAt: number;
   alarmsKnown: boolean;
-  grid: { on: boolean | null; hz: number | null; totalW: number | null; phases: Phase[]; importToday: number | null; importTotal: number | null };
-  load: { totalW: number | null; loadShare: number | null; phases: Phase[]; imbalancePct: number | null; today: number | null; total: number | null };
+  grid: { on: boolean | null; hz: number | null; phases: Phase[]; importToday: number | null };
+  load: {
+    totalW: number | null;
+    loadShare: number | null;
+    phases: Phase[];
+    imbalancePct: number | null;
+    today: number | null;
+  };
   output: { totalW: number | null; phases: Phase[] };
   battery: {
-    soc: number | null; w: number | null; v: number | null; a: number | null; tempC: number | null;
-    bmsV: [number, number] | null; ratedAh: number | null; channels: Channel[];
-    chargeToday: number | null; dischargeToday: number | null; chargeTotal: number | null; dischargeTotal: number | null;
+    soc: number | null;
+    w: number | null;
+    v: number | null;
+    a: number | null;
+    tempC: number | null;
+    bmsV: [number, number] | null;
+    ratedAh: number | null;
+    channels: Channel[];
+    chargeToday: number | null;
+    dischargeToday: number | null;
+    chargeTotal: number | null;
+    dischargeTotal: number | null;
   };
   inverterTempC: number | null;
   groups: DGroup[];
@@ -47,7 +74,11 @@ const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];
  *  has only grown old since, and a newer one is on its way · offline: not reporting. */
 export type Reporting = "live" | "checking" | "offline";
 
-export function reporting(dev: DeviceSnapshot, now: number, { at, loading, failed }: { at?: number; loading: boolean; failed: boolean }): Reporting {
+export function reporting(
+  dev: DeviceSnapshot,
+  now: number,
+  { at, loading, failed }: { at?: number; loading: boolean; failed: boolean },
+): Reporting {
   if (dev.availability?.status === "offline") return "offline";
   const freshAt = (time: number) => time - dev.collectionTime < STALE_AFTER_S;
   if (freshAt(now)) return "live";
@@ -56,13 +87,24 @@ export function reporting(dev: DeviceSnapshot, now: number, { at, loading, faile
 
 export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE): InverterModel {
   const r = readMeasures(dev.dataList);
-  const gridPhases = PH.map((i): Phase => ({ name: name(i), v: r(`GridVoltageL${i}`), a: r(`GridCurrentL${i}`), w: pick(r, `GridPowerL${i}`, `ExternalCT${i}Power`) }));
+  const gridPhases = PH.map((i): Phase => ({
+    name: name(i),
+    v: r(`GridVoltageL${i}`),
+    a: r(`GridCurrentL${i}`),
+    w: pick(r, `GridPowerL${i}`, `ExternalCT${i}Power`),
+  }));
   const volts = gridPhases.map((p) => p.v).filter((v): v is number => v != null);
-  const loadPhases = PH.map((i, k): Phase => ({ name: name(i), v: r(`LoadVoltageL${i}`), a: null, w: pick(r, `LoadPowerL${i}`, `LoadPhasePower${ABC[k]}`) }));
+  const loadPhases = PH.map((i, k): Phase => ({
+    name: name(i),
+    v: r(`LoadVoltageL${i}`),
+    a: null,
+    w: pick(r, `LoadPowerL${i}`, `LoadPhasePower${ABC[k]}`),
+  }));
   const loadW = loadPhases.map((p) => p.w).filter((w): w is number => w != null);
   const loadTotal = pick(r, "TotalConsumptionPower", "TotalLoadPower");
   const ratedW = r("RatedPower");
-  const bmsLo = r("BMSDisChargeVoltage"), bmsHi = r("BMSChargeVoltage");
+  const bmsLo = r("BMSDisChargeVoltage"),
+    bmsHi = r("BMSChargeVoltage");
   const maxLoad = loadW.length === 3 && loadW.every((w) => w >= 0) ? Math.max(...loadW) : 0;
   return {
     sn: dev.sn,
@@ -73,10 +115,8 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
     grid: {
       on: volts.length ? volts.some((v) => v >= GRID_ON_V) : null,
       hz: r("GridFrequency"),
-      totalW: r("TotalGridPower"),
       phases: gridPhases,
       importToday: r("DailyEnergyPurchased"),
-      importTotal: r("TotalEnergyBuy"),
     },
     load: {
       totalW: loadTotal,
@@ -84,11 +124,15 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
       phases: loadPhases,
       imbalancePct: maxLoad > 0 ? Math.round(((maxLoad - Math.min(...loadW)) / maxLoad) * 100) : null,
       today: r("DailyConsumption"),
-      total: r("TotalConsumption"),
     },
     output: {
       totalW: r("TotalInverterOutputPower"),
-      phases: PH.map((i, k): Phase => ({ name: name(i), v: r(OUT_V[k]), a: r(OUT_A[k]), w: r(`InverterOutputPowerL${i}`) })),
+      phases: PH.map((i, k): Phase => ({
+        name: name(i),
+        v: r(OUT_V[k]),
+        a: r(OUT_A[k]),
+        w: r(`InverterOutputPowerL${i}`),
+      })),
     },
     battery: {
       soc: r("SOC"),
@@ -98,7 +142,11 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
       tempC: r("Temperature- Battery"),
       bmsV: bmsLo != null && bmsHi != null ? [bmsLo, bmsHi] : null,
       ratedAh: r("BatteryRatedCapacity"),
-      channels: (dev.battChannelsActive ?? batteryChannels(dev.dataList)).map((n) => ({ n, a: r(`BatteryCurrent${n}`), w: r(`BatteryPower${n}`) })),
+      channels: (dev.battChannelsActive ?? batteryChannels(dev.dataList)).map((n) => ({
+        n,
+        a: r(`BatteryCurrent${n}`),
+        w: r(`BatteryPower${n}`),
+      })),
       chargeToday: r("DailyChargingEnergy"),
       dischargeToday: r("DailyDischargingEnergy"),
       chargeTotal: r("TotalChargeEnergy"),

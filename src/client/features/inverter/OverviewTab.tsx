@@ -11,10 +11,22 @@ import { KeyValues, Meter, Value } from "../../ui/Measure";
 import { Empty } from "../../ui/States";
 import { AlertsCard } from "./AlertList";
 
-const HEAT = { ok: ["ok", "inverter.normalTemperature"], warm: ["batt", "inverter.warm"], hot: ["low", "inverter.hot"] } as const;
+const HEAT = {
+  ok: ["ok", "inverter.normalTemperature"],
+  warm: ["batt", "inverter.warm"],
+  hot: ["low", "inverter.hot"],
+} as const;
 
 /** A wide reading spans the two-column layout on narrow screens. */
-function Vital({ icon, label, aside, value, note, visual, wide }: {
+function Vital({
+  icon,
+  label,
+  aside,
+  value,
+  note,
+  visual,
+  wide,
+}: {
   icon: IconName;
   label: string;
   aside?: string;
@@ -25,7 +37,10 @@ function Vital({ icon, label, aside, value, note, visual, wide }: {
 }) {
   return (
     <dl className={`vital${wide ? " is-wide" : ""}`}>
-      <dt className="vital-label"><Icon name={icon} />{label}</dt>
+      <dt className="vital-label">
+        <Icon name={icon} />
+        {label}
+      </dt>
       {aside && <dd className="vital-aside">{aside}</dd>}
       <dd className="vital-value">{value}</dd>
       {note && <dd className="vital-note">{note}</dd>}
@@ -35,16 +50,23 @@ function Vital({ icon, label, aside, value, note, visual, wide }: {
 }
 
 function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) {
-  const { t: msg, format: { axisN, k2, kw, k0 } } = useI18n();
+  const {
+    t: msg,
+    format: { axisN, k2, kw, k0 },
+  } = useI18n();
   if (offline) return <Empty icon="offline">{msg("inverter.stale")}</Empty>;
   const { grid, load, battery, ratedW, inverterTempC: temperature } = model;
   const temperatureState = temperature == null ? null : HEAT[heat(temperature)];
-  const gridState = msg(grid.on == null ? "inverter.noGridReading" : grid.on ? "inverter.gridVoltagePresent" : "inverter.gridUnavailable");
-  const frequency = grid.on && grid.hz != null && grid.hz > 0 ? msg("inverter.hertz", { value: k2.format(grid.hz) }) : null;
+  const gridState = msg(
+    grid.on == null ? "inverter.noGridReading" : grid.on ? "inverter.gridVoltagePresent" : "inverter.gridUnavailable",
+  );
+  const frequency =
+    grid.on && grid.hz != null && grid.hz > 0 ? msg("inverter.hertz", { value: k2.format(grid.hz) }) : null;
   const gridAside = frequency ? `${gridState} · ${frequency}` : gridState;
-  const loadNote = load.loadShare != null && ratedW
-    ? msg("inverter.loadShare", { share: Math.round(load.loadShare * 100), rated: k0.format(ratedW / 1000) })
-    : msg("inverter.unknownRating");
+  const loadNote =
+    load.loadShare != null && ratedW
+      ? msg("inverter.loadShare", { share: Math.round(load.loadShare * 100), rated: k0.format(ratedW / 1000) })
+      : msg("inverter.unknownRating");
   const batteryNote = () => {
     if (battery.w == null) return msg("inverter.unknownPower");
     const flow = batteryFlow(battery.w);
@@ -54,63 +76,114 @@ function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) 
 
   return (
     <div className="vitals">
-      <Vital wide icon={grid.on === false ? "pylonOff" : "pylon"} label={msg("common.grid")}
+      <Vital
+        wide
+        icon={grid.on === false ? "pylonOff" : "pylon"}
+        label={msg("common.grid")}
         aside={gridAside}
-        value={<ul className="grid-voltages" aria-label={msg("inverter.voltageByPhase")}>
-          {grid.phases.map(({ name, v }) => (
-            <li key={name} data-phase={name}>
-              <span className="phase-label">{name}</span>{" "}
-              {v == null ? <span>—</span> : <Value v={axisN.format(v)} unit={msg("unit.v")} />}
-            </li>
-          ))}
-        </ul>} />
-      <Vital wide icon="building" label={msg("common.load")}
+        value={
+          <ul className="grid-voltages" aria-label={msg("inverter.voltageByPhase")}>
+            {grid.phases.map(({ name, v }) => (
+              <li key={name} data-phase={name}>
+                <span className="phase-label">{name}</span>{" "}
+                {v == null ? <span>—</span> : <Value v={axisN.format(v)} unit={msg("unit.v")} />}
+              </li>
+            ))}
+          </ul>
+        }
+      />
+      <Vital
+        wide
+        icon="building"
+        label={msg("common.load")}
         value={load.totalW == null ? "—" : <Value v={kw.format(load.totalW / 1000)} unit={msg("unit.kw")} />}
         note={loadNote}
-        visual={<Meter value={load.loadShare} max={1} tone="accent" />} />
-      <Vital icon={batteryIcon(battery.soc)} label={msg("common.battery")} aside={battery.tempC == null ? undefined : `${k0.format(battery.tempC)}\u00a0°C`}
+        visual={<Meter value={load.loadShare} max={1} tone="accent" />}
+      />
+      <Vital
+        icon={batteryIcon(battery.soc)}
+        label={msg("common.battery")}
+        aside={battery.tempC == null ? undefined : `${k0.format(battery.tempC)}\u00a0°C`}
         value={battery.soc == null ? "—" : <Value v={Math.round(battery.soc)} unit="%" />}
         note={batteryNote()}
-        visual={<Meter value={battery.soc} max={100} tone={looksLow(battery.soc) ? "low" : "ok"} />} />
-      <Vital icon="temp" label={msg("common.inverter")}
+        visual={<Meter value={battery.soc} max={100} tone={looksLow(battery.soc) ? "low" : "ok"} />}
+      />
+      <Vital
+        icon="temp"
+        label={msg("common.inverter")}
         value={temperature == null ? "—" : <Value v={k0.format(temperature)} unit="°C" />}
         note={msg(temperatureState?.[1] ?? "chart.noDataLower")}
-        visual={<Meter value={temperature} max={80} tone={temperatureState?.[0] ?? "stale"} />} />
+        visual={<Meter value={temperature} max={80} tone={temperatureState?.[0] ?? "stale"} />}
+      />
     </div>
   );
 }
 
-export function OverviewTab({ model, offline, alerts, resolvedCount, now, openLog }: {
-  model: InverterModel; offline: boolean; alerts: AlertItem[]; resolvedCount: number; now: number; openLog: () => void;
+export function OverviewTab({
+  model,
+  offline,
+  alerts,
+  resolvedCount,
+  now,
+  openLog,
+}: {
+  model: InverterModel;
+  offline: boolean;
+  alerts: AlertItem[];
+  resolvedCount: number;
+  now: number;
+  openLog: () => void;
 }) {
-  const { t: msg, format: { kwh, measurement } } = useI18n();
-  const energy = (value: number | null) => value == null ? "—" : kwh(value);
+  const {
+    t: msg,
+    format: { kwh, measurement },
+  } = useI18n();
+  const energy = (value: number | null) => (value == null ? "—" : kwh(value));
   return (
     <>
-      <Card title={msg("common.now")} className="span-all"><Vitals model={model} offline={offline} /></Card>
-      <AlertsCard offline={offline} alarmsKnown={model.alarmsKnown} alerts={alerts} ended={resolvedCount} now={now} openLog={openLog} />
+      <Card title={msg("common.now")} className="span-all">
+        <Vitals model={model} offline={offline} />
+      </Card>
+      <AlertsCard
+        offline={offline}
+        alarmsKnown={model.alarmsKnown}
+        alerts={alerts}
+        ended={resolvedCount}
+        now={now}
+        openLog={openLog}
+      />
       <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")}>
-        <KeyValues rows={[
-          { k: msg("common.used"), v: energy(model.load.today) },
-          { k: msg("common.gridImport"), v: energy(model.grid.importToday) },
-          { k: msg("inverter.batteryCharge"), v: energy(model.battery.chargeToday) },
-          { k: msg("inverter.batteryDischarge"), v: energy(model.battery.dischargeToday) },
-        ]} />
+        <KeyValues
+          rows={[
+            { k: msg("common.used"), v: energy(model.load.today) },
+            { k: msg("common.gridImport"), v: energy(model.grid.importToday) },
+            { k: msg("inverter.batteryCharge"), v: energy(model.battery.chargeToday) },
+            { k: msg("inverter.batteryDischarge"), v: energy(model.battery.dischargeToday) },
+          ]}
+        />
       </Card>
       {model.groups.length > 0 && (
         <Card className="span-all readings-card">
           <details className="all-points">
-            <summary>{msg("inverter.allReadings")}<Icon name="chevR" /></summary>
+            <summary>
+              {msg("inverter.allReadings")}
+              <Icon name="chevR" />
+            </summary>
             <div className="point-groups">
               {model.groups.map((group) => (
                 <section key={group.id}>
                   <h3>{group.title}</h3>
-                  <dl>{group.items.map((reading, index) => (
-                    <div key={reading.key + index}>
-                      <dt>{reading.key}</dt>
-                      <dd className="num">{measurement(reading.value)}{reading.unit && <small> {reading.unit}</small>}</dd>
-                    </div>
-                  ))}</dl>
+                  <dl>
+                    {group.items.map((reading, index) => (
+                      <div key={reading.key + index}>
+                        <dt>{reading.key}</dt>
+                        <dd className="num">
+                          {measurement(reading.value)}
+                          {reading.unit && <small> {reading.unit}</small>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                 </section>
               ))}
             </div>

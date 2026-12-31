@@ -15,7 +15,8 @@ function inCharge(worker: ServiceWorker): Promise<void> {
       if (worker.state !== "activated" && worker.state !== "redundant") return;
       clearTimeout(timer);
       worker.removeEventListener("statechange", check);
-      if (worker.state === "activated") resolve(); else reject(new Error("The new version could not be stored"));
+      if (worker.state === "activated") resolve();
+      else reject(new Error("The new version could not be stored"));
     };
     worker.addEventListener("statechange", check);
     check();

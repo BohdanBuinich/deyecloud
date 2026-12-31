@@ -7,10 +7,16 @@ afterEach(() => vi.unstubAllGlobals());
 describe("SettingsSheet", () => {
   it("saves the cutoff the operator types and refuses one out of range", async () => {
     const posted: unknown[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method === "POST") { posted.push(JSON.parse(typeof init.body === "string" ? init.body : "null")); return Response.json(posted.at(-1)); }
-      return Response.json({ capKwh: null, lowSoc: 20, cutoffSoc: null, rate: null });
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posted.push(JSON.parse(typeof init.body === "string" ? init.body : "null"));
+          return Response.json(posted.at(-1));
+        }
+        return Response.json({ capKwh: null, lowSoc: 20, cutoffSoc: null, rate: null });
+      }),
+    );
     const onClose = vi.fn<() => void>();
     render(<SettingsSheet measuredCap={null} onClose={onClose} />);
     const cutoff = await screen.findByLabelText<HTMLInputElement>("Вимкнення інвертора при");

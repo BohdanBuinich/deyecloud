@@ -1,9 +1,11 @@
 import { act, renderHook } from "@testing-library/preact";
 import { afterEach, expect, it } from "vitest";
-import { serverClock } from "../state/clock";
+import { serverClock } from "../live/clock";
 import { useNow } from "./useNow";
 
-afterEach(() => { serverClock.offset.value = 0; });
+afterEach(() => {
+  serverClock.offset.value = 0;
+});
 
 it("follows the server's clock as soon as it is known", () => {
   const { result } = renderHook(() => useNow());

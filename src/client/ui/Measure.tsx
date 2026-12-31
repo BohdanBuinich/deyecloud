@@ -10,13 +10,39 @@ export type Tone = "ok" | "batt" | "low" | "stale" | "accent";
 
 /** "3.21 kW": the number large, the unit small, never split across lines. */
 export function Value({ v, unit, className = "" }: { v: ComponentChildren; unit?: string; className?: string }) {
-  return <span className={`value num ${className}`}>{v}{unit && v !== "—" ? <small>{"\u00a0"}{unit}</small> : null}</span>;
+  return (
+    <span className={`value num ${className}`}>
+      {v}
+      {unit && v !== "—" ? (
+        <small>
+          {"\u00a0"}
+          {unit}
+        </small>
+      ) : null}
+    </span>
+  );
 }
 
 /** A filled track: value / max. */
-export function Meter({ value, max, tone = "ok", label }: { value: number | null; max: number | null; tone?: Tone; label?: string }) {
+export function Meter({
+  value,
+  max,
+  tone = "ok",
+  label,
+}: {
+  value: number | null;
+  max: number | null;
+  tone?: Tone;
+  label?: string;
+}) {
   return (
-    <span className="meter" data-tone={tone} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+    <span
+      className="meter"
+      data-tone={tone}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
       <i style={{ inlineSize: `${share(value, max) * 100}%` }} />
     </span>
   );
@@ -24,7 +50,8 @@ export function Meter({ value, max, tone = "ok", label }: { value: number | null
 
 /** Grid / battery parts of the energy used, side by side with a 2 px gap. */
 export function SplitBar({ energy }: { energy: Energy }) {
-  const { grid, batt } = energy, total = used(energy);
+  const { grid, batt } = energy,
+    total = used(energy);
   return (
     <span className="split" aria-hidden="true">
       {grid > 0 && <i data-tone="ok" style={{ flexGrow: grid / total }} />}
@@ -34,18 +61,39 @@ export function SplitBar({ energy }: { energy: Energy }) {
 }
 
 /** Stretches of a span [from, to) on one track, with an optional "now" tick. */
-export function Timeline({ from, to, marks, now, tone = "batt" }: { from: number; to: number; marks: { from: number; to: number }[]; now?: number | null; tone?: Tone }) {
+export function Timeline({
+  from,
+  to,
+  marks,
+  now,
+  tone = "batt",
+}: {
+  from: number;
+  to: number;
+  marks: { from: number; to: number }[];
+  now?: number | null;
+  tone?: Tone;
+}) {
   const at = (t: number) => share(t - from, to - from) * 100;
   return (
     <span className="timeline" data-tone={tone} aria-hidden="true">
-      {marks.map((m) => <i key={m.from} style={{ insetInlineStart: `${at(m.from)}%`, inlineSize: `max(3px, ${at(m.to) - at(m.from)}%)` }} />)}
+      {marks.map((m) => (
+        <i
+          key={m.from}
+          style={{ insetInlineStart: `${at(m.from)}%`, inlineSize: `max(3px, ${at(m.to) - at(m.from)}%)` }}
+        />
+      ))}
       {now != null && now < to && <b style={{ insetInlineStart: `${at(now)}%` }} />}
     </span>
   );
 }
 
 /** A definition list of labelled numbers, laid out as a grid of cells. */
-export function KeyValues({ rows }: { rows: { k: string; v: ComponentChildren; unit?: string; detail?: ComponentChildren }[] }) {
+export function KeyValues({
+  rows,
+}: {
+  rows: { k: string; v: ComponentChildren; unit?: string; detail?: ComponentChildren }[];
+}) {
   return (
     <dl className="kv">
       {rows.map(({ k, v, unit, detail }) => (
@@ -62,14 +110,38 @@ export function KeyValues({ rows }: { rows: { k: string; v: ComponentChildren; u
 }
 
 export function Pill({ icon, tone, children }: { icon?: IconName; tone?: Tone; children: ComponentChildren }) {
-  return <span className="pill" data-tone={tone}>{icon && <Icon name={icon} />}{children}</span>;
+  return (
+    <span className="pill" data-tone={tone}>
+      {icon && <Icon name={icon} />}
+      {children}
+    </span>
+  );
 }
 
 /** A labelled summary block: icon + title, a big value, a bar and a caption. */
-export function Tile({ icon, tone, title, value, bar, caption }: { icon: IconName; tone: Tone; title: string; value: ComponentChildren; bar?: ComponentChildren; caption?: ComponentChildren }) {
+export function Tile({
+  icon,
+  tone,
+  title,
+  value,
+  bar,
+  caption,
+}: {
+  icon: IconName;
+  tone: Tone;
+  title: string;
+  value: ComponentChildren;
+  bar?: ComponentChildren;
+  caption?: ComponentChildren;
+}) {
   return (
     <div className="tile">
-      <p className="tile-title"><span className="tile-icon" data-tone={tone}><Icon name={icon} /></span>{title}</p>
+      <p className="tile-title">
+        <span className="tile-icon" data-tone={tone}>
+          <Icon name={icon} />
+        </span>
+        {title}
+      </p>
       <p className="tile-value">{value}</p>
       {bar}
       {caption && <p className="tile-caption">{caption}</p>}
@@ -83,8 +155,13 @@ export function Delta({ n }: { n: number }) {
   if (!n) return null;
   const up = n > 0;
   return (
-    <span className="delta" data-tone={up ? "ok" : "low"} title={msg("measure.chargeDelta", { up: up ? "yes" : "no", percent: Math.abs(n) })}>
-      <Icon name={up ? "up" : "down"} /><span className="num">{Math.abs(n)}</span>
+    <span
+      className="delta"
+      data-tone={up ? "ok" : "low"}
+      title={msg("measure.chargeDelta", { up: up ? "yes" : "no", percent: Math.abs(n) })}
+    >
+      <Icon name={up ? "up" : "down"} />
+      <span className="num">{Math.abs(n)}</span>
       <span className="sr">{up ? msg("measure.gainedSuffix") : msg("measure.lostSuffix")}</span>
     </span>
   );
@@ -93,6 +170,38 @@ export function Delta({ n }: { n: number }) {
 /** "3 h 34 min" with small units. */
 export function Duration({ min }: { min: number }) {
   const { t: msg } = useI18n();
-  const m = Math.max(0, Math.round(min)), h = Math.floor(m / 60), r = m % 60;
-  return <span className="value num">{h ? <>{h}<small>{"\u00a0"}{msg("unit.hour")}</small>{r ? <> {r}<small>{"\u00a0"}{msg("unit.min")}</small></> : null}</> : <>{r}<small>{"\u00a0"}{msg("unit.min")}</small></>}</span>;
+  const m = Math.max(0, Math.round(min)),
+    h = Math.floor(m / 60),
+    r = m % 60;
+  return (
+    <span className="value num">
+      {h ? (
+        <>
+          {h}
+          <small>
+            {"\u00a0"}
+            {msg("unit.hour")}
+          </small>
+          {r ? (
+            <>
+              {" "}
+              {r}
+              <small>
+                {"\u00a0"}
+                {msg("unit.min")}
+              </small>
+            </>
+          ) : null}
+        </>
+      ) : (
+        <>
+          {r}
+          <small>
+            {"\u00a0"}
+            {msg("unit.min")}
+          </small>
+        </>
+      )}
+    </span>
+  );
 }

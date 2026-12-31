@@ -2,17 +2,24 @@ import { signal } from "@preact/signals";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { installSplash, SPLASH_MAX_MS, SPLASH_MIN_MS } from "./splash";
 
-const state = () => { const s = document.getElementById("splash"); return !s ? "gone" : "leaving" in s.dataset ? "leaving" : "shown"; };
+const state = () => {
+  const s = document.getElementById("splash");
+  return !s ? "gone" : "leaving" in s.dataset ? "leaving" : "shown";
+};
 let faded: () => void;
 
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.innerHTML = '<div id="splash"></div>';
-  const finished = new Promise<void>((resolve) => { faded = resolve; });
+  const finished = new Promise<void>((resolve) => {
+    faded = resolve;
+  });
   // happy-dom has no animations.
   document.getElementById("splash")!.getAnimations = () => [{ finished } as unknown as Animation];
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it("stays its shortest time even when the page is ready at once, and goes after its fade", async () => {
   const gone = installSplash(() => true);

@@ -6,8 +6,12 @@ const DAY = 86_400;
 const T0 = Math.floor(1_790_000_000 / DAY) * DAY - 3600; // a 10 h stretch stays inside one station day
 
 /** A discharge of a `capKwh` pack from `from` %, read every five minutes. */
-const discharge = (hours: number, kw: number, from: number, capKwh: number, t0 = T0) => Array.from({ length: hours * 12 + 1 }, (_, i) =>
-  ({ ts: t0 + i * 300, batt_power: kw * 1000, soc: from - kw * (i / 12) / capKwh * 100 }));
+const discharge = (hours: number, kw: number, from: number, capKwh: number, t0 = T0) =>
+  Array.from({ length: hours * 12 + 1 }, (_, i) => ({
+    ts: t0 + i * 300,
+    batt_power: kw * 1000,
+    soc: from - ((kw * (i / 12)) / capKwh) * 100,
+  }));
 
 describe("discharges", () => {
   it("measures the capacity by the energy a drop in charge gave", () => {
@@ -61,6 +65,13 @@ describe("batteryHealth", () => {
   });
 
   it("says nothing without a battery at work", () => {
-    expect(batteryHealth(Array.from({ length: 100 }, (_, i) => ({ ts: T0 + i * 300, batt_power: 0, soc: 0 })), null, 1, ZONE)).toBeNull();
+    expect(
+      batteryHealth(
+        Array.from({ length: 100 }, (_, i) => ({ ts: T0 + i * 300, batt_power: 0, soc: 0 })),
+        null,
+        1,
+        ZONE,
+      ),
+    ).toBeNull();
   });
 });

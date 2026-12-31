@@ -23,13 +23,26 @@ export interface ForecastInput {
   chargeTimes: ChargeTimes;
 }
 
-export function batteryForecast({ observedAt, soc, gridOn, samples, capKwh, cutoffSoc, margin, chargeTimes }: ForecastInput): Forecast {
+export function batteryForecast({
+  observedAt,
+  soc,
+  gridOn,
+  samples,
+  capKwh,
+  cutoffSoc,
+  margin,
+  chargeTimes,
+}: ForecastInput): Forecast {
   const after = (seconds: number) => Math.round((observedAt + seconds) / STEP_S) * STEP_S;
   const load = recentLoad(samples, observedAt);
-  const kwh = Math.max(0, soc - cutoffSoc) / 100 * (capKwh ?? 0);
+  const kwh = (Math.max(0, soc - cutoffSoc) / 100) * (capKwh ?? 0);
   // The margin was learned from whole days: it does not hold for a load known by a part of one.
   const lasts = load && kwh ? runtime(kwh, load, (load.partial ? null : margin) ?? MAX_MARGIN) : null;
-  if (!gridOn) return { ...NO_FORECAST, empty: lasts && { cutoffSoc, from: after(lasts.from * HOUR_S), to: after(lasts.to * HOUR_S) } };
+  if (!gridOn)
+    return {
+      ...NO_FORECAST,
+      empty: lasts && { cutoffSoc, from: after(lasts.from * HOUR_S), to: after(lasts.to * HOUR_S) },
+    };
   const charging = secondsToFull(samples, chargeTimes);
   return { ...NO_FORECAST, full: charging == null ? null : after(charging), reserveHours: lasts && lasts.expected };
 }

@@ -19,7 +19,7 @@ import { ALERT_AFTER_S } from "./problems";
 
 const REARM_MARGIN = 3;
 
-export interface Observed {
+interface Observed {
   /** The stored reading after this collection, or null when collection failed. */
   reading: Reading | null;
   activeAlarms?: DeyeAlert[];
@@ -28,22 +28,36 @@ export interface Observed {
   lowSoc: number;
 }
 
-interface Faults { checkedAt: number; baselineAt: number; active: string[] }
+interface Faults {
+  checkedAt: number;
+  baselineAt: number;
+  active: string[];
+}
 type Alerted = Exclude<ProblemKind, "stalled">;
 type Ops = Partial<Record<Alerted, { since: number; alerted: boolean }>>;
-interface State { battery_low: number | null; faults: string | null; ops: string | null }
+interface State {
+  battery_low: number | null;
+  faults: string | null;
+  ops: string | null;
+}
 
 function battery(state: State, reading: Reading | null, lowSoc: number, now: number): { alerts: Alert[]; low?: 0 | 1 } {
   const { freshness, observedAt, charge } = getBuildingStatus(reading, now);
   if (freshness !== "current" || observedAt == null || charge == null) return { alerts: [] };
   const wasLow = state.battery_low == null ? null : state.battery_low === 1;
   const low = charge < lowSoc || (wasLow === true && charge < lowSoc + REARM_MARGIN);
-  const alerts = low && wasLow === false ? [{ id: `battery:${observedAt}`, text: lowBatteryAlert(charge, lowSoc, observedAt) }] : [];
+  const alerts =
+    low && wasLow === false ? [{ id: `battery:${observedAt}`, text: lowBatteryAlert(charge, lowSoc, observedAt) }] : [];
   return { alerts, low: wasLow === low ? undefined : low ? 1 : 0 };
 }
 
-function faults(state: State, active: DeyeAlert[] | undefined, at: number, now: number): { alerts: Alert[]; next?: Faults } {
-  const previous = state.faults ? JSON.parse(state.faults) as Faults : null;
+function faults(
+  state: State,
+  active: DeyeAlert[] | undefined,
+  at: number,
+  now: number,
+): { alerts: Alert[]; next?: Faults } {
+  const previous = state.faults ? (JSON.parse(state.faults) as Faults) : null;
   if (!active || at <= (previous?.checkedAt ?? 0)) return { alerts: [] };
   const baselineAt = previous?.baselineAt ?? at;
   const known = new Set(previous?.active);
@@ -63,7 +77,7 @@ function faults(state: State, active: DeyeAlert[] | undefined, at: number, now: 
 }
 
 function operations(state: State, current: Problem[], now: number): { alerts: Alert[]; next?: Ops } {
-  const before: Ops = state.ops ? JSON.parse(state.ops) as Ops : {};
+  const before: Ops = state.ops ? (JSON.parse(state.ops) as Ops) : {};
   const next: Ops = {};
   const alerts: Alert[] = [];
   for (const p of current) {
@@ -72,14 +86,18 @@ function operations(state: State, current: Problem[], now: number): { alerts: Al
     if (!kept.alerted && now - p.since >= ALERT_AFTER_S) {
       alerts.push({
         id: `ops:${p.kind}:${p.since}`,
-        text: p.kind === "frozen" ? frozenAlert(p.since) : collectionAlert(p.cause, p.since, p.detail, p.cause === "login" ? p.until : undefined),
+        text:
+          p.kind === "frozen"
+            ? frozenAlert(p.since)
+            : collectionAlert(p.cause, p.since, p.detail, p.cause === "login" ? p.until : undefined),
       });
       kept.alerted = true;
     }
     next[p.kind] = kept;
   }
   for (const [kind, was] of Object.entries(before) as [Alerted, { since: number; alerted: boolean }][]) {
-    if (was.alerted && next[kind]?.since !== was.since) alerts.push({ id: `ops:${kind}:${was.since}:ok`, text: recoveredAlert(kind, was.since, now) });
+    if (was.alerted && next[kind]?.since !== was.since)
+      alerts.push({ id: `ops:${kind}:${was.since}:ok`, text: recoveredAlert(kind, was.since, now) });
   }
   return { alerts, next: JSON.stringify(next) === JSON.stringify(before) ? undefined : next };
 }

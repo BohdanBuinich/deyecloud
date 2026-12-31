@@ -6,7 +6,8 @@ import { newestSpans } from "./spans";
 /** A stretch broken by an unknown gap longer than this starts again. */
 const BRIDGED_S = 30 * 60;
 /** Spans read: a few answer nearly always, more only when one state came in many pieces. */
-const FEW = 20, MANY = 500;
+const FEW = 20,
+  MANY = 500;
 
 /** The newest known state and where its run began: spans of one state with short gaps
  *  between them count as one. */

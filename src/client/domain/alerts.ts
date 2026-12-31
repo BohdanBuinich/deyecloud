@@ -8,7 +8,7 @@ type Severity = "fault" | "warn" | "info" | "done";
 export interface AlertItem {
   id: string;
   sev: Severity;
-  code?: string;          // F58, W03 …
+  code?: string; // F58, W03 …
   source: "deye" | "diagnostics";
   title: string;
   start: number | null;
@@ -22,19 +22,35 @@ export const isActiveAlert = ({ sev }: AlertItem) => sev === "fault" || sev === 
 export function splitAlarm(name: string, locale = APP_LOCALE): { code?: string; title: string } {
   const label = deyeAlarmLabel(name, locale);
   const code = name.match(/^([FW]\d{2})\b/i)?.[1].toUpperCase();
-  const title = label.includes(" · ") ? label.split(" · ").slice(1).join(" · ") : name.replace(/^[FW]\d{2}\b\s*[-:·]?\s*/i, "") || name;
+  const title = label.includes(" · ")
+    ? label.split(" · ").slice(1).join(" · ")
+    : name.replace(/^[FW]\d{2}\b\s*[-:·]?\s*/i, "") || name;
   return { code, title };
 }
 
-const fromDeye = (a: DeyeAlert, sev: Severity, locale: AppLocale): AlertItem => ({ id: a.alertId, sev, source: "deye", ...splitAlarm(a.name, locale), start: a.start || null, end: a.end });
+const fromDeye = (a: DeyeAlert, sev: Severity, locale: AppLocale): AlertItem => ({
+  id: a.alertId,
+  sev,
+  source: "deye",
+  ...splitAlarm(a.name, locale),
+  start: a.start || null,
+  end: a.end,
+});
 
 /** Active Deye alarms first (faults before warnings, newest first), then our own
  *  diagnostic notes. */
 export function activeAlerts(dev: DeviceSnapshot, locale = APP_LOCALE): AlertItem[] {
   const deye = (dev.alarms?.active ?? []).map((a) => fromDeye(a, isFault(a) ? "fault" : "warn", locale));
   deye.sort((a, b) => (a.sev === b.sev ? (b.start ?? 0) - (a.start ?? 0) : a.sev === "fault" ? -1 : 1));
-  const ours = diagnose(dev, locale).map(({ tone, title, detail }, i): AlertItem =>
-    ({ id: `d${i}`, sev: tone, source: "diagnostics", title, detail, start: null, end: null }));
+  const ours = diagnose(dev, locale).map(({ tone, title, detail }, i): AlertItem => ({
+    id: `d${i}`,
+    sev: tone,
+    source: "diagnostics",
+    title,
+    detail,
+    start: null,
+    end: null,
+  }));
   return [...deye, ...ours];
 }
 

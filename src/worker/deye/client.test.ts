@@ -6,7 +6,12 @@ import { Deye, type DeyeConfig } from "./client";
 import { DeyeHold, DeyeRefusal, DeyeUnavailable } from "./errors";
 
 const cfg: DeyeConfig = {
-  baseUrl: "https://deye.test/v1.0", appId: "app", appSecret: "secret", email: "a@b.c", password: "pw", stationId: 7,
+  baseUrl: "https://deye.test/v1.0",
+  appId: "app",
+  appSecret: "secret",
+  email: "a@b.c",
+  password: "pw",
+  stationId: 7,
 };
 const NOW = 1_797_000_000;
 /** Any answer, as it came. */
@@ -24,10 +29,16 @@ describe("Deye client", () => {
   async function answering(body: unknown, status: number) {
     const sql = freshStation();
     sql.run("UPDATE deye_auth SET token = 'T0', expires_at = ?, issued_at = ?", NOW + 86_400 * 30, NOW - 3600);
-    const f = fakeFetch((url) => url.includes("/account/token") ? tokenOk("T1") : json(body, status));
+    const f = fakeFetch((url) => (url.includes("/account/token") ? tokenOk("T1") : json(body, status)));
     const deye = new Deye(cfg, sql, { fetch: f, now: () => NOW });
-    const result: unknown = await deye.call("/config/battery", { deviceSn: "SN" }, Any).catch((error: unknown) => error);
-    return { result, logins: f.mock.calls.filter(([u]) => urlOf(u).includes("/account/token")).length, login: deye.login.status() };
+    const result: unknown = await deye
+      .call("/config/battery", { deviceSn: "SN" }, Any)
+      .catch((error: unknown) => error);
+    return {
+      result,
+      logins: f.mock.calls.filter(([u]) => urlOf(u).includes("/account/token")).length,
+      login: deye.login.status(),
+    };
   }
 
   it("takes a rate limit or a server error for Deye being unavailable, not for a bad token", async () => {
@@ -46,7 +57,12 @@ describe("Deye client", () => {
   });
 
   it("takes a wrong parameter, a missing device or a forbidden one for what it is", async () => {
-    for (const [code, msg] of [["2101006", "invalid param"], ["2101007", "list too long"], ["2101027", "permission denied"], ["2101040", "device not found"]]) {
+    for (const [code, msg] of [
+      ["2101006", "invalid param"],
+      ["2101007", "list too long"],
+      ["2101027", "permission denied"],
+      ["2101040", "device not found"],
+    ]) {
       const r = await answering({ success: false, code, msg }, 200);
       expect(r).toMatchObject({ result: { name: "DeyeRefusal", code }, logins: 0, login: { fails: 0 } });
     }
@@ -59,19 +75,22 @@ describe("Deye client", () => {
 
   it("logs in once and reuses the stored token", async () => {
     const sql = freshStation();
-    const f = fakeFetch((url) => url.includes("/account/token") ? tokenOk() : json({ success: true, ok: 1 }));
+    const f = fakeFetch((url) => (url.includes("/account/token") ? tokenOk() : json({ success: true, ok: 1 })));
     const deye = new Deye(cfg, sql, { fetch: f, now: () => NOW });
     await deye.call("/station/latest", {}, Any);
     const again = new Deye(cfg, sql, { fetch: f, now: () => NOW + 60 });
     await again.call("/station/latest", {}, Any);
     expect(f.mock.calls.filter(([u]) => urlOf(u).includes("/account/token"))).toHaveLength(1);
-    const auth = f.mock.calls.find(([u]) => urlOf(u).endsWith("/station/latest"))![1]!.headers as Record<string, string>;
+    const auth = f.mock.calls.find(([u]) => urlOf(u).endsWith("/station/latest"))![1]!.headers as Record<
+      string,
+      string
+    >;
     expect(auth.Authorization).toBe("Bearer T1");
   });
 
   it("hashes the password and passes the app id", async () => {
     const sql = freshStation();
-    const f = fakeFetch((url) => url.includes("/account/token") ? tokenOk() : json({ success: true }));
+    const f = fakeFetch((url) => (url.includes("/account/token") ? tokenOk() : json({ success: true })));
     await new Deye(cfg, sql, { fetch: f, now: () => NOW }).call("/station/latest", {}, Any);
     const [url, init] = f.mock.calls[0];
     expect(urlOf(url)).toBe("https://deye.test/v1.0/account/token?appId=app");
@@ -86,7 +105,9 @@ describe("Deye client", () => {
     const deye = new Deye(cfg, sql, { fetch: f, now: () => NOW });
     await expect(deye.call("/station/latest", {}, Any)).rejects.toBeInstanceOf(DeyeHold);
     expect(deye.login.status()).toMatchObject({ fails: 1, msg: "bad password", holdUntil: NOW + 60 });
-    await expect(new Deye(cfg, sql, { fetch: f, now: () => NOW + 30 }).call("/station/latest", {}, Any)).rejects.toThrow(/on hold 30s/);
+    await expect(
+      new Deye(cfg, sql, { fetch: f, now: () => NOW + 30 }).call("/station/latest", {}, Any),
+    ).rejects.toThrow(/on hold 30s/);
     expect(f).toHaveBeenCalledTimes(1);
   });
 
@@ -100,13 +121,20 @@ describe("Deye client", () => {
 
   it("re-logs in when an old token is rejected and clears the failure record after success", async () => {
     const sql = freshStation();
-    sql.run("UPDATE deye_auth SET token='OLD', expires_at=?, issued_at=?, fails=1, fail_at=?, fail_msg='x'", NOW + 9e6, NOW - 9000, NOW - 9000);
+    sql.run(
+      "UPDATE deye_auth SET token='OLD', expires_at=?, issued_at=?, fails=1, fail_at=?, fail_msg='x'",
+      NOW + 9e6,
+      NOW - 9000,
+      NOW - 9000,
+    );
     let calls = 0;
     const f = fakeFetch((url, init) => {
       if (url.includes("/account/token")) return tokenOk("NEW");
       calls++;
       const auth = (init.headers as Record<string, string>).Authorization;
-      return auth === "Bearer OLD" ? json({ success: false, code: 2101019, msg: "token invalid" }) : json({ success: true, v: 1 });
+      return auth === "Bearer OLD"
+        ? json({ success: false, code: 2101019, msg: "token invalid" })
+        : json({ success: true, v: 1 });
     });
     const data = await new Deye(cfg, sql, { fetch: f, now: () => NOW }).call("/station/latest", {}, Any);
     expect(data).toMatchObject({ success: true, v: 1 });
@@ -118,26 +146,41 @@ describe("Deye client", () => {
     const sql = freshStation();
     sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", NOW + 9e6, NOW - 60);
     const f = fakeFetch(() => json({ success: false, msg: "server busy" }, 500));
-    await expect(new Deye(cfg, sql, { fetch: f, now: () => NOW }).call("/station/latest", {}, Any)).rejects.toThrow("Deye /station/latest HTTP 500: server busy");
+    await expect(new Deye(cfg, sql, { fetch: f, now: () => NOW }).call("/station/latest", {}, Any)).rejects.toThrow(
+      "Deye /station/latest HTTP 500: server busy",
+    );
     expect(f.mock.calls.some(([u]) => urlOf(u).includes("/account/token"))).toBe(false);
   });
 
   it("reports a non-JSON answer without its body in the message", async () => {
     const sql = freshStation();
     sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", NOW + 9e6, NOW - 60);
-    const f = fakeFetch(() => new Response("<html><title>Gateway Timeout</title>secret</html>", { status: 504, headers: { server: "nginx" } }));
-    const error = await new Deye(cfg, sql, { fetch: f, now: () => NOW }).call("/station/latest", {}, Any).catch((e: unknown) => e);
+    const f = fakeFetch(
+      () =>
+        new Response("<html><title>Gateway Timeout</title>secret</html>", {
+          status: 504,
+          headers: { server: "nginx" },
+        }),
+    );
+    const error = await new Deye(cfg, sql, { fetch: f, now: () => NOW })
+      .call("/station/latest", {}, Any)
+      .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DeyeUnavailable);
-    expect(error).toMatchObject({ message: "Deye /station/latest HTTP 504 non-JSON (nginx)", detail: "Gateway Timeout" });
+    expect(error).toMatchObject({
+      message: "Deye /station/latest HTTP 504 non-JSON (nginx)",
+      detail: "Gateway Timeout",
+    });
   });
 });
 
 describe("an answer of another shape", () => {
   it("names what is missing", async () => {
     const sql = freshStation();
-    const f = fakeFetch((url) => url.includes("/account/token") ? tokenOk() : json({ success: true }));
+    const f = fakeFetch((url) => (url.includes("/account/token") ? tokenOk() : json({ success: true })));
     const deye = new Deye(cfg, sql, { fetch: f, now: () => NOW });
-    await expect(deye.call("/station/device", {}, v.object({ deviceListItems: v.array(v.unknown()) }))).rejects.toThrow("Deye /station/device answered without deviceListItems");
+    await expect(deye.call("/station/device", {}, v.object({ deviceListItems: v.array(v.unknown()) }))).rejects.toThrow(
+      "Deye /station/device answered without deviceListItems",
+    );
   });
 });
 
@@ -150,7 +193,14 @@ describe("pauses", () => {
     let answer: Route = () => json({ success: true });
     const f = fakeFetch((url, init) => answer(url, init));
     const call = (path = "/station/latest") => new Deye(cfg, sql, { fetch: f, now: () => at.now }).call(path, {}, Any);
-    return { f, at, call, answers: (route: Route) => { answer = route; } };
+    return {
+      f,
+      at,
+      call,
+      answers: (route: Route) => {
+        answer = route;
+      },
+    };
   }
 
   it("asks again the next minute, then after pauses that double up to five minutes", async () => {
@@ -168,7 +218,7 @@ describe("pauses", () => {
 
   it("pauses only the path that fails, and forgets it after an answer", async () => {
     const { f, at, call, answers } = setup();
-    answers((url) => url.endsWith("/station/latest") ? json({}, 500) : json({ success: true }));
+    answers((url) => (url.endsWith("/station/latest") ? json({}, 500) : json({ success: true })));
     await expect(call()).rejects.toBeInstanceOf(DeyeUnavailable);
     await expect(call()).rejects.toBeInstanceOf(DeyeHold);
     await expect(call("/device/latest")).resolves.toMatchObject({ success: true });
@@ -238,10 +288,18 @@ describe("request timeout", () => {
       const sql = freshStation();
       sql.run("UPDATE deye_auth SET token='T', expires_at=?, issued_at=?", 4_000_000_000, 1);
       let during = 0;
-      const deye = new Deye(cfg, sql, { fetch: async () => { during = vi.getTimerCount(); return Response.json({ success: true }); }, now: () => NOW });
+      const deye = new Deye(cfg, sql, {
+        fetch: async () => {
+          during = vi.getTimerCount();
+          return Response.json({ success: true });
+        },
+        now: () => NOW,
+      });
       await deye.call("/station/latest", {}, Any);
       expect(during).toBe(1); // the timeout is armed while the request runs
       expect(vi.getTimerCount()).toBe(0); // and cleared once Deye answers
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

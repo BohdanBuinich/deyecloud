@@ -13,8 +13,12 @@ describe("chargePlot", () => {
 
   it("shows a substantial dip, leaves gaps open and marks a single reading", () => {
     const readings = [
-      { ts: 0, soc: 100 }, { ts: 180, soc: 90 }, { ts: 360, soc: 100 },
-      { ts: 1500, soc: 100 }, { ts: 1680, soc: 95 }, { ts: 3000, soc: 100 },
+      { ts: 0, soc: 100 },
+      { ts: 180, soc: 90 },
+      { ts: 360, soc: 100 },
+      { ts: 1500, soc: 100 },
+      { ts: 1680, soc: 95 },
+      { ts: 3000, soc: 100 },
     ];
     const result = chargePlot(readings, plot);
     expect(result.line).toBe("M0.0 0.0L3.0 7.0L6.0 0.0 M25.0 0.0L28.0 3.5");

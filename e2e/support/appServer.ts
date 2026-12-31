@@ -6,7 +6,8 @@ import { BUILD_HEADER } from "../../src/shared/build";
 import { PREVIEW_URL } from "../../playwright.config";
 
 const PAGES = ["/", "/history", "/inverter"];
-const NEXT_BUILD = "next-build", NEXT_ENTRY = "next-entry.js";
+const NEXT_BUILD = "next-build",
+  NEXT_ENTRY = "next-entry.js";
 
 export class AppServer {
   origin = "";
@@ -24,9 +25,13 @@ export class AppServer {
     this.build = (await fetch(`${PREVIEW_URL}/api/ping`)).headers.get(BUILD_HEADER) ?? "";
     this.entry = /src="\/static\/([^"]+\.js)"/.exec(await (await fetch(PREVIEW_URL)).text())?.[1] ?? "";
     if (!this.build || !this.entry) throw new Error("The built app names no build or no entry file");
-    this.server = createServer((req, res) => { this.answer(req, res); });
+    this.server = createServer((req, res) => {
+      this.answer(req, res);
+    });
     this.server.on("upgrade", (_req, socket) => socket.destroy()); // the page falls back to HTTP
-    await new Promise<void>((resolve) => { this.server!.listen(0, "127.0.0.1", resolve); });
+    await new Promise<void>((resolve) => {
+      this.server!.listen(0, "127.0.0.1", resolve);
+    });
     this.origin = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
   }
 
@@ -42,31 +47,53 @@ export class AppServer {
   }
 
   /** Puts a new version on the server. */
-  release(): void { this.released = true; }
+  release(): void {
+    this.released = true;
+  }
 
   /** Which version's entry file a page runs. */
-  isLatest(entry: string): boolean { return entry.endsWith(NEXT_ENTRY) === this.released; }
+  isLatest(entry: string): boolean {
+    return entry.endsWith(NEXT_ENTRY) === this.released;
+  }
 
   private answer(req: IncomingMessage, res: ServerResponse): void {
     const path = req.url ?? "/";
     if (PAGES.includes(path)) {
       this.asked.push(path);
       if (this.pages === "silent") return;
-      if (this.pages === "refused") { res.writeHead(502).end("bad gateway"); return; }
+      if (this.pages === "refused") {
+        res.writeHead(502).end("bad gateway");
+        return;
+      }
     }
-    if (this.files === "refused" && path.endsWith(".js")) { res.writeHead(503).end("unavailable"); return; }
+    if (this.files === "refused" && path.endsWith(".js")) {
+      res.writeHead(503).end("unavailable");
+      return;
+    }
     const target = PREVIEW_URL + path.replace(NEXT_ENTRY, this.entry);
-    req.pipe(request(target, { method: req.method, headers: { ...req.headers, "accept-encoding": "identity" } }, (answer) => {
-      const chunks: Buffer[] = [];
-      answer.on("data", (chunk: Buffer) => chunks.push(chunk));
-      answer.on("end", () => { this.send(res, answer, Buffer.concat(chunks)); });
-    }).on("error", () => res.destroy()));
+    req.pipe(
+      request(target, { method: req.method, headers: { ...req.headers, "accept-encoding": "identity" } }, (answer) => {
+        const chunks: Buffer[] = [];
+        answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+        answer.on("end", () => {
+          this.send(res, answer, Buffer.concat(chunks));
+        });
+      }).on("error", () => res.destroy()),
+    );
   }
 
   private send(res: ServerResponse, answer: IncomingMessage, body: Buffer): void {
     const { "content-length": _length, "transfer-encoding": _encoding, etag: _etag, ...headers } = answer.headers;
     const isText = /text|javascript|json/.test(headers["content-type"] ?? "");
-    res.writeHead(answer.statusCode ?? 502, Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, name === BUILD_HEADER.toLowerCase() ? this.version(String(value)) : value])));
+    res.writeHead(
+      answer.statusCode ?? 502,
+      Object.fromEntries(
+        Object.entries(headers).map(([name, value]) => [
+          name,
+          name === BUILD_HEADER.toLowerCase() ? this.version(String(value)) : value,
+        ]),
+      ),
+    );
     res.end(isText ? this.version(body.toString()) : body);
   }
 

@@ -1,34 +1,90 @@
 /* The splash: the app's mark draws itself, its bolt lights up, a line charges below. */
 .splash {
-  position: fixed; inset: 0; z-index: var(--z-splash);
-  display: grid; place-content: center; justify-items: center; gap: var(--s-8);
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-splash);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-8);
   background: radial-gradient(circle at 50% 46%, var(--ok-bg), transparent 58%) var(--bg);
   transition: opacity var(--t-splash-leave) var(--ease);
 }
-.splash[data-leaving] { opacity: 0; pointer-events: none; }
+.splash[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
 
 .splash-mark {
-  inline-size: 104px; block-size: 104px;
-  display: grid; place-items: center;
+  inline-size: 104px;
+  block-size: 104px;
+  display: grid;
+  place-items: center;
   border-radius: var(--r-xl);
-  background: var(--ink); color: var(--bg);
+  background: var(--ink);
+  color: var(--bg);
   box-shadow: var(--shadow-lg);
-  animation: splash-mark .5s var(--ease) both;
+  animation: splash-mark 0.5s var(--ease) both;
   transition: transform var(--t-splash-leave) var(--ease);
 }
-.splash[data-leaving] .splash-mark { transform: scale(1.12); }
-.splash-mark .i { inline-size: 60px; block-size: 60px; stroke-width: 1.6; }
-.splash-mark path { stroke-dasharray: 1; animation: splash-draw .6s .1s var(--ease) both; }
-.splash-mark .splash-bolt { stroke: light-dark(#5fe0a5, #0a6b42); stroke-width: 2; animation-delay: .4s; animation-duration: .3s; }
-@keyframes splash-mark { from { opacity: 0; transform: scale(.9); } }
-@keyframes splash-draw { from { stroke-dashoffset: 1; opacity: 0; } to { stroke-dashoffset: 0; } }
-
-.splash-charge { inline-size: 104px; block-size: 4px; overflow: hidden; border-radius: var(--r-full); background: var(--track); }
-.splash-charge::after {
-  content: ""; display: block; block-size: 100%; border-radius: inherit;
-  background: var(--ok-fill); transform-origin: 0 50%;
-  animation: splash-charge 2.5s cubic-bezier(.1, .7, .3, 1) both;
+.splash[data-leaving] .splash-mark {
+  transform: scale(1.12);
 }
-@keyframes splash-charge { from { transform: scaleX(0); } }
+.splash-mark .i {
+  inline-size: 60px;
+  block-size: 60px;
+  stroke-width: 1.6;
+}
+.splash-mark path {
+  stroke-dasharray: 1;
+  animation: splash-draw 0.6s 0.1s var(--ease) both;
+}
+.splash-mark .splash-bolt {
+  stroke: light-dark(#5fe0a5, #0a6b42);
+  stroke-width: 2;
+  animation-delay: 0.4s;
+  animation-duration: 0.3s;
+}
+@keyframes splash-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes splash-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.splash-charge {
+  inline-size: 104px;
+  block-size: 4px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--track);
+}
+.splash-charge::after {
+  content: "";
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--ok-fill);
+  transform-origin: 0 50%;
+  animation: splash-charge 2.5s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+}
+@keyframes splash-charge {
+  from {
+    transform: scaleX(0);
+  }
+}
 /* A line that does not move would look finished. */
-@media (prefers-reduced-motion: reduce) { .splash-charge { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-charge {
+    visibility: hidden;
+  }
+}

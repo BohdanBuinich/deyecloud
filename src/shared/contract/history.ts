@@ -10,9 +10,20 @@ interface PeriodTotals {
   known_min: number | null;
 }
 
-export interface MonthRow extends PeriodTotals { day: string }
+export interface MonthRow extends PeriodTotals {
+  day: string;
+}
 /** `days` is coverage: how many day rows the month has (a mid-month install, a hole). */
-export interface YearRow extends PeriodTotals { month: string; days: number }
+export interface YearRow extends PeriodTotals {
+  month: string;
+  days: number;
+}
 
-export interface MonthHistory { date: string; points: MonthRow[] }
-export interface YearHistory { date: string; points: YearRow[] }
+export interface MonthHistory {
+  date: string;
+  points: MonthRow[];
+}
+export interface YearHistory {
+  date: string;
+  points: YearRow[];
+}

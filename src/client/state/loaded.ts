@@ -1,27 +1,31 @@
-/* What screens have loaded since the page opened, so that one shown again starts with it
-   instead of a placeholder. Signing out starts an empty store. */
-import { serverClock } from "./clock";
+/* Each session owns its cached screen data. A request holds the cache it started with. */
+import { serverClock } from "../live/clock";
 
 const KEPT = 60;
 
-/** An answer, and the server time it came at. */
-export interface Answer<T> { data: T; at: number }
-
-let store = new Map<string, Answer<unknown>>();
-
-export const recall = <T>(key: string): Answer<T> | undefined => store.get(key) as Answer<T> | undefined;
-
-/** Taken before asking: an answer that comes after a sign-out goes to the store of the
- *  session that asked, which nobody reads any more. */
-export function keeper(): <T>(key: string, data: T) => Answer<T> {
-  const mine = store;
-  return (key, data) => {
-    const answer = { data, at: serverClock.now() };
-    mine.delete(key);
-    mine.set(key, answer);
-    if (mine.size > KEPT) mine.delete(mine.keys().next().value!);
-    return answer;
-  };
+export interface Answer<T> {
+  data: T;
+  at: number;
 }
 
-export const forgetLoaded = (): void => { store = new Map(); };
+class ScreenCache {
+  private readonly answers = new Map<string, Answer<unknown>>();
+
+  recall<T>(key: string): Answer<T> | undefined {
+    return this.answers.get(key) as Answer<T> | undefined;
+  }
+
+  keep<T>(key: string, data: T): Answer<T> {
+    const answer = { data, at: serverClock.now() };
+    this.answers.delete(key);
+    this.answers.set(key, answer);
+    if (this.answers.size > KEPT) this.answers.delete(this.answers.keys().next().value!);
+    return answer;
+  }
+}
+
+let cache = new ScreenCache();
+export const screenCache = () => cache;
+export const forgetLoaded = (): void => {
+  cache = new ScreenCache();
+};

@@ -38,7 +38,11 @@ export const batteryJob: Job<Learned> = {
     const capKwh = readSettings(sql).capKwh ?? health?.capKwh ?? ratedKwh;
     return {
       // A percent no recent charge went through keeps what an earlier one taught.
-      state: { health, margin: capKwh && runtimeMargin(recent, capKwh), chargeTimes: { ...before.chargeTimes, ...chargeTimes(recent) } },
+      state: {
+        health,
+        margin: capKwh && runtimeMargin(recent, capKwh),
+        chargeTimes: { ...before.chargeTimes, ...chargeTimes(recent) },
+      },
       next: now + DAY_S,
     };
   },

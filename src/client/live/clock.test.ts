@@ -12,7 +12,7 @@ describe("ServerClock", () => {
 
   it("follows the server's time once it is known", () => {
     const clock = new ServerClock();
-    clock.observe(SERVER, SERVER - 180);       // the phone runs 3 minutes slow
+    clock.observe(SERVER, SERVER - 180); // the phone runs 3 minutes slow
     expect(clock.now(SERVER - 180 + 30)).toBe(SERVER + 30);
     clock.observe(SERVER + 600, SERVER + 1600); // now 16 minutes fast
     expect(clock.now(SERVER + 1600)).toBe(SERVER + 600);
@@ -28,7 +28,10 @@ describe("ServerClock", () => {
     const status: Status = {
       reading: { observedAt: SERVER - 90, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
       grid: { on: false, since: SERVER - 3600 },
-      forecast: NO_FORECAST, lowSoc: 20, alarms: { count: 0, fault: false }, station: { name: null, address: null },
+      forecast: NO_FORECAST,
+      lowSoc: 20,
+      alarms: { count: 0, fault: false },
+      station: { name: null, address: null },
     };
     for (const skew of [-180, 600, 16 * 60]) {
       const clock = new ServerClock();

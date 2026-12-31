@@ -17,7 +17,10 @@ export function precompiledMessages(tables: Record<string, string>): Plugin {
       const out: Record<string, Record<string, unknown>> = {};
       for (const [locale, file] of Object.entries(tables)) {
         this.addWatchFile(file);
-        const module = await import(`${pathToFileURL(file).href}?v=${Date.now()}`) as Record<string, Record<string, string>>;
+        const module = (await import(`${pathToFileURL(file).href}?v=${Date.now()}`)) as Record<
+          string,
+          Record<string, string>
+        >;
         const table = module[locale];
         if (!table) throw new Error(`${file} must export \`${locale}\``);
         out[locale] = Object.fromEntries(Object.entries(table).map(([key, text]) => [key, parse(text)]));

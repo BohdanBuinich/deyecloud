@@ -10,28 +10,62 @@ import { station as freshStation } from "../../../../test/support/sql";
 const ZONE = "Europe/Kyiv";
 const T0 = 1_797_000_000 - (1_797_000_000 % 60);
 
-const on = (ts: number, extra: Partial<Sample> = {}): Sample => ({ ts, use_power: 500, grid_power: 500, batt_power: -100, soc: 80, grid_v: 230, ...extra });
-const off = (ts: number, extra: Partial<Sample> = {}): Sample => ({ ts, use_power: 500, grid_power: 0, batt_power: 500, soc: 70, grid_v: 0, ...extra });
+const on = (ts: number, extra: Partial<Sample> = {}): Sample => ({
+  ts,
+  use_power: 500,
+  grid_power: 500,
+  batt_power: -100,
+  soc: 80,
+  grid_v: 230,
+  ...extra,
+});
+const off = (ts: number, extra: Partial<Sample> = {}): Sample => ({
+  ts,
+  use_power: 500,
+  grid_power: 0,
+  batt_power: 500,
+  soc: 70,
+  grid_v: 0,
+  ...extra,
+});
 const vague = (ts: number): Sample => ({ ts, use_power: 0, grid_power: 0, batt_power: 0, soc: 75, grid_v: null });
 
 function insert(sql: Sql, rows: Sample[]) {
-  for (const s of rows) sql.run("INSERT OR REPLACE INTO samples (ts, use_power, grid_power, batt_power, soc, grid_v) VALUES (?, ?, ?, ?, ?, ?)",
-    s.ts, s.use_power, s.grid_power, s.batt_power, s.soc, s.grid_v ?? null);
+  for (const s of rows)
+    sql.run(
+      "INSERT OR REPLACE INTO samples (ts, use_power, grid_power, batt_power, soc, grid_v) VALUES (?, ?, ?, ?, ?, ?)",
+      s.ts,
+      s.use_power,
+      s.grid_power,
+      s.batt_power,
+      s.soc,
+      s.grid_v ?? null,
+    );
 }
-const stored = (sql: Sql) => sql.all<{ start: number; end: number; on_grid: number }>("SELECT * FROM grid_spans ORDER BY start")
-  .map((r) => ({ from: r.start, to: r.end, on: r.on_grid === 1 }));
-const expected = (rows: Sample[], now: number) => spans([...rows].sort((a, b) => a.ts - b.ts), now).filter((s) => s.on != null);
+const stored = (sql: Sql) =>
+  sql
+    .all<{ start: number; end: number; on_grid: number }>("SELECT * FROM grid_spans ORDER BY start")
+    .map((r) => ({ from: r.start, to: r.end, on: r.on_grid === 1 }));
+const expected = (rows: Sample[], now: number) =>
+  spans(
+    [...rows].sort((a, b) => a.ts - b.ts),
+    now,
+  ).filter((s) => s.on != null);
 
 /** Applies samples one at a time the way the alarm does, then returns what is stored. */
 function live(sql: Sql, rows: Sample[], lag = 30) {
-  for (const s of rows) { insert(sql, [s]); replayGrid(sql, s.ts, s.ts + lag, ZONE); }
+  for (const s of rows) {
+    insert(sql, [s]);
+    replayGrid(sql, s.ts, s.ts + lag, ZONE);
+  }
 }
 
 function random(seed: number, n: number): Sample[] {
   let x = seed;
-  const rnd = () => ((x = (x * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
+  const rnd = () => (x = (x * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
   const out: Sample[] = [];
-  let ts = T0, state = true;
+  let ts = T0,
+    state = true;
   for (let i = 0; i < n; i++) {
     const r = rnd();
     ts += r < 0.05 ? 60 * Math.floor(11 + rnd() * 30) : 60;
@@ -52,13 +86,19 @@ describe("replayGrid", () => {
   it("opens a span when the state changes", () => {
     const sql = freshStation();
     live(sql, [on(T0), off(T0 + 60), off(T0 + 120)]);
-    expect(stored(sql)).toEqual([{ from: T0, to: T0 + 60, on: true }, { from: T0 + 60, to: T0 + 150, on: false }]);
+    expect(stored(sql)).toEqual([
+      { from: T0, to: T0 + 60, on: true },
+      { from: T0 + 60, to: T0 + 150, on: false },
+    ]);
   });
 
   it("leaves a gap longer than ten minutes unknown", () => {
     const sql = freshStation();
     live(sql, [on(T0), on(T0 + 1800)]);
-    expect(stored(sql)).toEqual([{ from: T0, to: T0 + 600, on: true }, { from: T0 + 1800, to: T0 + 1830, on: true }]);
+    expect(stored(sql)).toEqual([
+      { from: T0, to: T0 + 600, on: true },
+      { from: T0 + 1800, to: T0 + 1830, on: true },
+    ]);
   });
 
   it("carries the previous state over an ambiguous sample", () => {
@@ -84,7 +124,10 @@ describe("replayGrid", () => {
       const sql = freshStation();
       live(sql, timely);
       const now = rows[rows.length - 1].ts + 30;
-      for (const s of late) { insert(sql, [s]); replayGrid(sql, s.ts, now, ZONE); }
+      for (const s of late) {
+        insert(sql, [s]);
+        replayGrid(sql, s.ts, now, ZONE);
+      }
       replayGrid(sql, rows[rows.length - 1].ts, now, ZONE);
       expect(stored(sql)).toEqual(expected(rows, now));
     }
@@ -95,7 +138,9 @@ describe("replayGrid", () => {
     const sql = freshStation();
     live(sql, rows);
     const now = rows[rows.length - 1].ts + 30;
-    const days = sql.all<{ day: string; outage_min: number; known_min: number }>("SELECT day, outage_min, known_min FROM daily ORDER BY day");
+    const days = sql.all<{ day: string; outage_min: number; known_min: number }>(
+      "SELECT day, outage_min, known_min FROM daily ORDER BY day",
+    );
     expect(days.length).toBeGreaterThanOrEqual(3);
     for (const d of days) {
       const [from, to] = dayBounds(d.day, ZONE);
@@ -113,7 +158,10 @@ describe("replayGrid", () => {
     rows.push(on(to));
     insert(sql, rows);
     replayGrid(sql, from, to + 30, ZONE);
-    expect(sql.one("SELECT outage_min, known_min FROM daily WHERE day = '2026-10-25'")).toEqual({ outage_min: 60, known_min: 1500 });
+    expect(sql.one("SELECT outage_min, known_min FROM daily WHERE day = '2026-10-25'")).toEqual({
+      outage_min: 60,
+      known_min: 1500,
+    });
   });
 
   it("returns the station days it touched", () => {
@@ -139,7 +187,13 @@ describe("gridNow", () => {
 
   it("reads a few spans, not the whole history, to find when the state began", () => {
     const sql = freshStation();
-    for (let i = 0; i < 300; i++) sql.run("INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)", T0 + i * 7200, T0 + i * 7200 + 3600, i % 2);
+    for (let i = 0; i < 300; i++)
+      sql.run(
+        "INSERT INTO grid_spans (start, end, on_grid) VALUES (?, ?, ?)",
+        T0 + i * 7200,
+        T0 + i * 7200 + 3600,
+        i % 2,
+      );
     const before = sql.usage().rowsRead;
     expect(gridNow(sql).since).toBe(T0 + 299 * 7200);
     expect(sql.usage().rowsRead - before).toBeLessThan(40);
@@ -155,7 +209,10 @@ describe("dayGrid and gridEvents", () => {
     const sql = freshStation();
     const [start] = dayBounds("2026-12-11", ZONE);
     live(sql, [off(start - 120), off(start - 60), off(start), on(start + 60)]);
-    expect(dayGrid(sql, "2026-12-11", ZONE)).toEqual([{ from: start, to: start + 60, on: false }, { from: start + 60, to: start + 90, on: true }]);
+    expect(dayGrid(sql, "2026-12-11", ZONE)).toEqual([
+      { from: start, to: start + 60, on: false },
+      { from: start + 60, to: start + 90, on: true },
+    ]);
   });
 
   it("lists power lost and restored, newest first", () => {

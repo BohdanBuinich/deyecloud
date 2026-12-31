@@ -15,11 +15,17 @@ function hasEnergy(o: PeriodItem | null): o is PeriodItem & { energy: Energy } {
 }
 
 export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (PeriodItem | null)[] }) {
-  const { t: msg, format: { monthShort, k0, k1, axisN } } = useI18n();
+  const {
+    t: msg,
+    format: { monthShort, k0, k1, axisN },
+  } = useI18n();
   const plot = usePlot(38);
   const { box, w, x0, x1, roomy } = plot;
-  const n = items.length, slot = (x1 - x0) / n;
-  const top = 8, base = top + (roomy ? 200 : 128), h = base + LABELS_H;
+  const n = items.length,
+    slot = (x1 - x0) / n;
+  const top = 8,
+    base = top + (roomy ? 200 : 128),
+    h = base + LABELS_H;
 
   const real = items.filter(hasEnergy);
   const { max, step } = niceAxis(Math.max(1, ...real.map((o) => used(o.energy))));
@@ -29,48 +35,110 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
   const avg = averageTotal(items);
 
   // Labels that fit: every month or every other day when there is room.
-  const ticks: [number, string][] = kind === "year"
-    ? items.map((_, i): [number, string] => [i, monthShort(i + 1)]).filter(([i]) => roomy || i % 3 === 0 || i === 11)
-    : items.map((_, i): [number, string] => [i, String(i + 1)]).filter(([i]) => (roomy ? i % 2 === 0 : i % 5 === 0) || i === n - 1);
+  const ticks: [number, string][] =
+    kind === "year"
+      ? items.map((_, i): [number, string] => [i, monthShort(i + 1)]).filter(([i]) => roomy || i % 3 === 0 || i === 11)
+      : items
+          .map((_, i): [number, string] => [i, String(i + 1)])
+          .filter(([i]) => (roomy ? i % 2 === 0 : i % 5 === 0) || i === n - 1);
 
-  const slots: (Slot | null)[] = items.map((o) => hasEnergy(o) ? {
-    text: msg("period.readoutA11y", { label: o.label, total: k0.format(used(o.energy)), battery: k0.format(o.energy.batt), outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / 60) }) : "" }),
-  } : null);
+  const slots: (Slot | null)[] = items.map((o) =>
+    hasEnergy(o)
+      ? {
+          text: msg("period.readoutA11y", {
+            label: o.label,
+            total: k0.format(used(o.energy)),
+            battery: k0.format(o.energy.batt),
+            outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / 60) }) : "",
+          }),
+        }
+      : null,
+  );
   const initial = slots.reduce((a, o, i) => (o ? i : a), 0);
 
-  if (!real.length) return <div ref={box}><Empty>{msg("period.noUsage")}</Empty></div>;
+  if (!real.length)
+    return (
+      <div ref={box}>
+        <Empty>{msg("period.noUsage")}</Empty>
+      </div>
+    );
   return (
     <div ref={box} className="chart-box">
       <ScrubChart
-        slots={slots} initial={initial} geo={{ w, h, x0, slot, cursor: [[top, base]] }}
-        label={msg("period.chartA11y", { label: kind === "month" ? msg("period.dayOfMonth") : msg("period.monthOfYear") })}
+        slots={slots}
+        initial={initial}
+        geo={{ w, h, x0, slot, cursor: [[top, base]] }}
+        label={msg("period.chartA11y", {
+          label: kind === "month" ? msg("period.dayOfMonth") : msg("period.monthOfYear"),
+        })}
         readout={(i) => {
           const o = items[i];
           if (!hasEnergy(o)) return null;
-          return <EnergyReadout title={o.label + (o.current ? msg("common.inProgress") : "")} aside={<OutagePill min={o.outMin} />} energy={o.energy} fmt={(v) => k0.format(v)} />;
+          return (
+            <EnergyReadout
+              title={o.label + (o.current ? msg("common.inProgress") : "")}
+              aside={<OutagePill min={o.outMin} />}
+              energy={o.energy}
+              fmt={(v) => k0.format(v)}
+            />
+          );
         }}
       >
         {(sel) => (
           <>
-            {Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((v) => <ValueLine key={v} plot={plot} y={y(v)} base={!v}>{axisN.format(v)}</ValueLine>)}
-            {items.map((o, i) => hasEnergy(o) && (
-              <g key={i} className={`bar-group${i === sel ? " is-sel" : ""}`}>
-                <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} energy={o.energy} />
-              </g>
+            {Array.from({ length: Math.round(max / step) + 1 }, (_, k) => k * step).map((v) => (
+              <ValueLine key={v} plot={plot} y={y(v)} base={!v}>
+                {axisN.format(v)}
+              </ValueLine>
             ))}
+            {items.map(
+              (o, i) =>
+                hasEnergy(o) && (
+                  <g key={i} className={`bar-group${i === sel ? " is-sel" : ""}`}>
+                    <StackedBar x={cx(i) - bw / 2} w={bw} base={base} scale={y} energy={o.energy} />
+                  </g>
+                ),
+            )}
             {avg != null && (
               <>
                 <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />
-                <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">{msg("chart.averageShort")}{k0.format(avg)}</text>
+                <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">
+                  {msg("chart.averageShort")}
+                  {k0.format(avg)}
+                </text>
               </>
             )}
-            {ticks.map(([i, t]) => <TimeLabel key={i} x={cx(i)} base={base}>{t}</TimeLabel>)}
+            {ticks.map(([i, t]) => (
+              <TimeLabel key={i} x={cx(i)} base={base}>
+                {t}
+              </TimeLabel>
+            ))}
           </>
         )}
       </ScrubChart>
-      <Legend items={[["ok", msg("chart.grid")], ["batt", msg("chart.battery")], ...(avg == null ? [] : [["avg", msg("chart.average")] as [LegendKey, string]])]} unit={msg("period.axisUnit", { period: kind === "month" ? msg("period.perDay") : msg("period.perMonth") })} />
-      <DataTable summary={msg("chart.table")} head={[kind === "month" ? msg("period.day") : msg("period.month"), msg("common.used"), msg("common.fromBattery"), msg("period.outageTable")]}
-        rows={real.map((o) => [o.label, k0.format(used(o.energy)), k0.format(o.energy.batt), o.outMin == null ? "—" : o.outMin ? k1.format(o.outMin / 60) : "0"])} />
+      <Legend
+        items={[
+          ["ok", msg("chart.grid")],
+          ["batt", msg("chart.battery")],
+          ...(avg == null ? [] : [["avg", msg("chart.average")] as [LegendKey, string]]),
+        ]}
+        unit={msg("period.axisUnit", { period: kind === "month" ? msg("period.perDay") : msg("period.perMonth") })}
+      />
+      <DataTable
+        summary={msg("chart.table")}
+        head={[
+          kind === "month" ? msg("period.day") : msg("period.month"),
+          msg("common.used"),
+          msg("common.fromBattery"),
+          msg("period.outageTable"),
+        ]}
+        rows={real.map((o) => [
+          o.label,
+          k0.format(used(o.energy)),
+          k0.format(o.energy.batt),
+          o.outMin == null ? "—" : o.outMin ? k1.format(o.outMin / 60) : "0",
+        ])}
+      />
     </div>
   );
 }

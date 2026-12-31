@@ -27,7 +27,12 @@ export async function runDueJobs(ctx: JobContext, jobs = JOBS): Promise<string[]
       const { state, next } = await job.run(ctx, before);
       saveJob(sql, job.name, { next_run: next, state, last_run: now, last_error: null });
     } catch (error) {
-      saveJob(sql, job.name, { next_run: now + RETRY_AFTER_ERROR_S, state: before, last_run: now, last_error: errorText(error) });
+      saveJob(sql, job.name, {
+        next_run: now + RETRY_AFTER_ERROR_S,
+        state: before,
+        last_run: now,
+        last_error: errorText(error),
+      });
     }
   }
   return ran;

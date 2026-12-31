@@ -16,7 +16,8 @@ export function RetryButton({ label, retry }: { label?: string; retry: () => Pro
   // Not `disabled`: that would drop the focus.
   return (
     <button type="button" className="btn-link" aria-disabled={busy} onClick={press}>
-      {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" />}{label ?? msg("common.retry")}
+      {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="refresh" />}
+      {label ?? msg("common.retry")}
     </button>
   );
 }
@@ -34,10 +35,19 @@ export function Failed({ text, retry }: { text?: string; retry: () => Promise<un
 }
 
 export function FailedCard(props: { text?: string; retry: () => Promise<unknown> }) {
-  return <section className="card"><Failed {...props} /></section>;
+  return (
+    <section className="card">
+      <Failed {...props} />
+    </section>
+  );
 }
 
 /** Nothing to show, and why. */
 export function Empty({ icon = "clock", children }: { icon?: IconName; children: ComponentChildren }) {
-  return <p className="empty"><Icon name={icon} />{children}</p>;
+  return (
+    <p className="empty">
+      <Icon name={icon} />
+      {children}
+    </p>
+  );
 }

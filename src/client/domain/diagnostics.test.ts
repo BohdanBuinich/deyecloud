@@ -5,15 +5,24 @@ import type { DeviceData } from "../../shared/contract";
 const mk = (o: Record<string, number>): DeviceData[] =>
   Object.entries(o).map(([key, v]) => ({ key, value: String(v), unit: "" }));
 
-const check = (dataList: DeviceData[], gridNominal = {}, battChannelsActive: number[] = []) => diagnose({ dataList, gridNominal, battChannelsActive });
+const check = (dataList: DeviceData[], gridNominal = {}, battChannelsActive: number[] = []) =>
+  diagnose({ dataList, gridNominal, battChannelsActive });
 const warns = (...args: Parameters<typeof check>) => check(...args).filter((i) => i.tone === "warn");
 
 describe("diagnose — silent when healthy (the core contract)", () => {
   it("balanced healthy site produces NO findings at all", () => {
     const list = mk({
-      RatedPower: 12000, LoadPhasePowerA: 800, LoadPhasePowerB: 850, LoadPhasePowerC: 780,
-      GridVoltageL1: 231, GridVoltageL2: 229, GridVoltageL3: 232, GridFrequency: 50.0,
-      BatteryCurrent1: 10, BatteryCurrent2: 11, SOC: 80,
+      RatedPower: 12000,
+      LoadPhasePowerA: 800,
+      LoadPhasePowerB: 850,
+      LoadPhasePowerC: 780,
+      GridVoltageL1: 231,
+      GridVoltageL2: 229,
+      GridVoltageL3: 232,
+      GridFrequency: 50.0,
+      BatteryCurrent1: 10,
+      BatteryCurrent2: 11,
+      SOC: 80,
     });
     expect(check(list, { v: 230, hz: 50 }, [1, 2])).toEqual([]);
   });
@@ -34,7 +43,8 @@ describe("phase imbalance — relative to the inverter's per-phase rating", () =
   it("50–80 % of phase rating → info, not warn", () => {
     const mid = mk({ RatedPower: 12000, LoadPhasePowerA: 2500, LoadPhasePowerB: 300, LoadPhasePowerC: 250 });
     const f = check(mid).filter((i) => i.title.includes("Нерівномірне навантаження"));
-    expect(f).toHaveLength(1); expect(f[0].tone).toBe("info");
+    expect(f).toHaveLength(1);
+    expect(f[0].tone).toBe("info");
   });
   it("no RatedPower → no baseline → silent (never inferred)", () => {
     expect(check(mk({ LoadPhasePowerA: 3500, LoadPhasePowerB: 400, LoadPhasePowerC: 300 }))).toEqual([]);
@@ -68,11 +78,12 @@ describe("battery channel sharing — only channels known (from history) to carr
   });
 });
 
-
 it("renders Ukrainian diagnostics while preserving the warning severity", () => {
   const list = mk({ RatedPower: 12000, LoadPhasePowerA: 3500, LoadPhasePowerB: 400, LoadPhasePowerC: 300 });
-  expect(check(list)).toContainEqual(expect.objectContaining({
-    tone: "warn",
-    title: "Нерівномірне навантаження фаз (91%)",
-  }));
+  expect(check(list)).toContainEqual(
+    expect.objectContaining({
+      tone: "warn",
+      title: "Нерівномірне навантаження фаз (91%)",
+    }),
+  );
 });

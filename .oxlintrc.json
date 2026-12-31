@@ -1,13 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "react",
-    "unicorn",
-    "oxc",
-    "import",
-    "vitest"
-  ],
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import", "vitest"],
   "categories": {
     "correctness": "error"
   },
@@ -24,7 +17,7 @@
     "dist",
     "dev-dist",
     ".cloudflare",
-    "site/out",
+    "site/_site",
     "design",
     ".inbox",
     "docs",

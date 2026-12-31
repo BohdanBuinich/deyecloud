@@ -7,7 +7,10 @@ import { onPage } from "./pageEvents";
 
 export type ReportEvent = { k: string } & Record<string, string | number | boolean>;
 
-const PER_SEND = 20, PER_PAGE = 100, FIRST_FLUSH_MS = 10_000, PATH = "/api/_client";
+const PER_SEND = 20,
+  PER_PAGE = 100,
+  FIRST_FLUSH_MS = 10_000,
+  PATH = "/api/_client";
 
 export function makeReporter({ build, send }: { build: string; send: (body: string) => void }) {
   const queue: ReportEvent[] = [];
@@ -36,14 +39,32 @@ export const report = (event: ReportEvent): void => {
 export function installReporter(): void {
   const send = (body: string) => {
     const blob = new Blob([body], { type: "application/json" });
-    if (!navigator.sendBeacon?.(PATH, blob)) void fetch(PATH, { method: "POST", body, keepalive: true }).catch(() => {});
+    if (!navigator.sendBeacon?.(PATH, blob))
+      void fetch(PATH, { method: "POST", body, keepalive: true }).catch(() => {});
   };
   reporter = makeReporter({ build: BUILD, send });
-  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-  reporter.add({ k: "boot", standalone: !!standalone, sw: !!navigator.serviceWorker?.controller, online: navigator.onLine });
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as { standalone?: boolean }).standalone === true;
+  reporter.add({
+    k: "boot",
+    standalone: !!standalone,
+    sw: !!navigator.serviceWorker?.controller,
+    online: navigator.onLine,
+  });
   const text = (v: unknown) => String(v instanceof Error ? `${v.name}: ${v.message}` : v).slice(0, 120);
-  window.addEventListener("error", (e) => reporter?.add({ k: "error", msg: text(e.error ?? e.message), at: `${e.filename?.split("/").pop() ?? ""}:${e.lineno ?? 0}` }));
-  window.addEventListener("unhandledrejection", (e) => reporter?.add({ k: "error", msg: text(e.reason), at: "promise" }));
-  onPage(["visibilitychange"], () => { if (document.hidden) reporter?.flush(); });
+  window.addEventListener("error", (e) =>
+    reporter?.add({
+      k: "error",
+      msg: text(e.error ?? e.message),
+      at: `${e.filename?.split("/").pop() ?? ""}:${e.lineno ?? 0}`,
+    }),
+  );
+  window.addEventListener("unhandledrejection", (e) =>
+    reporter?.add({ k: "error", msg: text(e.reason), at: "promise" }),
+  );
+  onPage(["visibilitychange"], () => {
+    if (document.hidden) reporter?.flush();
+  });
   onPage(["pagehide"], () => reporter?.flush());
 }

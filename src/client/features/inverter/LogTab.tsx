@@ -11,7 +11,11 @@ import { RowsPlaceholder } from "../../ui/Placeholder";
 import { Empty, Failed } from "../../ui/States";
 
 export type LogFilter = "all" | "alerts" | "events";
-const FILTERS = [["all", "log.all"], ["alerts", "common.alerts"], ["events", "log.grid"]] as const;
+const FILTERS = [
+  ["all", "log.all"],
+  ["alerts", "common.alerts"],
+  ["events", "log.grid"],
+] as const;
 const EMPTY = { all: "log.noEvents", alerts: "log.noAlerts", events: "log.noOutages" } as const;
 
 interface LogEntry {
@@ -35,10 +39,23 @@ function groupByDay(entries: LogEntry[]) {
   return days;
 }
 
-export function LogTab({ now, active, ended, alarmsKnown, initialFilter = "all" }: {
-  now: number; active: AlertItem[]; ended: AlertItem[]; alarmsKnown: boolean; initialFilter?: LogFilter;
+export function LogTab({
+  now,
+  active,
+  ended,
+  alarmsKnown,
+  initialFilter = "all",
+}: {
+  now: number;
+  active: AlertItem[];
+  ended: AlertItem[];
+  alarmsKnown: boolean;
+  initialFilter?: LogFilter;
 }) {
-  const { t: msg, format: { dur, relDay, dayLabel, whenText } } = useI18n();
+  const {
+    t: msg,
+    format: { dur, relDay, dayLabel, whenText },
+  } = useI18n();
   const [filter, setFilter] = useState<LogFilter>(initialFilter);
   const currentDay = dayOf(now);
   const showGrid = filter !== "alerts";
@@ -53,15 +70,27 @@ export function LogTab({ now, active, ended, alarmsKnown, initialFilter = "all" 
       const id = `${event.kind}-${event.at}`;
       const charge = event.soc == null ? null : Math.round(event.soc);
       if (event.kind === "lost") {
-        entries.push({ id, at: event.at, icon: "pylonOff", tone: "batt", title: msg("log.outage"),
-          detail: msg("log.onBattery", { charge: charge == null ? "" : msg("log.chargeSuffix", { charge }) }) });
+        entries.push({
+          id,
+          at: event.at,
+          icon: "pylonOff",
+          tone: "batt",
+          title: msg("log.outage"),
+          detail: msg("log.onBattery", { charge: charge == null ? "" : msg("log.chargeSuffix", { charge }) }),
+        });
       } else {
         const details = [
           event.offMin == null ? null : msg("log.outageDuration", { duration: dur(event.offMin) }),
           charge == null ? null : msg("log.charge", { charge }),
         ];
-        entries.push({ id, at: event.at, icon: "pylon", tone: "ok", title: msg("log.restored"),
-          detail: details.filter(Boolean).join(" · ") || msg("log.backOnGrid") });
+        entries.push({
+          id,
+          at: event.at,
+          icon: "pylon",
+          tone: "ok",
+          title: msg("log.restored"),
+          detail: details.filter(Boolean).join(" · ") || msg("log.backOnGrid"),
+        });
       }
     }
   }
@@ -69,19 +98,42 @@ export function LogTab({ now, active, ended, alarmsKnown, initialFilter = "all" 
     for (const alarm of active) {
       if (alarm.source !== "deye" || alarm.start == null) continue;
       const fault = alarm.sev === "fault";
-      entries.push({ id: `active-${alarm.id}`, at: alarm.start, icon: "alert", tone: fault ? "low" : "batt", code: alarm.code, title: alarm.title,
-        detail: msg("log.ongoingAlarm", { type: msg(fault ? "alarm.fault" : "alarm.warning") }) });
+      entries.push({
+        id: `active-${alarm.id}`,
+        at: alarm.start,
+        icon: "alert",
+        tone: fault ? "low" : "batt",
+        code: alarm.code,
+        title: alarm.title,
+        detail: msg("log.ongoingAlarm", { type: msg(fault ? "alarm.fault" : "alarm.warning") }),
+      });
     }
     for (const alarm of ended) {
       if (alarm.start == null || alarm.end == null) continue;
-      entries.push({ id: `resolved-${alarm.id}`, at: alarm.end, icon: "check", tone: "stale", code: alarm.code, title: alarm.title,
-        detail: msg("log.resolved", { start: whenText(alarm.start, currentDay), duration: dur((alarm.end - alarm.start) / 60) }) });
+      entries.push({
+        id: `resolved-${alarm.id}`,
+        at: alarm.end,
+        icon: "check",
+        tone: "stale",
+        code: alarm.code,
+        title: alarm.title,
+        detail: msg("log.resolved", {
+          start: whenText(alarm.start, currentDay),
+          duration: dur((alarm.end - alarm.start) / 60),
+        }),
+      });
     }
   }
 
   return (
     <Card title={msg("common.log")} className="log-card">
-      <Segmented label={msg("log.filter")} options={FILTERS.map(([id, label]) => [id, msg(label)] as const)} value={filter} onChange={setFilter} className="is-quiet" />
+      <Segmented
+        label={msg("log.filter")}
+        options={FILTERS.map(([id, label]) => [id, msg(label)] as const)}
+        value={filter}
+        onChange={setFilter}
+        className="is-quiet"
+      />
       {waitingForGrid && (failed ? <Failed text={msg("log.loadFailed")} retry={reload} /> : <RowsPlaceholder />)}
       {unknownAlarms && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
       {!waitingForGrid && !unknownAlarms && !entries.length && <Empty icon="check">{msg(EMPTY[filter])}</Empty>}
@@ -91,14 +143,25 @@ export function LogTab({ now, active, ended, alarmsKnown, initialFilter = "all" 
         return (
           <section key={day} className="log-day">
             <header className="log-day-head">
-              <h4>{label}</h4>{label !== date && <time dateTime={day}>{date}</time>}
+              <h4>{label}</h4>
+              {label !== date && <time dateTime={day}>{date}</time>}
             </header>
             <ul className="log">
               {items.map(({ id, at, tone, icon, code, title, detail }) => (
                 <li key={id}>
-                  <span className="log-icon" data-tone={tone}><Icon name={icon} /></span>
-                  <span className="log-text"><b>{code && <span className="code">{code}</span>}{title}</b><span>{detail}</span></span>
-                  <time className="num" dateTime={new Date(at * 1000).toISOString()}>{hhmm(at)}</time>
+                  <span className="log-icon" data-tone={tone}>
+                    <Icon name={icon} />
+                  </span>
+                  <span className="log-text">
+                    <b>
+                      {code && <span className="code">{code}</span>}
+                      {title}
+                    </b>
+                    <span>{detail}</span>
+                  </span>
+                  <time className="num" dateTime={new Date(at * 1000).toISOString()}>
+                    {hhmm(at)}
+                  </time>
                 </li>
               ))}
             </ul>

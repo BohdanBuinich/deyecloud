@@ -13,7 +13,9 @@ const STORAGE_KEY = "deye_language";
 export type MessageValues = Record<string, PrimitiveType>;
 
 const locale = signal<AppLocale>(selectLocale(device.get(STORAGE_KEY) ?? APP_LOCALE));
-const setLocale = (next: AppLocale) => { locale.value = next; };
+const setLocale = (next: AppLocale) => {
+  locale.value = next;
+};
 
 if (typeof document !== "undefined") {
   effect(() => {
@@ -28,7 +30,7 @@ const formats = new Map<string, IntlMessageFormat>();
 export function translate(lang: AppLocale, id: MessageId, values?: MessageValues): string {
   const key = `${lang}\u0000${id}`;
   let f = formats.get(key);
-  if (!f) formats.set(key, f = new IntlMessageFormat(compiled[lang][id], localeSettings[lang].intl));
+  if (!f) formats.set(key, (f = new IntlMessageFormat(compiled[lang][id], localeSettings[lang].intl)));
   return String(f.format(values));
 }
 

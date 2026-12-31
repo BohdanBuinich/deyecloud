@@ -15,8 +15,11 @@ import { readSamples } from "../storage/samples";
 import type { Sql } from "../storage/sql";
 
 export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
-  const settings = readSettings(sql), reading = readReading(sql), grid = gridNow(sql);
-  const device = readDevice(sql, now), alarms = device?.alarms?.active ?? [];
+  const settings = readSettings(sql),
+    reading = readReading(sql),
+    grid = gridNow(sql);
+  const device = readDevice(sql, now),
+    alarms = device?.alarms?.active ?? [];
 
   function forecast(): Forecast {
     const { freshness, observedAt, charge: soc, gridOn: measured } = getBuildingStatus(reading, now);
@@ -24,14 +27,25 @@ export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
     if (freshness !== "current" || observedAt == null || soc == null || gridOn == null) return NO_FORECAST;
     const { health, margin, chargeTimes } = readLearned(sql);
     return batteryForecast({
-      observedAt, soc, gridOn, margin, chargeTimes, samples: readSamples(sql, observedAt - DAY_S, observedAt + 1),
-      capKwh: settings.capKwh ?? health?.capKwh ?? health?.ratedKwh ?? (hasOneInverter(sql) ? ratedEnergy(device) : null),
+      observedAt,
+      soc,
+      gridOn,
+      margin,
+      chargeTimes,
+      samples: readSamples(sql, observedAt - DAY_S, observedAt + 1),
+      capKwh:
+        settings.capKwh ??
+        health?.capKwh ??
+        (hasOneInverter(sql) ? (ratedEnergy(device) ?? health?.ratedKwh ?? null) : null),
       cutoffSoc: cutoffCharge(readDeyeCutoff(sql), settings.cutoffSoc),
     });
   }
 
   return {
-    reading, grid, forecast: forecast(), lowSoc: settings.lowSoc,
+    reading,
+    grid,
+    forecast: forecast(),
+    lowSoc: settings.lowSoc,
     alarms: { count: alarms.length, fault: alarms.some(isFault) },
     station: { name: env.BUILDING_NAME || null, address: env.BUILDING_ADDRESS || null },
   };

@@ -8,11 +8,13 @@ async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   const { authorization } = req.headers;
-  const response = await handleDeye(new Request(`http://127.0.0.1:${PORT}${req.url}`, {
-    method: req.method,
-    headers: authorization ? { authorization } : {},
-    body: chunks.length ? Buffer.concat(chunks) : undefined,
-  }));
+  const response = await handleDeye(
+    new Request(`http://127.0.0.1:${PORT}${req.url}`, {
+      method: req.method,
+      headers: authorization ? { authorization } : {},
+      body: chunks.length ? Buffer.concat(chunks) : undefined,
+    }),
+  );
   // No keep-alive: Node drops idle connections after 5 s, and workerd would reuse one
   // it dropped ("Network connection lost").
   res.writeHead(response.status, { ...Object.fromEntries(response.headers), Connection: "close" });
@@ -23,6 +25,8 @@ export async function startMockDeye(): Promise<void> {
   const server = createServer((req, res) => {
     answer(req, res).catch(() => res.writeHead(500).end());
   });
-  await new Promise<void>((resolve) => { server.listen(PORT, "127.0.0.1", resolve); });
+  await new Promise<void>((resolve) => {
+    server.listen(PORT, "127.0.0.1", resolve);
+  });
   console.log(`Mock Deye on http://127.0.0.1:${PORT}/v1.0`);
 }

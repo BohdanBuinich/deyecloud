@@ -105,15 +105,28 @@ Operators are told when:
 
 **Logs.** `npm run tail` streams them. Every collection writes one line with its result.
 
-**Backups.** Outages and daily totals are kept forever, and only in the station. Cloudflare can restore its storage to any point in the last 30 days; for anything older, make your own copies:
+### Backups
+
+Run `npm run backup` to export the station specified in `.env.vars`. Each completed backup is a timestamped folder under `backups/` with one NDJSON file per table. An interrupted export leaves a folder ending in `.partial`. Run the export again to get a complete copy.
+
+To restore, replace the example timestamp with a completed folder name.
 
 ```sh
-npm run backup                              # saves to backups/<time>/
-npm run backup -- restore backups/<time>    # adds what is missing, keeps stored readings
+npm run backup -- restore backups/2026-12-20T12-00-00-000Z
 ```
 
+The script reads the files present in the folder and sends whole rows in batches. Each request commits separately. If a later batch fails, earlier batches stay in place.
+
+| Data | Restore behavior |
+| --- | --- |
+| Readings | Fills missing values and rebuilds grid spans from the earliest changed sample |
+| Daily totals | Replaces fields for which the backup has a value |
+| Inverter history | Adds missing records and keeps existing ones |
+| Settings | Applies the operator form's limits and replaces current settings |
+| Battery channels | Keeps the latest observation of each channel |
+
 > [!CAUTION]
-> A backup is the building's private history. Do not commit it: this repository is public.
+> Backups contain private building history. Keep them outside version control. They cover the five tables above. Outage spans older than the retained readings cannot be rebuilt from these files alone.
 
 ### Free plan
 
@@ -136,6 +149,8 @@ These requests need the session cookie from `POST /api/login`. Without `confirm=
 | `GET /api/_export?table=` | Downloads `samples`, `daily`, `device_samples`, `settings` or `channels` as NDJSON |
 | `POST /api/_import?table=` | Uploads such a file, at most 16 MB at a time |
 | `POST /api/_logout_all` | Signs every device out, for example after a phone is lost. A new `APP_PIN` does the same |
+
+A backfill returns HTTP 207 if any day had a failed request. Check `detail` for errors and `stopped` for an early stop. The station keeps successful results from either source. You can retry the affected dates without overwriting existing samples.
 
 ## Local development
 

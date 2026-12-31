@@ -3,32 +3,52 @@
 import { DAY_S, HOUR_S } from "./durations";
 
 export const KYIV = "Europe/Kyiv";
-export type SiteTimeZone = string;
 
-export function selectSiteTimeZone(value: unknown): SiteTimeZone {
+export function selectSiteTimeZone(value: unknown): string {
   if (typeof value === "string" && value) {
-    try { formatter(value); return value; } catch { /* Invalid configured zone. */ }
+    try {
+      formatter(value);
+      return value;
+    } catch {
+      /* Invalid configured zone. */
+    }
   }
   return KYIV;
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
-function formatter(timeZone: SiteTimeZone): Intl.DateTimeFormat {
+function formatter(timeZone: string): Intl.DateTimeFormat {
   const cached = formatters.get(timeZone);
   if (cached) return cached;
   const result = new Intl.DateTimeFormat("en-CA-u-ca-gregory-nu-latn", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
   });
   formatters.set(timeZone, result);
   return result;
 }
 
-export function siteParts(ts: number, zone: SiteTimeZone) {
-  const p = Object.fromEntries(formatter(zone).formatToParts(ts * 1000).map(({ type, value }) => [type, value]));
-  return { day: `${p.year.padStart(4, "0")}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}:${p.second}`, hour: Number(p.hour), minute: Number(p.minute) };
+export function siteParts(ts: number, zone: string) {
+  const p = Object.fromEntries(
+    formatter(zone)
+      .formatToParts(ts * 1000)
+      .map(({ type, value }) => [type, value]),
+  );
+  return {
+    day: `${p.year.padStart(4, "0")}-${p.month}-${p.day}`,
+    time: `${p.hour}:${p.minute}:${p.second}`,
+    hour: Number(p.hour),
+    minute: Number(p.minute),
+  };
 }
 
-export const dayAt = (ts: number, zone: SiteTimeZone) => siteParts(ts, zone).day;
+export const dayAt = (ts: number, zone: string) => siteParts(ts, zone).day;
 
 /** A calendar label as UTC milliseconds, for checking and arithmetic; null when it is not
  *  a real date. It is not the time of midnight at the station. */
@@ -51,17 +71,27 @@ export function daysBetween(first: string, end: string): string[] {
   return days;
 }
 
-/** The first day of a month and of the next one. */
-export function monthBounds(ym: string): [string, string] {
+/** Start of the month `offset` months away. Accepts a day or a YYYY-MM label. */
+export function monthStart(ym: string, offset = 0): string {
   const first = `${ym.slice(0, 7)}-01`;
   const ms = calendarDayMs(first);
   if (ms == null) throw new RangeError(`Invalid calendar month ${ym}`);
-  const next = new Date(ms);
-  next.setUTCMonth(next.getUTCMonth() + 1);
-  return [first, next.toISOString().slice(0, 10)];
+  const date = new Date(ms);
+  date.setUTCMonth(date.getUTCMonth() + offset);
+  return date.toISOString().slice(0, 10);
 }
 
-export function offsetMinutes(ts: number, zone: SiteTimeZone): number {
+export function monthBounds(ym: string): [string, string] {
+  return [monthStart(ym), monthStart(ym, 1)];
+}
+
+export function daysInMonth(ym: string): number {
+  const next = new Date(monthStart(ym, 1));
+  next.setUTCDate(0);
+  return next.getUTCDate();
+}
+
+export function offsetMinutes(ts: number, zone: string): number {
   const whole = Math.floor(ts);
   const p = siteParts(whole, zone);
   return (Date.parse(`${p.day}T${p.time}Z`) / 1000 - whole) / 60;
@@ -69,7 +99,7 @@ export function offsetMinutes(ts: number, zone: SiteTimeZone): number {
 
 /** When a wall-clock hour of a station day happens. The second offset lookup is for days
  *  when the wall clock and UTC fall on opposite sides of a clock change. */
-export function siteHourStart(day: string, hour: number, zone: SiteTimeZone): number {
+export function siteHourStart(day: string, hour: number, zone: string): number {
   const ms = calendarDayMs(day);
   if (ms == null) throw new RangeError(`Invalid calendar date ${day}`);
   const wall = ms / 1000 + hour * HOUR_S;
@@ -78,15 +108,19 @@ export function siteHourStart(day: string, hour: number, zone: SiteTimeZone): nu
 }
 
 /** A station day as [start, end). */
-export function dayBounds(day: string, zone: SiteTimeZone): [number, number] {
+export function dayBounds(day: string, zone: string): [number, number] {
   return [siteHourStart(day, 0, zone), siteHourStart(addDays(day, 1), 0, zone)];
 }
 
 /** The real hours of a station day: 23, 24 or 25 one-hour slots, each with the wall-clock
  *  hour it starts at (on the autumn day 03:00 comes twice). */
-export interface HourSlots { starts: number[]; hours: number[]; end: number }
+export interface HourSlots {
+  starts: number[];
+  hours: number[];
+  end: number;
+}
 
-export function hourSlots(day: string, zone: SiteTimeZone): HourSlots {
+export function hourSlots(day: string, zone: string): HourSlots {
   const [from, end] = dayBounds(day, zone);
   const starts: number[] = [];
   for (let t = from; t < end; t += HOUR_S) starts.push(t);

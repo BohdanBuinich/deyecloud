@@ -6,7 +6,9 @@ const PAGES = ["/", "/history"];
 const server = new AppServer();
 
 test.beforeAll(() => server.start());
-test.afterAll(() => { server.stop(); });
+test.afterAll(() => {
+  server.stop();
+});
 
 test.beforeEach(async ({ page }) => {
   server.reset();

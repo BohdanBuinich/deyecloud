@@ -9,11 +9,14 @@ export function gridEvents(sql: Sql, fromTs: number): PowerEvent[] {
   const known = spansFrom(sql, fromTs);
   const events: PowerEvent[] = [];
   for (let i = 1; i < known.length; i++) {
-    const a = known[i - 1], b = known[i];
+    const a = known[i - 1],
+      b = known[i];
     if (a.on === b.on || b.from < fromTs) continue;
-    events.push(b.on
-      ? { at: b.from, kind: "restored", soc: socNear(sql, b.from), offMin: Math.round((a.to - a.from) / 60) }
-      : { at: b.from, kind: "lost", soc: socNear(sql, b.from) });
+    events.push(
+      b.on
+        ? { at: b.from, kind: "restored", soc: socNear(sql, b.from), offMin: Math.round((a.to - a.from) / 60) }
+        : { at: b.from, kind: "lost", soc: socNear(sql, b.from) },
+    );
   }
   return events.reverse();
 }

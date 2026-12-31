@@ -3,9 +3,18 @@ import { useI18n } from "../../i18n/useI18n";
 const SECTIONS = ["overview", "phases", "battery", "trends", "log"] as const;
 export type InverterSection = (typeof SECTIONS)[number];
 
-export function InverterNavigation({ section, select, alertCount, hasFault, panelId }: {
-  section: InverterSection; select: (section: InverterSection) => void;
-  alertCount: number; hasFault: boolean; panelId: string;
+export function InverterNavigation({
+  section,
+  select,
+  alertCount,
+  hasFault,
+  panelId,
+}: {
+  section: InverterSection;
+  select: (section: InverterSection) => void;
+  alertCount: number;
+  hasFault: boolean;
+  panelId: string;
 }) {
   const { t: msg } = useI18n();
   return (
@@ -22,10 +31,17 @@ export function InverterNavigation({ section, select, alertCount, hasFault, pane
             onClick={() => select(id)}
           >
             {msg(`common.${id}`)}
-            {alerts > 0 && <>
-              <span className="segmented-count" data-tone={hasFault ? "low" : "batt"} aria-hidden="true">{alerts}</span>
-              <span className="sr">{msg("alarm.activeCountPrefix")}{alerts}</span>
-            </>}
+            {alerts > 0 && (
+              <>
+                <span className="segmented-count" data-tone={hasFault ? "low" : "batt"} aria-hidden="true">
+                  {alerts}
+                </span>
+                <span className="sr">
+                  {msg("alarm.activeCountPrefix")}
+                  {alerts}
+                </span>
+              </>
+            )}
           </button>
         );
       })}

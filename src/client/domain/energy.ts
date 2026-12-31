@@ -1,11 +1,14 @@
 /* The energy the building used, by where it came from: the one place that decides it, for
    the hours of a day and for the totals of days and months. */
-import { batteryFlow, sampleEnd, type Sample, type Span } from "../../shared/power";
+import { batteryFlow, overlapSeconds, sampleEnd, type Sample, type Span } from "../../shared/power";
 import type { DayTotals } from "../../shared/contract";
 import { share } from "./format";
 
 /** kWh the building used from each source. */
-export interface Energy { grid: number; batt: number }
+export interface Energy {
+  grid: number;
+  batt: number;
+}
 
 export const NO_ENERGY: Energy = { grid: 0, batt: 0 };
 
@@ -16,7 +19,12 @@ export const addUp = (parts: readonly Energy[]): Energy =>
   parts.reduce((sum, { grid, batt }) => ({ grid: sum.grid + grid, batt: sum.batt + batt }), NO_ENERGY);
 
 /** What fed the building (W) during the time one sample stands for. */
-interface Supply { from: number; to: number; gridW: number; battW: number }
+interface Supply {
+  from: number;
+  to: number;
+  gridW: number;
+  battW: number;
+}
 
 const JOULES_PER_KWH = 3.6e6;
 
@@ -33,17 +41,22 @@ function fromBattery(useW: number, battW: number, on: boolean | null): number {
 export function supplies(samples: readonly Sample[], stretches: readonly Span[]): Supply[] {
   return samples.map(({ ts, use_power, batt_power }, i) => {
     const on = stretches.find(({ from, to }) => from <= ts && ts < to)?.on ?? null;
-    const useW = Math.max(0, use_power ?? 0), battW = fromBattery(useW, batt_power ?? 0, on);
+    const useW = Math.max(0, use_power ?? 0),
+      battW = fromBattery(useW, batt_power ?? 0, on);
     return { from: ts, to: sampleEnd(samples, i), gridW: useW - battW, battW };
   });
 }
 
 /** Energy used inside [from, to). */
 export function energyBetween(flows: readonly Supply[], from: number, to: number): Energy {
-  return addUp(flows.map((flow) => {
-    const seconds = Math.max(0, Math.min(flow.to, to) - Math.max(flow.from, from));
-    return { grid: flow.gridW * seconds / JOULES_PER_KWH, batt: flow.battW * seconds / JOULES_PER_KWH };
-  }));
+  const energy = { grid: 0, batt: 0 };
+  for (const flow of flows) {
+    const seconds = overlapSeconds(flow, from, to);
+    if (!seconds) continue;
+    energy.grid += (flow.gridW * seconds) / JOULES_PER_KWH;
+    energy.batt += (flow.battW * seconds) / JOULES_PER_KWH;
+  }
+  return energy;
 }
 
 /** Deye's totals of a day or a month by source; null when it gave no use. What the battery
@@ -51,7 +64,8 @@ export function energyBetween(flows: readonly Supply[], from: number, to: number
  *  kWh, and the rest that rounding leaves on a day off mains is not the grid's. */
 export function energyOfTotals({ use, buy, discharge }: Pick<DayTotals, "use" | "buy" | "discharge">): Energy | null {
   if (use == null) return null;
-  const total = Math.max(0, use), rest = Math.max(0, total - Math.max(0, discharge ?? 0));
+  const total = Math.max(0, use),
+    rest = Math.max(0, total - Math.max(0, discharge ?? 0));
   const grid = Math.min(rest, Math.max(0, buy ?? rest));
   return { grid, batt: total - grid };
 }

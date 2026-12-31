@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
   // Home-screen label; a building-specific one stays in an ignored .env.local.
   const shortName = env.VITE_APP_SHORT_NAME?.trim() || shell.shortName;
   // A release chooses its id (scripts/deploy.ts), so it can wait for production to answer with it.
-  const build = mode === "development" ? "dev" : process.env.APP_BUILD ?? buildId();
+  const build = mode === "development" ? "dev" : (process.env.APP_BUILD ?? buildId());
   return {
     define: { __APP_BUILD__: JSON.stringify(build) },
     server: { host: "127.0.0.1", port: 5174, strictPort: true },
@@ -24,7 +24,12 @@ export default defineConfig(({ mode }) => {
     oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
     resolve: {
       // Messages are parsed at build time (tools/messages.ts); the page needs no ICU parser.
-      alias: [{ find: /^@formatjs\/icu-messageformat-parser$/, replacement: "@formatjs/icu-messageformat-parser/no-parser.js" }],
+      alias: [
+        {
+          find: /^@formatjs\/icu-messageformat-parser$/,
+          replacement: "@formatjs/icu-messageformat-parser/no-parser.js",
+        },
+      ],
     },
     environments: {
       client: {
@@ -44,11 +49,18 @@ export default defineConfig(({ mode }) => {
         name: "page-values",
         transformIndexHtml: {
           order: "pre",
-          handler: (html) => Object.entries({
-            APP_LANGUAGE: language, APP_SHORT_NAME: shortName, APP_NAME: name,
-            NOT_OPENED_TITLE: notOpened.title, NOT_OPENED_TEXT: notOpened.text, NOT_OPENED_RETRY: notOpened.retry,
-            LOGO_HOUSE: LOGO.house, LOGO_BOLT: LOGO.bolt, LOGO_GROUND: LOGO.ground,
-          }).reduce((page, [key, text]) => page.replaceAll(`%${key}%`, text), html),
+          handler: (html) =>
+            Object.entries({
+              APP_LANGUAGE: language,
+              APP_SHORT_NAME: shortName,
+              APP_NAME: name,
+              NOT_OPENED_TITLE: notOpened.title,
+              NOT_OPENED_TEXT: notOpened.text,
+              NOT_OPENED_RETRY: notOpened.retry,
+              LOGO_HOUSE: LOGO.house,
+              LOGO_BOLT: LOGO.bolt,
+              LOGO_GROUND: LOGO.ground,
+            }).reduce((page, [key, text]) => page.replaceAll(`%${key}%`, text), html),
         },
       },
       precompiledMessages(MESSAGE_TABLES),
@@ -81,6 +93,7 @@ export default defineConfig(({ mode }) => {
         srcDir: "src",
         filename: "sw.ts",
         injectManifest: {
+          rollupFormat: "iife", // register("/sw.js") loads a single classic script.
           // Precache everything needed to render fully offline — including the bundled
           // fonts/images too (default only globs js/css/html)
           globPatterns: ["**/*.{js,css,html,svg,webp,png,ico,woff,woff2}"],

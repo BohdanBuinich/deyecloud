@@ -6,12 +6,12 @@ import { device } from "../app/storage";
 import { forgetLoaded } from "./loaded";
 
 const KEY = "deye:role";
-export type Role = "operator" | "public";
+type Role = "operator" | "public";
 
 export const role = signal<Role>(device.get(KEY) === "operator" ? "operator" : "public");
 
 export function setRole(next: Role): void {
-  role.value = next;
   if (next === "public") forgetLoaded();
+  role.value = next;
   device.set(KEY, next);
 }

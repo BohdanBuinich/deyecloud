@@ -3,7 +3,12 @@
    API is gone; the precached shell, which matches the precached files, answers only when
    the network fails, errs or takes over 3 s (a weak signal during an outage). */
 import { clientsClaim } from "workbox-core";
-import { cleanupOutdatedCaches, precacheAndRoute, PrecacheFallbackPlugin, type PrecacheEntry } from "workbox-precaching";
+import {
+  cleanupOutdatedCaches,
+  precacheAndRoute,
+  PrecacheFallbackPlugin,
+  type PrecacheEntry,
+} from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 import { NetworkOnly } from "workbox-strategies";
 
@@ -16,10 +21,15 @@ const refuseServerErrors = {
   },
 };
 
-registerRoute(new NavigationRoute(
-  new NetworkOnly({ networkTimeoutSeconds: 3, plugins: [refuseServerErrors, new PrecacheFallbackPlugin({ fallbackURL: "index.html" })] }),
-  { denylist: [/^\/api\//] },
-));
+registerRoute(
+  new NavigationRoute(
+    new NetworkOnly({
+      networkTimeoutSeconds: 3,
+      plugins: [refuseServerErrors, new PrecacheFallbackPlugin({ fallbackURL: "index.html" })],
+    }),
+    { denylist: [/^\/api\//] },
+  ),
+);
 
 // After the page route: the first match answers, and the precache would answer "/" with its own index.html.
 precacheAndRoute(self.__WB_MANIFEST);

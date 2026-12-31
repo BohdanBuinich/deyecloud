@@ -4,6 +4,7 @@ import { DAY_S } from "../../../shared/durations";
 import { isObservationTime, STALE_AFTER_S } from "../../../shared/freshness";
 import { GRID_ON_V } from "../../../shared/power";
 import type { DeviceReport } from "../../deye/inverter";
+import { sampleMinute } from "../storage/samples";
 import type { Sql } from "../storage/sql";
 import { learnChannels, liveChannels } from "./channels";
 import { OFFLINE } from "./snapshot";
@@ -15,8 +16,12 @@ export function storeTrends(sql: Sql, reports: DeviceReport[], now: number): num
   let stored = 0;
   for (const { sn, at, state, points } of reports) {
     if (at == null || now - at > STALE_AFTER_S || !isObservationTime(at, now) || state === OFFLINE) continue;
-    stored += sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-      sn, Math.floor(at / 60) * 60, JSON.stringify(points));
+    stored += sql.run(
+      "INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+      sn,
+      sampleMinute(at),
+      JSON.stringify(points),
+    );
     learnChannels(sql, sn, liveChannels(points, at));
   }
   return stored;
@@ -27,10 +32,18 @@ const TARGET_POINTS = 240;
 /** Inverter history of `keys` over `days`, averaged per bucket (15 min or wider for ~240 points). */
 export function readTrends(sql: Sql, sn: string, keys: string[], days: number, now: number): DeviceHistory {
   const from = now - days * DAY_S;
-  const bucket = Math.max(900, Math.ceil(days * DAY_S / TARGET_POINTS / 900) * 900);
+  const bucket = Math.max(900, Math.ceil((days * DAY_S) / TARGET_POINTS / 900) * 900);
   // Every k-th 15-minute row, so json_each never walks more than about 30 days of rows.
   const stride = Math.max(1, Math.ceil(days / 30));
-  const rows = sql.all<{ b: number; k: string; avg: number; min: number; max: number; min_on: number | null; unit: string | null }>(
+  const rows = sql.all<{
+    b: number;
+    k: string;
+    avg: number;
+    min: number;
+    max: number;
+    min_on: number | null;
+    unit: string | null;
+  }>(
     `WITH measurements AS (
        SELECT (ts / CAST(? AS INTEGER)) * ? AS b, json_extract(j.value, '$.key') AS k,
          CAST(json_extract(j.value, '$.value') AS REAL) AS reading, json_extract(j.value, '$.unit') AS unit
@@ -41,9 +54,16 @@ export function readTrends(sql: Sql, sn: string, keys: string[], days: number, n
      )
      SELECT b, k, AVG(reading) AS avg, MIN(reading) AS min, MAX(reading) AS max, MAX(unit) AS unit,
        MIN(CASE WHEN k GLOB 'GridVoltageL[123]' AND reading >= ${GRID_ON_V} THEN reading END) AS min_on
-     FROM measurements GROUP BY b, k ORDER BY b`, bucket, bucket, sn, from, now, stride, ...keys);
-  const series: Record<string, TrendSeries> =
-    Object.fromEntries(keys.map((k) => [k, { unit: null, points: [] }]));
+     FROM measurements GROUP BY b, k ORDER BY b`,
+    bucket,
+    bucket,
+    sn,
+    from,
+    now,
+    stride,
+    ...keys,
+  );
+  const series: Record<string, TrendSeries> = Object.fromEntries(keys.map((k) => [k, { unit: null, points: [] }]));
   for (const r of rows) {
     const s = series[r.k];
     if (!s) continue;

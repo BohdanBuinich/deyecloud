@@ -18,8 +18,16 @@ const at = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 
 function context(sql: Sql, now: number, over: Partial<JobContext["history"]> = {}): JobContext {
   return {
-    sql, deye: fakeDeye(sql, {}).deye, now, zone: ZONE, sn: null,
-    history: { refillDays: vi.fn<HistoryOps["refillDays"]>(async () => ({ totalsDays: [] })), refreshMonth: vi.fn<HistoryOps["refreshMonth"]>(async () => ({ gaps: [] })), ...over },
+    sql,
+    deye: fakeDeye(sql, {}).deye,
+    now,
+    zone: ZONE,
+    sn: null,
+    history: {
+      refillDays: vi.fn<HistoryOps["refillDays"]>(async () => ({ totalsDays: [] })),
+      refreshMonth: vi.fn<HistoryOps["refreshMonth"]>(async () => ({ gaps: [] })),
+      ...over,
+    },
   };
 }
 
@@ -35,7 +43,10 @@ describe("runDueJobs", () => {
 
   it("skips a job until it is due", async () => {
     const sql = freshStation();
-    const run = vi.fn<(c: JobContext, s: number) => Promise<{ state: number; next: number }>>(async (_c, s) => ({ state: s + 1, next: 5000 }));
+    const run = vi.fn<(c: JobContext, s: number) => Promise<{ state: number; next: number }>>(async (_c, s) => ({
+      state: s + 1,
+      next: 5000,
+    }));
     await runDueJobs(context(sql, 1000), [job("a", run)]);
     await runDueJobs(context(sql, 4999), [job("a", run)]);
     await runDueJobs(context(sql, 5000), [job("a", run)]);
@@ -46,7 +57,9 @@ describe("runDueJobs", () => {
   it("failing job records last_error, others run", async () => {
     const sql = freshStation();
     const ran = await runDueJobs(context(sql, 1000), [
-      job("bad", async () => { throw new Error("boom"); }),
+      job("bad", async () => {
+        throw new Error("boom");
+      }),
       job("good", async () => ({ state: 1, next: 2000 })),
     ]);
     expect(ran).toEqual(["bad", "good"]);
@@ -67,7 +80,10 @@ describe("gap job", () => {
     const sql = freshStation();
     noteGap(sql, t - 7200, t - 3600, t);
     noteGap(sql, t - 3000, t, t + 60);
-    expect(readJob(sql, "gap")).toMatchObject({ next_run: t + 60, state: { from: t - 7200, to: t, at: 0, until: t + 60 + 86_400 } });
+    expect(readJob(sql, "gap")).toMatchObject({
+      next_run: t + 60,
+      state: { from: t - 7200, to: t, at: 0, until: t + 60 + 86_400 },
+    });
   });
 
   it("refills while empty, waits an hour between tries, clears once filled", async () => {
@@ -91,7 +107,9 @@ describe("gap job", () => {
 
   it("keeps the gap when the refill fails", async () => {
     const sql = freshStation();
-    const refillDays = vi.fn<HistoryOps["refillDays"]>(async () => { throw new Error("deye down"); });
+    const refillDays = vi.fn<HistoryOps["refillDays"]>(async () => {
+      throw new Error("deye down");
+    });
     const out = await gapJob.run(context(sql, t, { refillDays }), { from: t - 3600, to: t, at: 0, until: t + 86_400 });
     expect(out.state).toMatchObject({ at: t });
   });
@@ -99,7 +117,12 @@ describe("gap job", () => {
   it("drops the part older than the days Deye can still give", async () => {
     const sql = freshStation();
     const refillDays = vi.fn<HistoryOps["refillDays"]>(async () => ({ totalsDays: [] }));
-    const out = await gapJob.run(context(sql, t, { refillDays }), { from: t - 30 * 86_400, to: t, at: 0, until: t + 86_400 });
+    const out = await gapJob.run(context(sql, t, { refillDays }), {
+      from: t - 30 * 86_400,
+      to: t,
+      at: 0,
+      until: t + 86_400,
+    });
     expect(refillDays).toHaveBeenCalledWith("2026-12-04", "2026-12-10");
     expect(out.state?.from).toBe(siteHourStart("2026-12-04", 0, ZONE));
   });
@@ -110,10 +133,17 @@ describe("settle job", () => {
     const sql = freshStation();
     let published = false;
     const asked: string[] = [];
-    const refillDays = vi.fn<HistoryOps["refillDays"]>(async (d) => { asked.push(d); return { totalsDays: published ? [d] : [] }; });
+    const refillDays = vi.fn<HistoryOps["refillDays"]>(async (d) => {
+      asked.push(d);
+      return { totalsDays: published ? [d] : [] };
+    });
     const t0 = at("2026-11-01T00:05:00+02:00");
     let s: SettleState | null = null;
-    const step = async (now: number) => { const r = await settleJob.run(context(sql, now, { refillDays }), s); s = r.state; return r; };
+    const step = async (now: number) => {
+      const r = await settleJob.run(context(sql, now, { refillDays }), s);
+      s = r.state;
+      return r;
+    };
     expect((await step(t0)).next).toBe(t0 + 3600);
     expect(s).toMatchObject({ day: "2026-10-31", done: false });
     published = true;
@@ -134,7 +164,9 @@ describe("settle job", () => {
 
   it("a failing refill counts as missing and is retried", async () => {
     const sql = freshStation();
-    const refillDays = vi.fn<HistoryOps["refillDays"]>(async () => { throw new Error("down"); });
+    const refillDays = vi.fn<HistoryOps["refillDays"]>(async () => {
+      throw new Error("down");
+    });
     const t = at("2026-11-02T09:00:00+02:00");
     const r = await settleJob.run(context(sql, t, { refillDays }), null);
     expect(r).toMatchObject({ state: { done: false }, next: t + 3600 });
@@ -146,7 +178,10 @@ describe("month job", () => {
     const sql = freshStation();
     const refreshMonth = vi.fn<HistoryOps["refreshMonth"]>(async () => ({ gaps: [] }));
     const early = at("2026-07-02T08:00:00+03:00");
-    expect(await monthJob.run(context(sql, early, { refreshMonth }), null)).toEqual({ state: null, next: early + 3600 });
+    expect(await monthJob.run(context(sql, early, { refreshMonth }), null)).toEqual({
+      state: null,
+      next: early + 3600,
+    });
     const t = at("2026-07-02T09:10:00+03:00");
     const r = await monthJob.run(context(sql, t, { refreshMonth }), null);
     expect(refreshMonth).toHaveBeenCalledWith("2026-06");
@@ -158,9 +193,14 @@ describe("month job", () => {
     const sql = freshStation();
     const refreshMonth = vi.fn<HistoryOps["refreshMonth"]>(async () => ({ gaps: ["2026-06-30"] }));
     const t = at("2026-07-03T10:00:00+03:00");
-    expect((await monthJob.run(context(sql, t, { refreshMonth }), null))).toMatchObject({ state: { done: false }, next: t + 3600 });
+    expect(await monthJob.run(context(sql, t, { refreshMonth }), null)).toMatchObject({
+      state: { done: false },
+      next: t + 3600,
+    });
     const last = at("2026-07-08T10:00:00+03:00");
-    expect((await monthJob.run(context(sql, last, { refreshMonth }), { ym: "2026-06", done: false })).state?.done).toBe(true);
+    expect((await monthJob.run(context(sql, last, { refreshMonth }), { ym: "2026-06", done: false })).state?.done).toBe(
+      true,
+    );
   });
 });
 
@@ -170,7 +210,11 @@ describe("prune job", () => {
     const now = at("2026-12-10T03:00:00+02:00");
     const keep = siteHourStart("2026-09-11", 0, ZONE);
     sql.run("INSERT INTO samples (ts) VALUES (?), (?)", keep - 60, keep);
-    sql.run("INSERT INTO device_samples (sn, ts, data) VALUES ('A', ?, '[]'), ('A', ?, '[]')", keep - 91 * 86_400, keep);
+    sql.run(
+      "INSERT INTO device_samples (sn, ts, data) VALUES ('A', ?, '[]'), ('A', ?, '[]')",
+      keep - 91 * 86_400,
+      keep,
+    );
     const r = await pruneJob.run(context(sql, now), null);
     expect(sql.all("SELECT ts FROM samples")).toEqual([{ ts: keep }]);
     expect(sql.all("SELECT ts FROM device_samples")).toEqual([{ ts: keep }]);
@@ -194,7 +238,11 @@ describe("cutoff job", () => {
     answer = new Error("network down");
     const later = 90_000 + 86_400;
     await runDueJobs({ ...ctx, now: later }, [cutoffJob]);
-    expect(readJob(sql, "cutoff")).toMatchObject({ next_run: later + 600, state: 15, last_error: expect.stringContaining("Deye") });
+    expect(readJob(sql, "cutoff")).toMatchObject({
+      next_run: later + 600,
+      state: 15,
+      last_error: expect.stringContaining("Deye"),
+    });
   });
 
   it("waits an hour for an inverter to ask about", async () => {
@@ -203,16 +251,27 @@ describe("cutoff job", () => {
 });
 
 describe("battery job", () => {
-  const now = 1_797_000_000, DAY = 86_400;
+  const now = 1_797_000_000,
+    DAY = 86_400;
 
   it("learns the forecast's margin and the charging times, and keeps what no new charge showed", async () => {
-    const sql = freshStation(), start = now - 5 * DAY;
+    const sql = freshStation(),
+      start = now - 5 * DAY;
     sql.run("UPDATE settings SET cap_kwh = 20");
     for (let ts = start; ts < now; ts += 180) {
       const soc = Math.min(100, 90 + Math.floor((ts - start) / 360));
-      sql.run("INSERT INTO samples (ts, use_power, batt_power, soc) VALUES (?, 2000, ?, ?)", ts, soc < 100 ? -6500 : 0, soc);
+      sql.run(
+        "INSERT INTO samples (ts, use_power, batt_power, soc) VALUES (?, 2000, ?, ?)",
+        ts,
+        soc < 100 ? -6500 : 0,
+        soc,
+      );
     }
-    const { state, next } = await batteryJob.run(context(sql, now), { health: null, margin: null, chargeTimes: { 50: 120, 95: 1 } });
+    const { state, next } = await batteryJob.run(context(sql, now), {
+      health: null,
+      margin: null,
+      chargeTimes: { 50: 120, 95: 1 },
+    });
     expect(next).toBe(now + DAY);
     expect(state.margin).toBe(0.1);
     expect(state.chargeTimes).toMatchObject({ 50: 120, 95: 360 });
@@ -220,9 +279,18 @@ describe("battery job", () => {
 
   it("does not learn from a missing charge stored as 0", async () => {
     const sql = freshStation();
-    for (let i = 0; i < 100; i++) sql.run("INSERT INTO samples (ts, batt_power, soc) VALUES (?, -9000, ?)", now - (100 - i) * 180, i === 50 ? 0 : 70 + Math.floor(i / 4));
+    for (let i = 0; i < 100; i++)
+      sql.run(
+        "INSERT INTO samples (ts, batt_power, soc) VALUES (?, -9000, ?)",
+        now - (100 - i) * 180,
+        i === 50 ? 0 : 70 + Math.floor(i / 4),
+      );
     const { state } = await batteryJob.run(context(sql, now), batteryJob.initial);
-    expect(Object.keys(state.chargeTimes).map(Number).every((percent) => percent >= 70)).toBe(true);
+    expect(
+      Object.keys(state.chargeTimes)
+        .map(Number)
+        .every((percent) => percent >= 70),
+    ).toBe(true);
     expect(state.chargeTimes[75]).toBe(720);
     expect(state.health?.dod.minSoc).toBe(70);
   });

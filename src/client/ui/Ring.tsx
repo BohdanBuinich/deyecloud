@@ -8,7 +8,9 @@ export function Ring({ percent, size, radius }: { percent: number | null; size: 
   return (
     <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
       <circle className="ring-track" {...circle} />
-      {percent != null && percent > 0 && <circle className="ring-fill" {...circle} stroke-dasharray={`${length * share(percent, 100)} ${length}`} />}
+      {percent != null && percent > 0 && (
+        <circle className="ring-fill" {...circle} stroke-dasharray={`${length * share(percent, 100)} ${length}`} />
+      )}
     </svg>
   );
 }

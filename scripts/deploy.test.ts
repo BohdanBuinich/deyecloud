@@ -3,8 +3,10 @@ import { verifyStation, waitForBuild } from "./deploy.ts";
 
 const ORIGIN = new URL("https://station.example/");
 const SCRIPT = "/static/index-1.js";
-const script = (build: string) => new Response(`const build = "${build}"`, { headers: { "Content-Type": "text/javascript" } });
-const html = () => new Response(`<script type="module" src="${SCRIPT}"></script>`, { headers: { "Content-Type": "text/html" } });
+const script = (build: string) =>
+  new Response(`const build = "${build}"`, { headers: { "Content-Type": "text/javascript" } });
+const html = () =>
+  new Response(`<script type="module" src="${SCRIPT}"></script>`, { headers: { "Content-Type": "text/html" } });
 
 /** Production where each address gives its answers in turn, then the last one for ever. */
 function production(pings: string[], scripts: (() => Response)[]): typeof fetch {
@@ -19,18 +21,22 @@ function production(pings: string[], scripts: (() => Response)[]): typeof fetch 
 describe("waitForBuild", () => {
   it("waits for the Worker, then for the page's files", async () => {
     const scripts = [html, () => new Response(null, { status: 404 }), () => script("old"), () => script("new")];
-    await expect(waitForBuild(ORIGIN, "new", { fetch: production(["old", "old", "new"], scripts), everyMs: 1 })).resolves.toBeUndefined();
+    await expect(
+      waitForBuild(ORIGIN, "new", { fetch: production(["old", "old", "new"], scripts), everyMs: 1 }),
+    ).resolves.toBeUndefined();
     expect(scripts).toHaveLength(1);
   });
 
   it("gives up naming the build that still answers", async () => {
-    await expect(waitForBuild(ORIGIN, "new", { fetch: production(["old"], [() => script("old")]), everyMs: 1, timeoutMs: 20 }))
-      .rejects.toThrow("Production still answers with build old, not new.");
+    await expect(
+      waitForBuild(ORIGIN, "new", { fetch: production(["old"], [() => script("old")]), everyMs: 1, timeoutMs: 20 }),
+    ).rejects.toThrow("Production still answers with build old, not new.");
   });
 
   it("gives up naming the file that is not served", async () => {
-    await expect(waitForBuild(ORIGIN, "new", { fetch: production(["new"], [html]), everyMs: 1, timeoutMs: 20 }))
-      .rejects.toThrow(`The page's file ${SCRIPT} is not served (HTTP 200, text/html).`);
+    await expect(
+      waitForBuild(ORIGIN, "new", { fetch: production(["new"], [html]), everyMs: 1, timeoutMs: 20 }),
+    ).rejects.toThrow(`The page's file ${SCRIPT} is not served (HTTP 200, text/html).`);
   });
 });
 
@@ -45,7 +51,9 @@ describe("verifyStation", () => {
   });
 
   it("refuses a sync of another build", async () => {
-    await expect(verifyStation(ORIGIN, "b2", "123456", async () => sync("b1"))).rejects.toThrow(/Dashboard verification failed/);
+    await expect(verifyStation(ORIGIN, "b2", "123456", async () => sync("b1"))).rejects.toThrow(
+      /Dashboard verification failed/,
+    );
   });
 
   it("refuses a build the operator cannot sign in to", async () => {

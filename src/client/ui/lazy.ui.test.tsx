@@ -7,7 +7,12 @@ const Screen = () => <p>ready</p>;
 
 it("shows a screen that arrives after its first draw but before its first effect", async () => {
   let arrive = (_: typeof Screen) => {};
-  const Lazy = lazy(() => new Promise<typeof Screen>((resolve) => { arrive = resolve; }));
+  const Lazy = lazy(
+    () =>
+      new Promise<typeof Screen>((resolve) => {
+        arrive = resolve;
+      }),
+  );
   Lazy.preload();
   const page = document.createElement("div");
   render(<Lazy />, page); // Preact itself: effects wait for the next frame, as in a browser

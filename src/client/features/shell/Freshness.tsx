@@ -2,7 +2,7 @@
 import { useId, useState } from "preact/hooks";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
-import { station } from "../../state/station";
+import { station } from "../../live/station";
 import { Icon } from "../../ui/Icon";
 import { toast } from "../../ui/Toast";
 
@@ -17,7 +17,10 @@ function roundAge(minutes: number) {
 }
 
 export function Freshness({ state, now, offline }: { state: NowState; now: number; offline: boolean }) {
-  const { t: msg, format: { dur } } = useI18n();
+  const {
+    t: msg,
+    format: { dur },
+  } = useI18n();
   const [refreshing, setRefreshing] = useState(false);
   const offlineId = useId();
 
@@ -48,13 +51,26 @@ export function Freshness({ state, now, offline }: { state: NowState; now: numbe
         onClick={() => void refresh()}
       >
         <span className="fresh-mark" aria-hidden="true">
-          {refreshing ? <span className="spinner" /> : offline ? <Icon name="offline" /> : <span className="fresh-dot" />}
+          {refreshing ? (
+            <span className="spinner" />
+          ) : offline ? (
+            <Icon name="offline" />
+          ) : (
+            <span className="fresh-dot" />
+          )}
         </span>
         <span className="fresh-text" data-width-label={justNow}>
-          <span>{age}<span className="fresh-suffix">{suffix}</span></span>
+          <span>
+            {age}
+            <span className="fresh-suffix">{suffix}</span>
+          </span>
         </span>
       </button>
-      {offline && <span className="sr" id={offlineId}>{msg("app.offline")}</span>}
+      {offline && (
+        <span className="sr" id={offlineId}>
+          {msg("app.offline")}
+        </span>
+      )}
     </>
   );
 }

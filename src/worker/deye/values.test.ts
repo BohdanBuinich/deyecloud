@@ -13,6 +13,9 @@ it("reads Unix seconds from a number or its text, and nothing else", () => {
 
 it("leaves out items without what makes them one, and gives null for a missing figure", () => {
   const Items = list(v.object({ name: Name, w: Num }));
-  expect(v.parse(Items, [{ name: "a", w: "5" }, { w: 1 }, null, { name: "b" }])).toEqual([{ name: "a", w: 5 }, { name: "b", w: null }]);
+  expect(v.parse(Items, [{ name: "a", w: "5" }, { w: 1 }, null, { name: "b" }])).toEqual([
+    { name: "a", w: 5 },
+    { name: "b", w: null },
+  ]);
   expect(v.is(Items, undefined)).toBe(false);
 });

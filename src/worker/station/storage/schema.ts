@@ -1,5 +1,5 @@
-/* The station's tables. New storage is created with SCHEMA. Existing storage is brought up
-   one version at a time by UPGRADES; a step can go once production has taken it.
+/* The station's tables. New storage is created with SCHEMA. UPGRADES supports existing stations
+   starting at version 7.
    `schema_version` holds the version, as Durable Object storage refuses PRAGMA user_version. */
 import type { Sql } from "./sql";
 
@@ -76,28 +76,40 @@ const SCHEMA = `
   CREATE INDEX alert_outbox_due ON alert_outbox (next_attempt) WHERE finished_at IS NULL;
 `;
 
-export interface StationIdentity { id: string; zone: string }
+interface StationIdentity {
+  id: string;
+  zone: string;
+}
 
 export function migrate(sql: Sql, station: StationIdentity, now: number): void {
   sql.tx(() => {
     sql.exec(`CREATE TABLE IF NOT EXISTS schema_version (${one}, version INTEGER NOT NULL)`);
     const stored = sql.one<{ version: number }>("SELECT version FROM schema_version")?.version;
+    if (stored != null && stored > VERSION)
+      throw new Error(`Station storage version ${stored} is newer than supported version ${VERSION}`);
     if (stored == null) sql.exec(SCHEMA);
     for (let version = (stored ?? VERSION) + 1; version <= VERSION; version++) {
       if (!UPGRADES[version]) throw new Error(`Station storage of version ${stored} is too old to upgrade`);
       sql.exec(UPGRADES[version]);
     }
     if (stored == null || stored < VERSION) {
-      sql.run("INSERT INTO schema_version (id, version) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET version = excluded.version", VERSION);
+      sql.run(
+        "INSERT INTO schema_version (id, version) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET version = excluded.version",
+        VERSION,
+      );
     }
-    sql.run("INSERT INTO station (id, station_id, zone, created_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
-      station.id, station.zone, now);
+    sql.run(
+      "INSERT INTO station (id, station_id, zone, created_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+      station.id,
+      station.zone,
+      now,
+    );
+    const identity = sql.one<{ station_id: string; zone: string }>("SELECT station_id, zone FROM station")!;
+    if (identity.station_id !== station.id || identity.zone !== station.zone) {
+      throw new Error(`Station storage belongs to station ${identity.station_id} in zone ${identity.zone}`);
+    }
     for (const table of ["health", "auth", "settings", "alert_state", "deye_auth"]) {
       sql.run(`INSERT INTO ${table} (id) VALUES (1) ON CONFLICT(id) DO NOTHING`);
     }
   });
-  const stored = sql.one<{ station_id: string; zone: string }>("SELECT station_id, zone FROM station")!;
-  if (stored.station_id !== station.id || stored.zone !== station.zone) {
-    throw new Error(`Station storage belongs to station ${stored.station_id} in zone ${stored.zone}`);
-  }
 }

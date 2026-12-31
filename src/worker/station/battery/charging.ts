@@ -22,10 +22,16 @@ export function chargeTimes(samples: readonly ChargeSample[]): ChargeTimes {
   let top: { percent: number; at: number | null } | null = null;
   samples.forEach((b, i) => {
     const a = samples[i - 1];
-    if (b.soc == null) { top = null; return; }
-    if (!top || a?.soc == null || !isCharging(a) || b.ts - a.ts > SAMPLE_SPAN_S) { top = { percent: Math.floor(b.soc), at: null }; return; }
+    if (b.soc == null) {
+      top = null;
+      return;
+    }
+    if (!top || a?.soc == null || !isCharging(a) || b.ts - a.ts > SAMPLE_SPAN_S) {
+      top = { percent: Math.floor(b.soc), at: null };
+      return;
+    }
     for (let percent = top.percent + 1; percent <= b.soc; percent++) {
-      const at = a.ts + (b.ts - a.ts) * (percent - a.soc) / (b.soc - a.soc);
+      const at = a.ts + ((b.ts - a.ts) * (percent - a.soc)) / (b.soc - a.soc);
       if (top.at != null) (seen[percent - 1] ??= []).push(at - top.at);
       top = { percent, at };
     }
@@ -35,10 +41,12 @@ export function chargeTimes(samples: readonly ChargeSample[]): ChargeTimes {
 
 /** Seconds until full from the newest sample. Null when the battery is not charging, is full, or was never seen charging. */
 export function secondsToFull(samples: readonly ChargeSample[], times: ChargeTimes): number | null {
-  const last = samples.at(-1), learned = Object.keys(times).map(Number);
+  const last = samples.at(-1),
+    learned = Object.keys(times).map(Number);
   if (last?.soc == null || last.soc >= 100 || !isCharging(last) || !learned.length) return null;
   /** A percent never seen takes as long as the nearest one that was. */
-  const timeAt = (percent: number) => times[learned.reduce((best, p) => (Math.abs(p - percent) < Math.abs(best - percent) ? p : best))];
+  const timeAt = (percent: number) =>
+    times[learned.reduce((best, p) => (Math.abs(p - percent) < Math.abs(best - percent) ? p : best))];
   const now = Math.floor(last.soc);
   // Since this charge first got here: hours of rest at 98 % are not time spent on it.
   const charge = samples.slice(samples.findLastIndex((s) => s.soc == null || !isCharging(s)) + 1);

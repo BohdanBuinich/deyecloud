@@ -1,43 +1,120 @@
 /* Power flow: sources → inverter → building. A live wire carries a moving dash. */
-.flow-diagram { display: block; inline-size: 100%; max-inline-size: 420px; block-size: auto; margin-inline: auto; overflow: visible; }
+.flow-diagram {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 420px;
+  block-size: auto;
+  margin-inline: auto;
+  overflow: visible;
+}
 
-.wire-track { fill: none; stroke: var(--track); stroke-width: 4; stroke-linecap: round; }
-.wire[data-on="true"] .wire-track { stroke: color-mix(in srgb, var(--tone-fill) 28%, var(--track)); }
+.wire-track {
+  fill: none;
+  stroke: var(--track);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.wire[data-on="true"] .wire-track {
+  stroke: color-mix(in srgb, var(--tone-fill) 28%, var(--track));
+}
 .wire-flow {
-  fill: none; stroke: var(--tone-fill); stroke-width: 4; stroke-linecap: round;
+  fill: none;
+  stroke: var(--tone-fill);
+  stroke-width: 4;
+  stroke-linecap: round;
   stroke-dasharray: 6 14;
   animation: wire-current var(--dur, 1s) linear infinite;
 }
 @keyframes wire-current {
-  from { stroke-dashoffset: 0; }
-  to { stroke-dashoffset: -20; }
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -20;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wire-flow { animation-duration: calc(var(--dur, 1s) * 2); }
+  .wire-flow {
+    animation-duration: calc(var(--dur, 1s) * 2);
+  }
 }
 
-.node-disc { fill: var(--surface-2); stroke: var(--line); stroke-width: 1; transition: fill var(--t-base) var(--ease); }
-.node .i { color: var(--ink-3); }
-.node[data-on="true"] .node-disc { fill: var(--tone-bg); stroke: color-mix(in srgb, var(--tone-fill) 45%, transparent); }
-.node[data-on="true"] .i { color: var(--tone); }
-.battery-level { fill: currentColor; stroke: none; }
-.node-label, .node-sub, .amount { text-anchor: middle; }
-.node-label { font: 650 13px var(--font-text); fill: var(--ink); }
-.node-sub { font: 500 12px var(--font-text); fill: var(--ink-2); }
-.amount { font: 700 13px var(--font-display); fill: var(--ink); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.node-disc {
+  fill: var(--surface-2);
+  stroke: var(--line);
+  stroke-width: 1;
+  transition: fill var(--t-base) var(--ease);
+}
+.node .i {
+  color: var(--ink-3);
+}
+.node[data-on="true"] .node-disc {
+  fill: var(--tone-bg);
+  stroke: color-mix(in srgb, var(--tone-fill) 45%, transparent);
+}
+.node[data-on="true"] .i {
+  color: var(--tone);
+}
+.battery-level {
+  fill: currentColor;
+  stroke: none;
+}
+.node-label,
+.node-sub,
+.amount {
+  text-anchor: middle;
+}
+.node-label {
+  font: 650 13px var(--font-text);
+  fill: var(--ink);
+}
+.node-sub {
+  font: 500 12px var(--font-text);
+  fill: var(--ink-2);
+}
+.amount {
+  font: 700 13px var(--font-display);
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
 
-.hub { fill: var(--ink); }
-.hub + .i { color: var(--bg); }
+.hub {
+  fill: var(--ink);
+}
+.hub + .i {
+  color: var(--bg);
+}
 
 /* The sentence has two lines' room on phones, where the longer ones need it. */
 .flow-caption {
-  box-sizing: content-box; min-block-size: 2lh;
-  display: flex; align-items: center; gap: var(--s-2);
-  margin-block-start: var(--s-3); padding-block-start: var(--s-3);
+  box-sizing: content-box;
+  min-block-size: 2lh;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-block-start: var(--s-3);
+  padding-block-start: var(--s-3);
   border-block-start: 1px solid var(--line);
-  font-size: var(--text-md); line-height: 1.4; color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  color: var(--ink-2);
 }
-.flow-caption > p { text-wrap: pretty; }
-.flow-caption > .placeholder { flex: 1; }
-.flow-caption[data-tone] { color: var(--tone); font-weight: 600; }
-@container (min-width: 480px) { .flow-caption { min-block-size: 1lh; } }
+.flow-caption > p {
+  text-wrap: pretty;
+}
+.flow-caption > .placeholder {
+  flex: 1;
+}
+.flow-caption[data-tone] {
+  color: var(--tone);
+  font-weight: 600;
+}
+@container (min-width: 480px) {
+  .flow-caption {
+    min-block-size: 1lh;
+  }
+}

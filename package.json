@@ -8,8 +8,8 @@
     "dev": "node mock/dev.ts",
     "build": "cf build",
     "preview": "cf build --mode preview && vite preview",
-    "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
-    "check": "npm run typecheck && npm run lint && npm test",
+    "typecheck": "tsc -b",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "predeploy": "npm run check",
     "deploy": "node scripts/deploy.ts",
     "deploy:check": "node scripts/deploy.ts --dry-run",
@@ -20,33 +20,36 @@
     "lint": "oxlint --deny-warnings",
     "e2e": "playwright test",
     "backup": "node scripts/backup.ts",
-    "icons": "node scripts/icons.ts"
+    "icons": "node scripts/icons.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/geologica": "^5.3.1",
+    "@fontsource-variable/geist": "^6.0.2",
+    "@fontsource-variable/geologica": "^6.0.2",
     "@hono/valibot-validator": "^0.6.3",
     "@preact/signals": "^2.12.0",
-    "hono": "^5.0.4",
-    "intl-messageformat": "^13.0.0",
+    "hono": "^5.0.7",
+    "intl-messageformat": "^13.1.0",
     "preact": "^11.3.0",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.2.2",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@cloudflare/vitest-plugin": "^1.13.2",
-    "@cloudflare/workers-types": "^5.20261217.1",
-    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "@formatjs/icu-messageformat-parser": "^3.5.24",
     "@playwright/test": "^1.66.1",
     "@testing-library/preact": "^3.2.6",
     "@types/node": "^26.6.12",
-    "cf": "^1.3.0",
+    "cf": "^1.4.0",
     "happy-dom": "^21.0.4",
-    "oxlint": "^1.99.0",
+    "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
     "preact-render-to-string": "^6.8.4",
+    "prettier": "3.10.3",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-core": "^7.4.1",
@@ -56,5 +59,11 @@
   },
   "engines": {
     "node": ">=24.2.0"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.20"
+    },
+    "ws@8.23.1": "8.23.4"
   }
 }

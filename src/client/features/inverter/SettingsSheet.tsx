@@ -7,7 +7,7 @@ import { ApiError } from "../../api/http";
 import type { MessageId } from "../../i18n/catalog";
 import { useI18n } from "../../i18n/useI18n";
 import { useLoad } from "../../hooks/useLoad";
-import { keeper } from "../../state/loaded";
+import { screenCache } from "../../state/loaded";
 import { Icon } from "../../ui/Icon";
 import { Sheet } from "../../ui/Sheet";
 import { RowsPlaceholder } from "../../ui/Placeholder";
@@ -26,18 +26,50 @@ interface Field {
 }
 
 const BATTERY_FIELDS: Field[] = [
-  { key: "capKwh", label: "settings.capacity", unit: "unit.kwh", inputMode: "decimal", help: "settings.capacityHelp", error: "settings.capacityError" },
-  { key: "lowSoc", label: "settings.lowCharge", unit: "%", inputMode: "numeric", help: "settings.lowChargeHelp", error: "settings.lowChargeError" },
-  { key: "cutoffSoc", label: "settings.cutoff", unit: "%", inputMode: "numeric", help: "settings.cutoffHelp", error: "settings.cutoffError" },
+  {
+    key: "capKwh",
+    label: "settings.capacity",
+    unit: "unit.kwh",
+    inputMode: "decimal",
+    help: "settings.capacityHelp",
+    error: "settings.capacityError",
+  },
+  {
+    key: "lowSoc",
+    label: "settings.lowCharge",
+    unit: "%",
+    inputMode: "numeric",
+    help: "settings.lowChargeHelp",
+    error: "settings.lowChargeError",
+  },
+  {
+    key: "cutoffSoc",
+    label: "settings.cutoff",
+    unit: "%",
+    inputMode: "numeric",
+    help: "settings.cutoffHelp",
+    error: "settings.cutoffError",
+  },
 ];
-const TARIFF_FIELD: Field = { key: "rate", label: "settings.rate", unit: "settings.rateUnit", inputMode: "decimal", help: "settings.rateHelp", error: "settings.rateError" };
+const TARIFF_FIELD: Field = {
+  key: "rate",
+  label: "settings.rate",
+  unit: "settings.rateUnit",
+  inputMode: "decimal",
+  help: "settings.rateHelp",
+  error: "settings.rateError",
+};
 const FIELDS = [...BATTERY_FIELDS, TARIFF_FIELD];
 
 /** A typed number, with a decimal comma or point; an empty field is null. */
 const parseField = (text: string) => (text.trim() ? Number(text.replace(/\s/g, "").replace(",", ".")) : null);
-const parseForm = (form: Form) => Object.fromEntries(FIELDS.map(({ key }) => [key, parseField(form[key])])) as Record<FieldKey, number | null>;
+const parseForm = (form: Form) =>
+  Object.fromEntries(FIELDS.map(({ key }) => [key, parseField(form[key])])) as Record<FieldKey, number | null>;
 
-interface SettingsActions { measuredCap: number | null; onClose: () => void; }
+interface SettingsActions {
+  measuredCap: number | null;
+  onClose: () => void;
+}
 
 export function SettingsSheet(props: SettingsActions) {
   const { t: msg } = useI18n();
@@ -45,14 +77,22 @@ export function SettingsSheet(props: SettingsActions) {
   return (
     <Sheet title={msg("common.settings")} onClose={props.onClose}>
       {/* The form is filled once, so it waits for the current values. */}
-      {loading && !failed ? <RowsPlaceholder rows={8} />
-        : failed || !data ? <Failed text={msg("settings.loadFailed")} retry={reload} /> : <SettingsForm initial={data} {...props} />}
+      {loading && !failed ? (
+        <RowsPlaceholder rows={8} />
+      ) : failed || !data ? (
+        <Failed text={msg("settings.loadFailed")} retry={reload} />
+      ) : (
+        <SettingsForm initial={data} {...props} />
+      )}
     </Sheet>
   );
 }
 
 function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { initial: Settings }) {
-  const { t: msg, format: { k1, inputNumber } } = useI18n();
+  const {
+    t: msg,
+    format: { k1, inputNumber },
+  } = useI18n();
   const [original] = useState<Form>(() => ({
     capKwh: initial.capKwh == null ? "" : inputNumber.format(initial.capKwh),
     lowSoc: String(initial.lowSoc),
@@ -70,13 +110,18 @@ function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { ini
     setTouched({ capKwh: true, lowSoc: true, cutoffSoc: true, rate: true });
     if (!checked.success || !dirty || saving) return;
     setSaving(true);
+    const cache = screenCache();
     try {
-      const keep = keeper();
-      keep("settings", await saveSettings(checked.output)); // History shows the cost at once
+      const saved = await saveSettings(checked.output);
+      if (cache !== screenCache()) return;
+      cache.keep("settings", saved);
       toast("settings.saved");
       onClose();
     } catch (error) {
-      toast(error instanceof ApiError && error.status === 400 ? "settings.check" : "settings.saveFailed", { tone: "low" });
+      if (cache !== screenCache()) return;
+      toast(error instanceof ApiError && error.status === 400 ? "settings.check" : "settings.saveFailed", {
+        tone: "low",
+      });
     } finally {
       setSaving(false);
     }
@@ -86,36 +131,74 @@ function SettingsForm({ initial, measuredCap, onClose }: SettingsActions & { ini
     const error = touched[key] && invalid.has(key) ? errorText : undefined;
     const id = `setting-${key}`;
     const measured = measuredCap == null ? "" : msg("settings.capacityExample", { capacity: k1.format(measuredCap) });
-    const placeholder = key === "cutoffSoc" ? String(DEFAULT_CUTOFF_SOC)
-      : key === "capKwh" && measuredCap != null ? k1.format(measuredCap) : undefined;
+    const placeholder =
+      key === "cutoffSoc"
+        ? String(DEFAULT_CUTOFF_SOC)
+        : key === "capKwh" && measuredCap != null
+          ? k1.format(measuredCap)
+          : undefined;
     return (
       <div key={key} className="field" data-invalid={!!error}>
         <label htmlFor={id}>{msg(label)}</label>
         <div className="input">
-          <input id={id} name={key} inputMode={inputMode} autoComplete="off" value={form[key]} placeholder={placeholder}
-            aria-invalid={!!error} aria-describedby={`${id}-note`}
-            onInput={(event) => { const value = event.currentTarget.value; setForm((previous) => ({ ...previous, [key]: value })); }}
-            onBlur={() => setTouched((previous) => ({ ...previous, [key]: true }))} />
+          <input
+            id={id}
+            name={key}
+            inputMode={inputMode}
+            autoComplete="off"
+            value={form[key]}
+            placeholder={placeholder}
+            aria-invalid={!!error}
+            aria-describedby={`${id}-note`}
+            onInput={(event) => {
+              const value = event.currentTarget.value;
+              setForm((previous) => ({ ...previous, [key]: value }));
+            }}
+            onBlur={() => setTouched((previous) => ({ ...previous, [key]: true }))}
+          />
           <span className="input-unit">{unit === "%" ? unit : msg(unit)}</span>
         </div>
         <p className={error ? "field-error" : "field-help"} id={`${id}-note`}>
-          {error ? <><Icon name="alert" />{msg(error)}</> : msg(help, { measured })}
+          {error ? (
+            <>
+              <Icon name="alert" />
+              {msg(error)}
+            </>
+          ) : (
+            msg(help, { measured })
+          )}
         </p>
       </div>
     );
   }
 
   return (
-    <form className="form" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    <form
+      className="form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
       <fieldset className="settings-fields">
         <legend>{msg("common.battery")}</legend>
         {BATTERY_FIELDS.map(renderField)}
       </fieldset>
       {renderField(TARIFF_FIELD)}
       <div className="form-actions">
-        <button type="button" className="btn is-quiet" onClick={onClose}>{msg("common.cancel")}</button>
+        <button type="button" className="btn is-quiet" onClick={onClose}>
+          {msg("common.cancel")}
+        </button>
         <button type="submit" className="btn" disabled={!dirty || saving}>
-          {saving ? <><span className="spinner" aria-hidden="true" />{msg("settings.saving")}</> : msg("settings.save")}
+          {saving ? (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              {msg("settings.saving")}
+            </>
+          ) : (
+            msg("settings.save")
+          )}
         </button>
       </div>
     </form>

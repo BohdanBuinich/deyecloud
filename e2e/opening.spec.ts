@@ -6,8 +6,19 @@ import { uk } from "../src/client/i18n/messages.uk";
 import { shellCatalog } from "../src/shared/locales/shell";
 import { ageSavedReading } from "./support/stationCache";
 
-interface Frame { at: number; splash: boolean; title: string; placeholders: number; cards: number }
-declare global { interface Window { recorded: Frame[]; shift: number } }
+interface Frame {
+  at: number;
+  splash: boolean;
+  title: string;
+  placeholders: number;
+  cards: number;
+}
+declare global {
+  interface Window {
+    recorded: Frame[];
+    shift: number;
+  }
+}
 
 /** Records every distinct frame. A placeholder counts once it can be seen. */
 function record() {
@@ -21,7 +32,9 @@ function record() {
     const seen = {
       splash: !!document.getElementById("splash"),
       title: document.querySelector(".hero-title")?.textContent ?? "",
-      placeholders: [...document.querySelectorAll(".placeholder")].filter((p) => Number(getComputedStyle(p).opacity) > 0.05).length,
+      placeholders: [...document.querySelectorAll(".placeholder")].filter(
+        (p) => Number(getComputedStyle(p).opacity) > 0.05,
+      ).length,
       cards: document.querySelectorAll("main .card, main .hero").length,
     };
     if (JSON.stringify(seen) !== last && document.querySelector("main")) {
@@ -35,7 +48,8 @@ function record() {
 
 const frames = (page: Page) => page.evaluate(() => window.recorded);
 const shift = (page: Page) => page.evaluate(() => window.shift);
-const liveTitle = (page: Page) => page.locator(".hero-title", { hasText: new RegExp(`^(${uk["now.gridOn"]}|${uk["now.gridOff"]})$`) });
+const liveTitle = (page: Page) =>
+  page.locator(".hero-title", { hasText: new RegExp(`^(${uk["now.gridOn"]}|${uk["now.gridOff"]})$`) });
 const splash = (page: Page) => page.locator("#splash");
 
 /** Opens the main page once, so that this device has saved data. */
@@ -69,10 +83,18 @@ test("after hours away and a slow answer, the last data is dated and never calle
   await ageSavedReading(page, 5 * 3600);
   await page.addInitScript(record);
   let answer = () => {};
-  const held = new Promise<void>((resolve) => { answer = resolve; });
-  await page.routeWebSocket(/\/api\/live/, async (ws) => { await held; ws.connectToServer(); });
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.routeWebSocket(/\/api\/live/, async (ws) => {
+    await held;
+    ws.connectToServer();
+  });
   // The page asks over HTTP when the socket stays silent.
-  await page.route("**/api/status**", async (route) => { await held; await route.continue(); });
+  await page.route("**/api/status**", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.reload();
   await expect(splash(page)).toHaveCount(0);
   await expect(page.locator(".hero-title")).toHaveText(new RegExp(`${uk["now.wasOn"]}|${uk["now.wasOff"]}`));
@@ -90,10 +112,13 @@ test("with reduced motion the splash is drawn whole and still", async ({ page })
   await page.goto(PREVIEW_URL, { waitUntil: "commit" });
   await expect(splash(page)).toBeVisible();
   await expect(page.locator(".splash-charge")).toBeHidden();
-  const drawing = () => splash(page).evaluate((el) => ({
-    moving: el.getAnimations({ subtree: true }).length,
-    undrawn: [...el.querySelectorAll("path")].filter((path) => parseFloat(getComputedStyle(path).strokeDashoffset) !== 0).length,
-  }));
+  const drawing = () =>
+    splash(page).evaluate((el) => ({
+      moving: el.getAnimations({ subtree: true }).length,
+      undrawn: [...el.querySelectorAll("path")].filter(
+        (path) => parseFloat(getComputedStyle(path).strokeDashoffset) !== 0,
+      ).length,
+    }));
   expect(await drawing()).toEqual({ moving: 0, undrawn: 0 });
 });
 
@@ -112,7 +137,10 @@ test("History keeps its content while another period loads, and opens a seen one
   await page.evaluate(record);
   await period("month").click();
   await expect(page.getByText(uk["period.longestOutages"])).toBeVisible();
-  await page.route("**/api/history?range=year**", async (route) => { await new Promise((resolve) => setTimeout(resolve, 900)); await route.continue(); });
+  await page.route("**/api/history?range=year**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.continue();
+  });
   await period("year").click();
   await expect(content).toHaveAttribute("data-outgoing", "true");
   await expect(page.getByText(uk["period.longestOutages"])).toBeVisible();
@@ -124,19 +152,35 @@ test("History keeps its content while another period loads, and opens a seen one
   expect((await frames(page)).every((frame) => frame.placeholders === 0 && frame.cards > 0)).toBe(true);
 });
 
-for (const [device, width] of [["a phone", 390], ["a desktop", 1280]] as const) {
+for (const [device, width] of [
+  ["a phone", 390],
+  ["a desktop", 1280],
+] as const) {
   test(`a slow first load of History shows shapes in the places of the content, on ${device}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${PREVIEW_URL}/history`);
     const cards = page.locator(".history-content > .card");
-    const columns = () => cards.evaluateAll((all) => all.map((card) => { const { left, width: across } = card.getBoundingClientRect(); return [Math.round(left), Math.round(across)]; }));
+    const columns = () =>
+      cards.evaluateAll((all) =>
+        all.map((card) => {
+          const { left, width: across } = card.getBoundingClientRect();
+          return [Math.round(left), Math.round(across)];
+        }),
+      );
     let answer = () => {};
-    const held = new Promise<void>((resolve) => { answer = resolve; });
-    await page.route("**/api/history?range=month**", async (route) => { await held; await route.continue(); });
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/api/history?range=month**", async (route) => {
+      await held;
+      await route.continue();
+    });
     // The first period this page shows: today never comes, and the month is slow.
     await page.routeWebSocket(/\/api\/live/, () => {});
     await page.route("**/api/history?range=day**", () => {});
-    await page.evaluate(() => { localStorage.removeItem("deye:station"); });
+    await page.evaluate(() => {
+      localStorage.removeItem("deye:station");
+    });
     await page.reload();
     await page.getByRole("button", { name: uk["period.month"], exact: true }).click();
     await expect(page.locator(".placeholder .bone").first()).toBeVisible();

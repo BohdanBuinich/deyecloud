@@ -15,7 +15,13 @@ const sample = (ts: number, soc = 80) => ({ ts, use_power: 500, grid_power: 500,
 
 function withSamples(...ts: number[]) {
   const sql = station();
-  importRows(sql, "samples", ts.map((t) => sample(t)), ZONE, NOW);
+  importRows(
+    sql,
+    "samples",
+    ts.map((t) => sample(t)),
+    ZONE,
+    NOW,
+  );
   return sql;
 }
 
@@ -63,7 +69,12 @@ describe("StationView", () => {
 
   it("syncs with the build, the server's time, the status and today", () => {
     const sync = new StationView(withSamples(START, NOW - 60), ENV, ZONE).sync(NOW, NOW - 60);
-    expect(sync).toMatchObject({ t: "sync", build: "test", serverTime: NOW, day: { date: "2026-12-10", since: NOW - 60 } });
+    expect(sync).toMatchObject({
+      t: "sync",
+      build: "test",
+      serverTime: NOW,
+      day: { date: "2026-12-10", since: NOW - 60 },
+    });
     expect(decodeSamples(sync.day!.samples)).toHaveLength(1);
     expect(new StationView(station(), ENV, ZONE).sync(NOW, null, false).day).toBeUndefined();
   });

@@ -14,7 +14,13 @@ const copy = {
 
 const percent = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 });
 const kilowatts = new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 2 });
-const kyivTime = new Intl.DateTimeFormat("uk-UA", { timeZone: KYIV, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const kyivTime = new Intl.DateTimeFormat("uk-UA", {
+  timeZone: KYIV,
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 /** When something happened, in Kyiv: "19 Dec, 18:30". */
 export const timeText = (at: number) => kyivTime.format(at * 1000);
@@ -47,7 +53,13 @@ export function privateStatusMessage(view: TelegramView, status: BuildingStatus 
   const lines = [chargeLine(status)];
   if (status.freshness === "stale") lines.unshift(`🕒 ${copy.stale}`);
   if (status.freshness === "current" && view === "status") {
-    lines.unshift(status.gridOn == null ? "⚪ Стан мережі невідомий" : status.gridOn ? "🟢 Мережеве живлення є" : "🟠 Мережевого живлення немає");
+    lines.unshift(
+      status.gridOn == null
+        ? "⚪ Стан мережі невідомий"
+        : status.gridOn
+          ? "🟢 Мережеве живлення є"
+          : "🟠 Мережевого живлення немає",
+    );
   }
   if (status.flow) lines.push(copy[status.flow]);
   if (view === "status" && status.loadW != null) {
@@ -57,11 +69,20 @@ export function privateStatusMessage(view: TelegramView, status: BuildingStatus 
 }
 
 export function privateKeyboard(view: TelegramView, statisticsUrl: string) {
-  const button = (text: string, v: TelegramView) => ({ text, callback_data: privateActions[v], ...(view === v && { style: "primary" }) });
-  return { inline_keyboard: [
-    [button("⚡ Живлення", "status"), button("🔋 Акумулятор", "battery")],
-    [{ text: "↻ Оновити", callback_data: privateActions[view] }, { text: "📊 Статистика", url: statisticsUrl }],
-  ] };
+  const button = (text: string, v: TelegramView) => ({
+    text,
+    callback_data: privateActions[v],
+    ...(view === v && { style: "primary" }),
+  });
+  return {
+    inline_keyboard: [
+      [button("⚡ Живлення", "status"), button("🔋 Акумулятор", "battery")],
+      [
+        { text: "↻ Оновити", callback_data: privateActions[view] },
+        { text: "📊 Статистика", url: statisticsUrl },
+      ],
+    ],
+  };
 }
 
 export function lowBatteryAlert(charge: number, lowSoc: number, at: number): string {
@@ -76,16 +97,18 @@ export function faultAlert(name: string, start: number): string {
 }
 
 const duration = (seconds: number) => {
-  const m = Math.max(1, Math.round(seconds / 60)), h = Math.floor(m / 60);
+  const m = Math.max(1, Math.round(seconds / 60)),
+    h = Math.floor(m / 60);
   return h ? `${h} год ${m % 60} хв` : `${m} хв`;
 };
 const lastData = (since: number) => `_${escapeMarkdown(`Останні дані · ${timeText(since)} за Києвом`)}_`;
 
 /** To the operator: collection stopped. `until` is when Deye logins resume, for a login hold. */
 export function collectionAlert(cause: "deye" | "login", since: number, detail: string | null, until?: number): string {
-  const what = cause === "login"
-    ? `Deye не приймає вхід${detail ? `: ${detail}` : ""}.${until ? ` Наступна спроба · ${timeText(until)}.` : ""}`
-    : `Deye не відповідає${detail ? `: ${detail}` : ""}.`;
+  const what =
+    cause === "login"
+      ? `Deye не приймає вхід${detail ? `: ${detail}` : ""}.${until ? ` Наступна спроба · ${timeText(until)}.` : ""}`
+      : `Deye не відповідає${detail ? `: ${detail}` : ""}.`;
   return `*⚠️ Дані не збираються*\n\n${escapeMarkdown(what.slice(0, 400))}\n\n${lastData(since)}`;
 }
 

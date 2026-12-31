@@ -38,7 +38,11 @@ describe("BatteryForecast", () => {
   });
 
   it("uses elapsed time when the station clock moves back during an outage forecast", () => {
-    show(false, { empty: { cutoffSoc: 10, from: beforeClockChange + 0.75 * HOUR, to: beforeClockChange + (4 / 3) * HOUR } }, beforeClockChange);
+    show(
+      false,
+      { empty: { cutoffSoc: 10, from: beforeClockChange + 0.75 * HOUR, to: beforeClockChange + (4 / 3) * HOUR } },
+      beforeClockChange,
+    );
     expect(screen.getByRole("term").textContent).toBe("Вистачить ще");
     expect(screen.getByText(/^≈\s45\sхв – 1\sгод\s20\sхв$/)).toBeTruthy();
   });
@@ -105,7 +109,12 @@ describe("BatteryForecast", () => {
     expect(screen.getByText(/^≈\s1\sгод\s30\sхв$/)).toBeTruthy();
   });
 
-  it.each([[17.9, /≈.*–/], [18.2, /15–18 год/], [95.9, /15–96 год/], [96.2, /^понад 15 год$/]])("an end %f h away", (hours, text) => {
+  it.each([
+    [17.9, /≈.*–/],
+    [18.2, /15–18 год/],
+    [95.9, /15–96 год/],
+    [96.2, /^понад 15 год$/],
+  ])("an end %f h away", (hours, text) => {
     show(false, { empty: { cutoffSoc: 10, from: now + 15 * HOUR, to: now + hours * HOUR } });
     expect(screen.getByText(text)).toBeTruthy();
   });

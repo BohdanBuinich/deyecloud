@@ -33,6 +33,8 @@ flowchart LR
 
 The inverter publishes a reading every 3 minutes, and Deye has it within another minute. The station therefore asks once the stored reading is 3 min 15 s old. It asks the inverter first, and Deye's figures for the whole station only when the inverter's are missing, incomplete or old.
 
+The station saves the reading, its sample, the outage spans and any gap to repair in one transaction. A failed write leaves the previous reading in place so the next poll can retry. If the device list fails to refresh, the station uses the last known list and tries again on the next poll.
+
 ### Reading the data
 
 - **Missing is not zero.** A value Deye does not give is stored as `null`.
@@ -95,7 +97,9 @@ Everything is in the station's own SQLite database, defined in [`schema.ts`](src
 | Current state | `reading`, `device`, `live_status`, `health`, `alert_state` | Latest only |
 | Settings, sign-in and work in progress | `settings`, `auth`, `pin_failures`, `deye_auth`, `deye_pauses`, `jobs` | While needed |
 
-While the station waits for Deye, it can serve other requests. So every write is one transaction that is safe to repeat.
+The station can serve requests while it waits for Deye. Related writes run together in synchronous transactions. Startup checks the schema version, station ID and time zone inside the migration transaction. A mismatch rolls back the upgrade.
+
+[Backup and restore](DEPLOY.md#backups) use the table list in [the shared contract](src/shared/contract/backup.ts). The [transfer module](src/worker/station/history/transfer.ts) defines how each table is validated and merged.
 
 ## Live dashboard
 
@@ -107,14 +111,14 @@ stateDiagram-v2
     Connecting --> Live: first sync within 5 s
     Connecting --> Retrying: socket failed
     Live --> Retrying: connection lost
-    Retrying --> Connecting: after 1, 2, 4 s
+    Retrying --> Connecting: after 1 s, then 2 s
     Retrying --> Polling: 3 failures in a row
     Polling --> Live: socket works again
     Live --> Paused: 1 min in the background
     Paused --> Connecting: page shown again
 ```
 
-- **Retrying** also fetches the status over HTTP, so data arrives even where sockets are blocked.
+- **Retrying** also fetches the status over HTTP. Once a socket sync arrives, the page discards any outstanding HTTP response so it cannot overwrite the reading, server clock or offline cache.
 - **Polling** asks over HTTP every minute and tries the socket every 5 minutes.
 - **A live socket** is pinged every 25 s. The runtime answers, so pings do not wake the station.
 
@@ -199,7 +203,8 @@ src/
 ├── client/
 │   ├── features/       one folder per screen
 │   ├── domain/         what the screens show, without UI
-│   ├── state/          the live link, saved data, session
+│   ├── live/           the live link, server clock and offline data
+│   ├── state/          session and cached screen data
 │   ├── app/            splash, routes, updates
 │   ├── charts/ ui/ hooks/ styles/
 │   └── i18n/           Ukrainian and English texts
@@ -212,12 +217,17 @@ site/                   builds this documentation
 
 ## Tests
 
-| Command | Runs |
-| --- | --- |
-| `npm test` | **unit**: plain modules and SQL in Node<br>**ui**: components in happy-dom<br>**worker**: the real Worker and station in the Workers runtime |
-| `npm run e2e` | Playwright in Chrome: live updates, history, sign-in, loading, updates, offline use |
+Run `npm run check` for all five TypeScript projects, lint, formatting and the three Vitest suites. To run a single suite, use `npm test -- --project unit`, replacing `unit` with the project you need.
 
-All of them use the mock Deye. On GitHub, [`ci`](.github/workflows/ci.yml) runs them for every push and pull request, and [`docs`](.github/workflows/docs.yml) publishes this documentation from `main`. Neither releases the app; that is [`npm run deploy`](DEPLOY.md#publish-the-dashboard).
+| Project | Environment |
+| --- | --- |
+| `unit` | Node.js and in-memory SQLite |
+| `ui` | Preact components in happy-dom |
+| `worker` | Worker and Durable Object in the local Workers runtime |
+
+Run `npm run e2e` with the [local configuration](README.md#get-started) and Chrome installed. Playwright starts the [mock inverter](mock/), a development server and a production build in preview mode. It uses in-memory station storage. Leave `DEYE_BASE_URL` unset to keep the mock enabled.
+
+[CI](.github/workflows/ci.yml) checks the app and browser tests. The [documentation workflow](.github/workflows/docs.yml) tests the guides and publishes them from `main`. App releases use [the deployment script](DEPLOY.md#publish-the-dashboard).
 
 ## Adding a language
 

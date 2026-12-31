@@ -78,7 +78,7 @@ npm ci
 cp .dev.vars.example .dev.vars
 ```
 
-Set three values in `.dev.vars`, and leave the rest as they are:
+Set these three values in `.dev.vars` and leave the other placeholders in place.
 
 ```ini
 DEYE_STATION_ID=1
@@ -93,9 +93,13 @@ Run `npm run dev` and open <http://127.0.0.1:5174>. To connect a real inverter a
 | Command | Does |
 | --- | --- |
 | `npm run dev` | Starts the app with the mock inverter |
-| `npm run check` | Checks types and lint, runs the tests |
+| `npm run check` | Checks types, lint and formatting, then runs the app tests |
+| `npm run format` | Formats source code, tests and configuration with Prettier |
+| `npm run build` | Builds the dashboard, service worker and Worker locally |
 | `npm run e2e` | Runs the browser tests in the installed Chrome |
 | `npm run deploy:check` | Builds a release without publishing it |
 | `npm run deploy` | Publishes a release and verifies it |
 | `npm run backup` | Saves the station's history to `backups/` |
 | `npm run tail` | Streams the production logs |
+
+For the documentation site, run `npm ci --prefix site` once, then `npm test --prefix site` to build and check the guides. Open `site/_site/index.html` to preview the result.

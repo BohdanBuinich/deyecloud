@@ -2,18 +2,22 @@ import { act, fireEvent, render, screen } from "@testing-library/preact";
 import { expect, it, vi } from "vitest";
 import { NO_FORECAST, type Status } from "../../../shared/contract";
 import { nowState } from "../../domain/now";
-import type { Contact } from "../../state/link";
+import type { Contact } from "../../live/link";
 import { NowScreen } from "./NowScreen";
 
 const NOW = Date.parse("2026-12-22T12:30:00Z") / 1000; // 14:30 in Kyiv
 const status = (observedAt: number): Status => ({
   reading: { observedAt, soc: 60, battPower: 500, usePower: 900, gridPower: 0, gridV: 0 },
   grid: { on: false, since: null },
-  forecast: NO_FORECAST, lowSoc: 20, alarms: { count: 0, fault: false }, station: { name: null, address: null },
+  forecast: NO_FORECAST,
+  lowSoc: 20,
+  alarms: { count: 0, fault: false },
+  station: { name: null, address: null },
 });
 const twoDaysOld = status(NOW - 2 * 86_400 - 25 * 60);
-const view = (contact: Contact, saved: Status | null = twoDaysOld, onRetry = () => Promise.resolve()) =>
-  <NowScreen s={nowState(saved, NOW)} now={NOW} contact={contact} day={null} onRetry={onRetry} />;
+const view = (contact: Contact, saved: Status | null = twoDaysOld, onRetry = () => Promise.resolve()) => (
+  <NowScreen s={nowState(saved, NOW)} now={NOW} contact={contact} day={null} onRetry={onRetry} />
+);
 const title = () => screen.getByRole("heading", { level: 2 }).textContent;
 const cards = (container: Element) => container.querySelectorAll(".hero, .card").length;
 
@@ -47,7 +51,12 @@ it("shows a loading state only while something is loading, and names it once", (
 
 it("shows that a retry is under way", async () => {
   let finish = () => {};
-  const retry = vi.fn<() => Promise<void>>(() => new Promise((resolve) => { finish = resolve; }));
+  const retry = vi.fn<() => Promise<void>>(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   render(view("lost", null, retry));
   const button = screen.getByRole("button");
   fireEvent.click(button);

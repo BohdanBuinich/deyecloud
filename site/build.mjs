@@ -18,9 +18,17 @@ const mermaidBundle = "node_modules/mermaid/mermaid.min.js";
 /** GitHub's note boxes: a quote that starts with [!NOTE] and so on. */
 const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/;
 
-const escapeHtml = (text) => text.replace(/[&<>"]/g, (char) => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;",
-})[char]);
+const escapeHtml = (text) =>
+  text.replace(
+    /[&<>"]/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+      })[char],
+  );
 const localLink = (from, to) => {
   const relative = path.posix.relative(from || ".", to || ".");
   return relative ? `${relative}/` : "./";
@@ -44,10 +52,13 @@ function renderGuide({ file, route }) {
   const markdown = readFileSync(path.join(root, file), "utf8");
   const headings = new Set();
   const textRenderer = new TextRenderer();
-  const renderer = new class extends Renderer {
+  const renderer = new (class extends Renderer {
     heading({ tokens, depth }) {
       const text = this.parser.parseInline(tokens, textRenderer);
-      const slug = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+      const slug = text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
+        .replace(/\s/g, "-");
       let id = slug;
       for (let n = 1; headings.has(id); n++) id = `${slug}-${n}`;
       headings.add(id);
@@ -72,10 +83,12 @@ function renderGuide({ file, route }) {
     }
 
     html({ text }) {
-      return text.replace(/\b(src|href)="([^"]+)"/g, (_, name, href) =>
-        `${name}="${escapeHtml(rewriteLink(href, file, route) ?? "")}"`);
+      return text.replace(
+        /\b(src|href)="([^"]+)"/g,
+        (_, name, href) => `${name}="${escapeHtml(rewriteLink(href, file, route) ?? "")}"`,
+      );
     }
-  }();
+  })();
 
   const tokens = marked.lexer(markdown);
   const title = tokens.find((token) => token.type === "heading" && token.depth === 1)?.text;
@@ -88,7 +101,7 @@ function renderGuide({ file, route }) {
 }
 
 function layout({ title, route, content, file, hasDiagram, notFound = false }) {
-  const url = (target) => notFound ? new URL(target, site).pathname : localLink(route, target);
+  const url = (target) => (notFound ? new URL(target, site).pathname : localLink(route, target));
   const styleUrl = notFound ? new URL("style.css", site).pathname : `${url("")}style.css`;
   return `<!doctype html>
 <html lang="en">
@@ -116,7 +129,9 @@ ${content}
     </article>
   </main>
   ${file ? `<footer class="frame site-footer"><a href="${escapeHtml(`${repository}/blob/main/${file}`)}">View this page on GitHub</a></footer>` : ""}
-  ${hasDiagram ? `<script defer src="${url("")}${mermaidBundle}"></script>
+  ${
+    hasDiagram
+      ? `<script defer src="${url("")}${mermaidBundle}"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       if (!window.mermaid) return;
@@ -137,7 +152,9 @@ ${content}
         }
       }
     });
-  </script>` : ""}
+  </script>`
+      : ""
+  }
 </body>
 </html>
 `;
@@ -160,12 +177,17 @@ if (guides.some((guide) => guide.hasDiagram)) {
   copyFileSync(path.join(mermaid, "dist/mermaid.min.js"), destination(mermaidBundle));
   copyFileSync(path.join(mermaid, "LICENSE"), destination("node_modules/mermaid/LICENSE"));
 }
-write("404.html", layout({
-  title: "Page not found",
-  content: `<h1>Page not found</h1>\n<p><a href="${escapeHtml(site.pathname)}">Back to the documentation home</a></p>`,
-  notFound: true,
-}));
-write("en/index.html", `<!doctype html>
+write(
+  "404.html",
+  layout({
+    title: "Page not found",
+    content: `<h1>Page not found</h1>\n<p><a href="${escapeHtml(site.pathname)}">Back to the documentation home</a></p>`,
+    notFound: true,
+  }),
+);
+write(
+  "en/index.html",
+  `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -178,11 +200,15 @@ write("en/index.html", `<!doctype html>
   <main><p>The English documentation has moved to the <a href="../">project home</a>.</p></main>
 </body>
 </html>
-`);
-write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
+`,
+);
+write(
+  "sitemap.xml",
+  `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(({ route }) => `  <url><loc>${escapeHtml(new URL(route, site).href)}</loc></url>`).join("\n")}
 </urlset>
-`);
+`,
+);
 write(".nojekyll", "");
 console.log("Built English documentation in site/_site");

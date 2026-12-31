@@ -3,11 +3,28 @@ import { batteryForecast, type ForecastInput } from "./forecast";
 
 const AT = 1_798_000_200;
 /** Readings of the last `hours`: a building that draws `watts`. */
-const readings = (watts: number, { soc = 60, batt_power = watts, hours = 24 } = {}) => Array.from({ length: hours * 20 }, (_, i) =>
-  ({ ts: AT - (hours * 20 - 1 - i) * 180, use_power: watts, batt_power, grid_power: null, soc, grid_v: null }));
+const readings = (watts: number, { soc = 60, batt_power = watts, hours = 24 } = {}) =>
+  Array.from({ length: hours * 20 }, (_, i) => ({
+    ts: AT - (hours * 20 - 1 - i) * 180,
+    use_power: watts,
+    batt_power,
+    grid_power: null,
+    soc,
+    grid_v: null,
+  }));
 /** 60 % of a 20 kWh pack, off mains. */
-const ask = (over: Partial<ForecastInput> = {}) => batteryForecast({
-  observedAt: AT, soc: 60, gridOn: false, samples: readings(2000), capKwh: 20, cutoffSoc: 10, margin: 0.1, chargeTimes: {}, ...over });
+const ask = (over: Partial<ForecastInput> = {}) =>
+  batteryForecast({
+    observedAt: AT,
+    soc: 60,
+    gridOn: false,
+    samples: readings(2000),
+    capKwh: 20,
+    cutoffSoc: 10,
+    margin: 0.1,
+    chargeTimes: {},
+    ...over,
+  });
 const hours = (at: number | null | undefined) => (at! - AT) / 3600;
 
 describe("off mains", () => {
@@ -34,7 +51,14 @@ describe("off mains", () => {
 });
 
 describe("on mains", () => {
-  const charging = { gridOn: true, soc: 98, samples: [...readings(2000, { soc: 97, batt_power: 0 }).slice(0, -1), ...readings(2000, { soc: 98, batt_power: -6500 }).slice(-1)] };
+  const charging = {
+    gridOn: true,
+    soc: 98,
+    samples: [
+      ...readings(2000, { soc: 97, batt_power: 0 }).slice(0, -1),
+      ...readings(2000, { soc: 98, batt_power: -6500 }).slice(-1),
+    ],
+  };
 
   it("says when the battery is full and how long it would last", () => {
     const { empty, full, reserveHours } = ask({ ...charging, chargeTimes: { 97: 300, 98: 600, 99: 900 } });

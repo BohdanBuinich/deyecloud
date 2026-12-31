@@ -1,7 +1,12 @@
 /** fetch with a deadline that covers the body too. The timer is cleared as soon as the
  *  answer is read: a pending timer (as `AbortSignal.timeout` leaves) keeps a Durable
  *  Object's alarm running until it fires. */
-export async function fetchWithin(fetchFn: typeof fetch, url: string, init: RequestInit, ms: number): Promise<Response> {
+export async function fetchWithin(
+  fetchFn: typeof fetch,
+  url: string,
+  init: RequestInit,
+  ms: number,
+): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error(`No answer within ${ms / 1000} s`)), ms);
   try {

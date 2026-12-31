@@ -7,6 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import { BUILD, BUILD_HEADER } from "../../../shared/build";
 import { DeyeUnavailable } from "../../deye/errors";
 import { authRoutes } from "./auth";
+import { backupRoutes } from "./backup";
 import { apiContext, type ApiDeps, type ApiEnv } from "./context";
 import { maintenanceRoutes } from "./maintenance";
 import { operatorRoutes } from "./operator";
@@ -22,7 +23,8 @@ export function buildApp(deps: ApiDeps): Hono<ApiEnv> {
     c.header(BUILD_HEADER, BUILD);
   });
 
-  for (const routes of [publicRoutes, authRoutes, operatorRoutes, maintenanceRoutes]) app.route("/", routes(context));
+  for (const routes of [publicRoutes, authRoutes, operatorRoutes, maintenanceRoutes, backupRoutes])
+    app.route("/", routes(context));
 
   app.notFound((c) => c.json({ error: "not found" }, 404));
 

@@ -10,7 +10,11 @@ import { APP_LOCALE, localeSettings, localized, type AppLocale } from "../../sha
 import { diagnosticsCatalog } from "../i18n/diagnostics";
 import { readMeasures, type Measures } from "../../shared/measures";
 
-export interface Insight { tone: "info" | "warn"; title: string; detail: string }
+interface Insight {
+  tone: "info" | "warn";
+  title: string;
+  detail: string;
+}
 
 interface Inspection {
   read: Measures;
@@ -18,7 +22,7 @@ interface Inspection {
   /** Battery channels that have ever carried current. A `BatteryCurrentN` that never has is
    *  a placeholder of the inverter model, not a tripped pack. */
   channels: number[];
-  copy: typeof diagnosticsCatalog[AppLocale];
+  copy: (typeof diagnosticsCatalog)[AppLocale];
   /** Whole and one-decimal numbers. */
   whole: (n: number) => string;
   tenths: (n: number) => string;
@@ -31,7 +35,7 @@ const PHASES = ["A", "B", "C"] as const;
 /** The part of the largest value that separates it from the smallest, %. */
 function spreadPct(values: number[]): number {
   const max = Math.max(...values);
-  return max > 0 ? (max - Math.min(...values)) / max * 100 : 0;
+  return max > 0 ? ((max - Math.min(...values)) / max) * 100 : 0;
 }
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -41,23 +45,30 @@ const about = (...sentences: string[]) => sentences.join(" ");
 /** Imbalance matters only against what a phase can carry, a third of the inverter's rating:
  *  a 1.5 kW air conditioner on a 4 kW phase is normal life. */
 const phaseLoad: Check = ({ read, copy, whole }) => {
-  const loads = PHASES.map((phase) => read(`LoadPhasePower${phase}`)).filter(isNumber).map(Math.abs);
+  const loads = PHASES.map((phase) => read(`LoadPhasePower${phase}`))
+    .filter(isNumber)
+    .map(Math.abs);
   const rated = read("RatedPower") ?? 0;
   if (loads.length < PHASES.length || rated <= 0) return null;
-  const highest = Math.max(...loads), stress = highest / (rated / PHASES.length), spread = spreadPct(loads);
+  const highest = Math.max(...loads),
+    stress = highest / (rated / PHASES.length),
+    spread = spreadPct(loads);
   if (spread < 40 || stress < 0.5) return null;
   return {
     tone: spread >= 65 && stress >= 0.8 ? "warn" : "info",
     title: copy.phaseImbalance(Math.round(spread)),
     detail: about(
-      copy.highestPhase(PHASES[loads.indexOf(highest)], whole(highest), Math.round(highest / sum(loads) * 100)) + copy.lowestPhase(whole(Math.min(...loads))),
+      copy.highestPhase(PHASES[loads.indexOf(highest)], whole(highest), Math.round((highest / sum(loads)) * 100)) +
+        copy.lowestPhase(whole(Math.min(...loads))),
       PHASES.map((phase, i) => copy.phaseLoad(phase, whole(loads[i]))).join(" · "),
-      copy.unevenLoadDetail),
+      copy.unevenLoadDetail,
+    ),
   };
 };
 
 const idleChannels: Check = ({ read, channels, copy, tenths }) => {
-  const currents = channels.map((n) => ({ n, amps: read(`BatteryCurrent${n}`) }))
+  const currents = channels
+    .map((n) => ({ n, amps: read(`BatteryCurrent${n}`) }))
     .filter((c): c is { n: number; amps: number } => c.amps != null);
   const highest = Math.max(0, ...currents.map(({ amps }) => Math.abs(amps)));
   const idle = currents.filter(({ amps }) => Math.abs(amps) < Math.max(0.5, highest * 0.15));
@@ -65,16 +76,27 @@ const idleChannels: Check = ({ read, channels, copy, tenths }) => {
   return {
     tone: "warn",
     title: copy.idleChannels(idle.map(({ n }) => n).join(", ")),
-    detail: about(copy.channelDetail(currents.map(({ n, amps }) => copy.batteryChannel(n, tenths(amps))).join(" · "), tenths(highest)),
-      copy.idleChannelCauses, copy.idleChannelEffects),
+    detail: about(
+      copy.channelDetail(
+        currents.map(({ n, amps }) => copy.batteryChannel(n, tenths(amps))).join(" · "),
+        tenths(highest),
+      ),
+      copy.idleChannelCauses,
+      copy.idleChannelEffects,
+    ),
   };
 };
 
 const inverterLoad: Check = ({ read, copy, whole }) => {
-  const rated = read("RatedPower") ?? 0, output = read("TotalInverterOutputPower") ?? 0;
-  const share = rated > 0 ? output / rated * 100 : 0;
+  const rated = read("RatedPower") ?? 0,
+    output = read("TotalInverterOutputPower") ?? 0;
+  const share = rated > 0 ? (output / rated) * 100 : 0;
   if (share < 85) return null;
-  return { tone: share >= 95 ? "warn" : "info", title: copy.highLoad(Math.round(share)), detail: copy.highLoadDetail(whole(output), whole(rated)) };
+  return {
+    tone: share >= 95 ? "warn" : "info",
+    title: copy.highLoad(Math.round(share)),
+    detail: copy.highLoadDetail(whole(output), whole(rated)),
+  };
 };
 
 /** Below this a phase is off, not low. */
@@ -84,68 +106,125 @@ const TOLERANCE_V = 0.1;
 /** ±1 %: ±0.5 Hz on a 50 Hz grid. */
 const TOLERANCE_HZ = 0.01;
 
-const liveVolts = (read: Measures) => [1, 2, 3].map((i) => ({ name: `L${i}`, volts: read(`GridVoltageL${i}`) ?? 0 })).filter(({ volts }) => volts > PHASE_LIVE_V);
-const listVolts = (phases: { name: string; volts: number }[], tenths: Inspection["tenths"]) => phases.map(({ name, volts }) => `${name} ${tenths(volts)} V`).join(" · ");
+const liveVolts = (read: Measures) =>
+  [1, 2, 3]
+    .map((i) => ({ name: `L${i}`, volts: read(`GridVoltageL${i}`) ?? 0 }))
+    .filter(({ volts }) => volts > PHASE_LIVE_V);
+const listVolts = (phases: { name: string; volts: number }[], tenths: Inspection["tenths"]) =>
+  phases.map(({ name, volts }) => `${name} ${tenths(volts)} V`).join(" · ");
 
 const gridVoltage: Check = ({ read, nominal: { v }, copy, tenths }) => {
   if (!v) return null;
-  const low = v * (1 - TOLERANCE_V), high = v * (1 + TOLERANCE_V);
+  const low = v * (1 - TOLERANCE_V),
+    high = v * (1 + TOLERANCE_V);
   const outside = liveVolts(read).filter(({ volts }) => volts < low || volts > high);
   if (!outside.length) return null;
   return {
-    tone: "warn", title: copy.gridVoltageOutOfRange,
-    detail: about(listVolts(outside, tenths) + copy.gridVoltageRange(Math.round(low), Math.round(high), v, Math.round(TOLERANCE_V * 100)), copy.repeatedVoltage),
+    tone: "warn",
+    title: copy.gridVoltageOutOfRange,
+    detail: about(
+      listVolts(outside, tenths) +
+        copy.gridVoltageRange(Math.round(low), Math.round(high), v, Math.round(TOLERANCE_V * 100)),
+      copy.repeatedVoltage,
+    ),
   };
 };
 
 /** Healthy three-phase supplies sit well inside 6 %. */
 const voltageSpread: Check = ({ read, copy, tenths }) => {
-  const phases = liveVolts(read), spread = spreadPct(phases.map(({ volts }) => volts));
+  const phases = liveVolts(read),
+    spread = spreadPct(phases.map(({ volts }) => volts));
   if (phases.length < 3 || spread < 6) return null;
-  return { tone: "warn", title: copy.voltageSpread(Math.round(spread)), detail: about(listVolts(phases, tenths), copy.voltageSpreadDetail) };
+  return {
+    tone: "warn",
+    title: copy.voltageSpread(Math.round(spread)),
+    detail: about(listVolts(phases, tenths), copy.voltageSpreadDetail),
+  };
 };
 
 const gridFrequency: Check = ({ read, nominal: { hz }, copy }) => {
   const measured = read("GridFrequency") ?? read("ACOutputFrequencyR") ?? 0;
   if (!hz || measured <= 0 || Math.abs(measured - hz) <= hz * TOLERANCE_HZ) return null;
-  return { tone: "warn", title: copy.gridFrequency(measured.toFixed(2)), detail: copy.frequencyRange(hz.toFixed(2), (hz * TOLERANCE_HZ).toFixed(2)) };
+  return {
+    tone: "warn",
+    title: copy.gridFrequency(measured.toFixed(2)),
+    detail: copy.frequencyRange(hz.toFixed(2), (hz * TOLERANCE_HZ).toFixed(2)),
+  };
 };
 
 const inverterTemperature: Check = ({ read, copy, tenths }) => {
   const celsius = read("AC Temperature");
   if (celsius == null || celsius < 60) return null;
   const critical = celsius >= 75;
-  return { tone: critical ? "warn" : "info", title: copy.hotInverter(tenths(celsius)), detail: critical ? copy.criticalInverter : copy.warmInverter };
+  return {
+    tone: critical ? "warn" : "info",
+    title: copy.hotInverter(tenths(celsius)),
+    detail: critical ? copy.criticalInverter : copy.warmInverter,
+  };
 };
 
 const batteryTemperature: Check = ({ read, copy, tenths }) => {
   const celsius = read("Temperature- Battery");
   if (celsius == null || (celsius > 5 && celsius < 45)) return null;
-  return { tone: "warn", title: copy.batteryTemperature(tenths(celsius)), detail: celsius >= 45 ? copy.hotBattery : copy.coldBattery };
+  return {
+    tone: "warn",
+    title: copy.batteryTemperature(tenths(celsius)),
+    detail: celsius >= 45 ? copy.hotBattery : copy.coldBattery,
+  };
 };
 
 const solarStrings: Check = ({ read, copy, whole }) => {
-  const strings = [1, 2, 3, 4].filter((i) => (read(`DCVoltagePV${i}`) ?? 0) > 50).map((i) => ({ name: `PV${i}`, watts: read(`DCPowerPV${i}`) ?? 0 }));
-  const watts = strings.map((s) => s.watts), spread = spreadPct(watts);
+  const strings = [1, 2, 3, 4]
+    .filter((i) => (read(`DCVoltagePV${i}`) ?? 0) > 50)
+    .map((i) => ({ name: `PV${i}`, watts: read(`DCPowerPV${i}`) ?? 0 }));
+  const watts = strings.map((s) => s.watts),
+    spread = spreadPct(watts);
   if (strings.length < 2 || sum(watts) <= 500 || spread < 40) return null;
   const weak = strings.filter((s) => s.watts < Math.max(...watts) * 0.6).map((s) => s.name);
   return {
-    tone: "info", title: copy.unevenSolar(Math.round(spread)),
-    detail: about(strings.map((s) => `${s.name} ${whole(s.watts)} W`).join(" · ") + copy.weakStrings(weak.join(", ")), copy.weakStringsDetail),
+    tone: "info",
+    title: copy.unevenSolar(Math.round(spread)),
+    detail: about(
+      strings.map((s) => `${s.name} ${whole(s.watts)} W`).join(" · ") + copy.weakStrings(weak.join(", ")),
+      copy.weakStringsDetail,
+    ),
   };
 };
 
-const CHECKS: Check[] = [phaseLoad, idleChannels, inverterLoad, gridVoltage, voltageSpread, gridFrequency, inverterTemperature, batteryTemperature, solarStrings];
+const CHECKS: Check[] = [
+  phaseLoad,
+  idleChannels,
+  inverterLoad,
+  gridVoltage,
+  voltageSpread,
+  gridFrequency,
+  inverterTemperature,
+  batteryTemperature,
+  solarStrings,
+];
 
-export function diagnose({ dataList, gridNominal = {}, battChannelsActive = [] }: Pick<DeviceSnapshot, "dataList" | "gridNominal" | "battChannelsActive">,
-  locale: AppLocale = APP_LOCALE): Insight[] {
+export function diagnose(
+  {
+    dataList,
+    gridNominal = {},
+    battChannelsActive = [],
+  }: Pick<DeviceSnapshot, "dataList" | "gridNominal" | "battChannelsActive">,
+  locale: AppLocale = APP_LOCALE,
+): Insight[] {
   const format = (digits: number) => {
-    const f = new Intl.NumberFormat(localeSettings[locale].intl, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const f = new Intl.NumberFormat(localeSettings[locale].intl, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
     return (n: number) => f.format(n);
   };
   const inspection: Inspection = {
-    read: readMeasures(dataList), nominal: gridNominal, channels: battChannelsActive,
-    copy: localized(diagnosticsCatalog, locale), whole: format(0), tenths: format(1),
+    read: readMeasures(dataList),
+    nominal: gridNominal,
+    channels: battChannelsActive,
+    copy: localized(diagnosticsCatalog, locale),
+    whole: format(0),
+    tenths: format(1),
   };
   return CHECKS.flatMap((check) => check(inspection) ?? []);
 }

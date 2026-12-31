@@ -3,7 +3,12 @@ import { makeReporter } from "./report";
 
 function setup() {
   const sent: { build: string; events: { k: string }[] }[] = [];
-  const r = makeReporter({ build: "b1", send: (body) => { sent.push(JSON.parse(body)); } });
+  const r = makeReporter({
+    build: "b1",
+    send: (body) => {
+      sent.push(JSON.parse(body));
+    },
+  });
   return { r, sent };
 }
 
@@ -13,7 +18,10 @@ describe("loading reports", () => {
     for (let i = 0; i < 25; i++) r.add({ k: "ws", n: i });
     r.flush();
     r.flush();
-    expect(sent.map((b) => [b.build, b.events.length])).toEqual([["b1", 20], ["b1", 5]]);
+    expect(sent.map((b) => [b.build, b.events.length])).toEqual([
+      ["b1", 20],
+      ["b1", 5],
+    ]);
   });
 
   it("sends nothing when there is nothing new", () => {

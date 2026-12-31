@@ -3,32 +3,46 @@
 import { dayOf, minutesUntil } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
-import type { Contact } from "../../state/link";
+import type { Contact } from "../../live/link";
 import { RetryButton } from "../../ui/States";
 import { BatteryForecast } from "./BatteryForecast";
 import { ChargeRing, Fact, Hero, HeroPlaceholder } from "./Hero";
 
-interface Shown { s: NowState; now: number }
+interface Shown {
+  s: NowState;
+  now: number;
+}
 
 const gridIcon = (s: NowState) => (s.gridOn === false ? "pylonOff" : "pylon");
 
 /** A time in the card's one-line subtitle: the clock, after a short date on any other day. */
 function useWhen(now: number): (ts: number | null) => string {
-  const { format: { whenShort } } = useI18n();
+  const {
+    format: { whenShort },
+  } = useI18n();
   const today = dayOf(now);
-  return (ts) => ts == null ? "—" : whenShort(ts, today);
+  return (ts) => (ts == null ? "—" : whenShort(ts, today));
 }
 
 /** What was last known, while the page asks for news. */
 function CheckingHero({ s, now }: Shown) {
-  const { t: msg, format: { dur } } = useI18n();
+  const {
+    t: msg,
+    format: { dur },
+  } = useI18n();
   const when = useWhen(now);
   return (
-    <Hero tone="stale" icon={gridIcon(s)} title={msg(s.gridOn == null ? "now.wasUnknown" : s.gridOn ? "now.wasOn" : "now.wasOff")}
-      subtitle={msg("common.updating", { time: when(s.observedAt) })}>
+    <Hero
+      tone="stale"
+      icon={gridIcon(s)}
+      title={msg(s.gridOn == null ? "now.wasUnknown" : s.gridOn ? "now.wasOn" : "now.wasOff")}
+      subtitle={msg("common.updating", { time: when(s.observedAt) })}
+    >
       <div className="hero-body">
         <ChargeRing soc={s.soc} old />
-        {s.observedAt != null && <Fact label={msg("now.lastData")} value={`${dur((now - s.observedAt) / 60)}${msg("app.ago")}`} />}
+        {s.observedAt != null && (
+          <Fact label={msg("now.lastData")} value={`${dur((now - s.observedAt) / 60)}${msg("app.ago")}`} />
+        )}
       </div>
     </Hero>
   );
@@ -39,44 +53,95 @@ function StaleHero({ s, now }: Shown) {
   const { t: msg } = useI18n();
   const when = useWhen(now);
   return (
-    <Hero tone="stale" icon="offline" title={msg("now.offline")} subtitle={<>{msg("now.lastPrefix")}<b>{when(s.observedAt)}</b></>}>
+    <Hero
+      tone="stale"
+      icon="offline"
+      title={msg("now.offline")}
+      subtitle={
+        <>
+          {msg("now.lastPrefix")}
+          <b>{when(s.observedAt)}</b>
+        </>
+      }
+    >
       <div className="hero-body">
         <ChargeRing soc={s.soc} old />
-        <Fact label={msg("now.currentGrid")} value={msg("now.unknown")} note={s.gridOn == null ? undefined : msg(s.gridOn ? "now.gridWasOn" : "now.gridWasOff")} />
+        <Fact
+          label={msg("now.currentGrid")}
+          value={msg("now.unknown")}
+          note={s.gridOn == null ? undefined : msg(s.gridOn ? "now.gridWasOn" : "now.gridWasOff")}
+        />
       </div>
     </Hero>
   );
 }
 
 function LiveHero({ s, now }: Shown) {
-  const { t: msg, format: { dur } } = useI18n();
+  const {
+    t: msg,
+    format: { dur },
+  } = useI18n();
   const when = useWhen(now);
-  const low = s.tone === "low", soonest = s.forecast.empty?.from;
+  const low = s.tone === "low",
+    soonest = s.forecast.empty?.from;
   return (
-    <Hero tone={s.tone} icon={gridIcon(s)} title={msg(s.gridOn == null ? "now.unknownGrid" : s.gridOn ? "now.gridOn" : "now.gridOff")}
-      subtitle={s.since == null ? <>{msg("now.lastPrefix")}{when(s.observedAt)}</> : msg("now.since", { time: when(s.since), duration: dur((now - s.since) / 60) })}>
+    <Hero
+      tone={s.tone}
+      icon={gridIcon(s)}
+      title={msg(s.gridOn == null ? "now.unknownGrid" : s.gridOn ? "now.gridOn" : "now.gridOff")}
+      subtitle={
+        s.since == null ? (
+          <>
+            {msg("now.lastPrefix")}
+            {when(s.observedAt)}
+          </>
+        ) : (
+          msg("now.since", { time: when(s.since), duration: dur((now - s.since) / 60) })
+        )
+      }
+    >
       <div className="hero-body">
         <ChargeRing soc={s.soc} low={low} />
         <BatteryForecast status={s} now={now} />
       </div>
-      {low && <p className="sr" role="alert">{msg("now.lowCharge")} {soonest != null ? msg("now.lowChargeEta", { duration: dur(minutesUntil(soonest, now)) }) : msg("now.saveEnergy")}</p>}
+      {low && (
+        <p className="sr" role="alert">
+          {msg("now.lowCharge")}{" "}
+          {soonest != null
+            ? msg("now.lowChargeEta", { duration: dur(minutesUntil(soonest, now)) })
+            : msg("now.saveEnergy")}
+        </p>
+      )}
     </Hero>
   );
 }
 
-export function StatusHero({ s, now, contact, onRetry }: Shown & { contact: Contact; onRetry: () => Promise<unknown> }) {
+export function StatusHero({
+  s,
+  now,
+  contact,
+  onRetry,
+}: Shown & { contact: Contact; onRetry: () => Promise<unknown> }) {
   const { t: msg } = useI18n();
   switch (s.kind) {
-    case "live": return <LiveHero s={s} now={now} />;
-    case "stale": return contact === "checking" ? <CheckingHero s={s} now={now} /> : <StaleHero s={s} now={now} />;
-    case "empty": switch (contact) {
-      case "checking": return <HeroPlaceholder />;
-      case "ok": return <Hero tone="stale" icon="clock" title={msg("now.waiting")} subtitle={msg("now.firstReading")} />;
-      case "lost": return (
-        <Hero tone="stale" icon="offline" title={msg("now.offline")} subtitle={msg("now.serverUnavailable")}>
-          <div><RetryButton label={msg("now.retryNow")} retry={onRetry} /></div>
-        </Hero>
-      );
-    }
+    case "live":
+      return <LiveHero s={s} now={now} />;
+    case "stale":
+      return contact === "checking" ? <CheckingHero s={s} now={now} /> : <StaleHero s={s} now={now} />;
+    case "empty":
+      switch (contact) {
+        case "checking":
+          return <HeroPlaceholder />;
+        case "ok":
+          return <Hero tone="stale" icon="clock" title={msg("now.waiting")} subtitle={msg("now.firstReading")} />;
+        case "lost":
+          return (
+            <Hero tone="stale" icon="offline" title={msg("now.offline")} subtitle={msg("now.serverUnavailable")}>
+              <div>
+                <RetryButton label={msg("now.retryNow")} retry={onRetry} />
+              </div>
+            </Hero>
+          );
+      }
   }
 }

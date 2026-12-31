@@ -12,7 +12,7 @@ import { UpdateScreen } from "./features/shell/UpdateScreen";
 import { useNow } from "./hooks/useNow";
 import { useI18n } from "./i18n/useI18n";
 import { role, setRole } from "./state/session";
-import { startStation, station } from "./state/station";
+import { startStation, station } from "./live/station";
 import { lazy } from "./ui/lazy";
 import { toast, ToastRegion } from "./ui/Toast";
 
@@ -24,17 +24,25 @@ function Dashboard() {
   const [tab, go] = useRoute();
   useEffect(startStation, []);
   // An operator is likely to open their screen: have it ready.
-  useEffect(() => { if (role.value === "operator") InverterScreen.preload(); }, []);
+  useEffect(() => {
+    if (role.value === "operator") InverterScreen.preload();
+  }, []);
 
-  const status = station.status.value, day = station.day.value, contact = station.contact.value;
+  const status = station.status.value,
+    day = station.day.value,
+    contact = station.contact.value;
   const state = nowState(status, now);
   const offline = contact === "lost";
   const name = useBuildingName(status);
   const label = msg(TABS.find(({ id }) => id === tab)!.label);
-  useEffect(() => { document.title = `${label} · ${name}`; }, [label, name]);
+  useEffect(() => {
+    document.title = `${label} · ${name}`;
+  }, [label, name]);
 
   // Said once, over the page; the freshness chip shows it for as long as it lasts.
-  useEffect(() => { if (offline) toast("app.offlineToast", { tone: "low" }); }, [offline]);
+  useEffect(() => {
+    if (offline) toast("app.offlineToast", { tone: "low" });
+  }, [offline]);
 
   function signedIn() {
     setRole("operator");
@@ -43,9 +51,16 @@ function Dashboard() {
 
   function screen() {
     switch (tab) {
-      case "now": return <NowScreen s={state} now={now} day={day} contact={contact} onRetry={() => station.retryNow()} />;
-      case "history": return <HistoryScreen now={now} today={day} />;
-      case "inverter": return role.value === "operator" ? <InverterScreen now={now} /> : <PinScreen onTry={InverterScreen.preload} onDone={signedIn} />;
+      case "now":
+        return <NowScreen s={state} now={now} day={day} contact={contact} onRetry={() => station.retryNow()} />;
+      case "history":
+        return <HistoryScreen now={now} today={day} />;
+      case "inverter":
+        return role.value === "operator" ? (
+          <InverterScreen now={now} />
+        ) : (
+          <PinScreen onTry={InverterScreen.preload} onDone={signedIn} />
+        );
     }
   }
 

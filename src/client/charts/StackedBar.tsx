@@ -13,13 +13,32 @@ function barPath(x: number, y: number, w: number, h: number): string {
 }
 
 /** Grid part on the baseline, battery part on top, a 2 px surface gap between. */
-export function StackedBar({ x, w, base, scale, energy }: { x: number; w: number; base: number; scale: (v: number) => number; energy: Energy }) {
-  const g = energy.grid > VISIBLE, b = energy.batt > VISIBLE;
-  const yg = scale(energy.grid), yt = scale(used(energy));
+export function StackedBar({
+  x,
+  w,
+  base,
+  scale,
+  energy,
+}: {
+  x: number;
+  w: number;
+  base: number;
+  scale: (v: number) => number;
+  energy: Energy;
+}) {
+  const g = energy.grid > VISIBLE,
+    b = energy.batt > VISIBLE;
+  const yg = scale(energy.grid),
+    yt = scale(used(energy));
   return (
     <>
       {b && <path className="bar" data-tone="batt" d={barPath(x, yt, w, yg - yt - (g ? 2 : 0))} />}
-      {g && (b ? <rect className="bar" data-tone="ok" x={x} y={yg} width={w} height={base - yg} /> : <path className="bar" data-tone="ok" d={barPath(x, yg, w, base - yg)} />)}
+      {g &&
+        (b ? (
+          <rect className="bar" data-tone="ok" x={x} y={yg} width={w} height={base - yg} />
+        ) : (
+          <path className="bar" data-tone="ok" d={barPath(x, yg, w, base - yg)} />
+        ))}
     </>
   );
 }

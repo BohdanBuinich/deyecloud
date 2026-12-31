@@ -10,7 +10,10 @@ import { activeAlerts, splitAlarm } from "./alerts";
 
 const now = 1_797_700_000;
 const device = (points: Record<string, string>): DeviceSnapshot => ({
-  sn: "test", type: "INVERTER", online: true, collectionTime: now - 60,
+  sn: "test",
+  type: "INVERTER",
+  online: true,
+  collectionTime: now - 60,
   dataList: Object.entries(points).map(([key, value]) => ({ key, value, unit: "" })),
 });
 const read = (points: Record<string, string>) => readInverter(device(points));
@@ -28,7 +31,15 @@ describe("inverter phase readings", () => {
     expect(splitAlarm("F58 BMS communication fault", "en")).toEqual({ code: "F58", title: "BMS communication lost" });
   });
   it("keeps negative power and prefers a measured zero over a fallback", () => {
-    const m = read({ GridPowerL1: "0", ExternalCT1Power: "240", ExternalCT2Power: "-510", InverterOutputPowerL2: "-231", LoadPowerL1: "200", LoadPowerL2: "100", LoadPhasePowerC: "-75" });
+    const m = read({
+      GridPowerL1: "0",
+      ExternalCT1Power: "240",
+      ExternalCT2Power: "-510",
+      InverterOutputPowerL2: "-231",
+      LoadPowerL1: "200",
+      LoadPowerL2: "100",
+      LoadPhasePowerC: "-75",
+    });
     expect(m.grid.phases.map((p) => p.w)).toEqual([0, -510, null]);
     expect(m.output.phases[1].w).toBe(-231);
     expect(m.load.phases[2].w).toBe(-75);
@@ -46,7 +57,9 @@ describe("inverter phase readings", () => {
 
   it("shows individual readings, including zero and a missing phase, instead of an average", () => {
     const m = read({ GridVoltageL1: "218", GridVoltageL2: "0", GridFrequency: "50.04" });
-    const html = renderToStaticMarkup(createElement(OverviewTab, { model: m, offline: false, alerts: [], resolvedCount: 0, now, openLog() {} }));
+    const html = renderToStaticMarkup(
+      createElement(OverviewTab, { model: m, offline: false, alerts: [], resolvedCount: 0, now, openLog() {} }),
+    );
     const text = html.replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ");
     expect(text).toContain("L1 218 ВL2 0 ВL3 —");
     expect(text).toContain("Є напруга · 50,04 Гц");
@@ -54,7 +67,9 @@ describe("inverter phase readings", () => {
 });
 
 describe("whether the inverter reports", () => {
-  const dev = device({}), taken = dev.collectionTime, later = taken + 3600;
+  const dev = device({}),
+    taken = dev.collectionTime,
+    later = taken + 3600;
   const settled = { at: taken + 10, loading: false, failed: false };
 
   it("is live while its snapshot is fresh, also during a reload", () => {

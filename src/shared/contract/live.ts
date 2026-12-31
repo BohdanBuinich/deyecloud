@@ -26,7 +26,10 @@ export type Sync = v.InferOutput<typeof Sync>;
 export const Resync = v.object({ t: v.literal("resync"), date: v.nullable(DayDate), after: v.nullable(v.number()) });
 export type Resync = v.InferOutput<typeof Resync>;
 
-export interface Holding { date: string | null; after: number | null }
+export interface Holding {
+  date: string | null;
+  after: number | null;
+}
 
 /** Query string for the socket and for asking over HTTP. */
 export function holdingQuery({ date, after }: Holding): string {

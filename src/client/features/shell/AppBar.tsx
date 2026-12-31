@@ -18,17 +18,33 @@ export function useBuildingName(status: Status | null): string {
   return status?.station.name ?? shellCatalog[locale].app.name;
 }
 
-export function AppBar({ tab, go, status, state, now, offline }: {
-  tab: Tab; go: (tab: Tab) => void; status: Status | null; state: NowState; now: number; offline: boolean;
+export function AppBar({
+  tab,
+  go,
+  status,
+  state,
+  now,
+  offline,
+}: {
+  tab: Tab;
+  go: (tab: Tab) => void;
+  status: Status | null;
+  state: NowState;
+  now: number;
+  offline: boolean;
 }) {
   const name = useBuildingName(status);
   const address = status?.station.address;
   return (
     <header className="appbar">
       <div className="brand">
-        <span className="brand-mark"><Icon name="logo" /></span>
+        <span className="brand-mark">
+          <Icon name="logo" />
+        </span>
         <div className="brand-text">
-          <b role="heading" aria-level={1}>{name}</b>
+          <b role="heading" aria-level={1}>
+            {name}
+          </b>
           {address && <small>{unbroken(address)}</small>}
         </div>
       </div>

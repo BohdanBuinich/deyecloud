@@ -36,3 +36,7 @@ playwright-report/
 
 # Station backups (scripts/backup.ts): private building history
 backups/
+
+# TypeScript project references and local tooling
+*.tsbuildinfo
+.superpowers/

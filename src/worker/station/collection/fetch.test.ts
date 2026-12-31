@@ -5,26 +5,43 @@ import { fetchReading } from "./fetch";
 import { applyReading } from "./store";
 
 vi.spyOn(console, "warn").mockImplementation(() => {});
-const NOW = 1_797_000_000; // 2026-12-10 ~ 18:40 Kyiv
+const NOW = 1_797_000_000; // 2026-12-11 16:40 Kyiv
 const ZONE = "Europe/Kyiv";
 
 describe("fetchReading", () => {
   const latest = { success: true, lastUpdateTime: NOW - 30, consumptionPower: 800, batterySOC: 90 };
   const routes = (clock: () => number = () => NOW): DeyeRoutes => ({
     "/station/latest": latest,
-    "/station/device": { success: true, deviceListItems: [{ deviceSn: "SN1", deviceType: "INVERTER", connectStatus: 1 }] },
-    "/device/latest": (b: { deviceList: string[] }) => ({ success: true, deviceDataList: b.deviceList.map((sn) => ({
-      deviceSn: sn, collectionTime: clock() - 20, deviceState: 1, dataList: [{ key: "SOC", value: "91", unit: "%" }, { key: "BatteryCurrent1", value: "5", unit: "A" }] })) }),
+    "/station/device": {
+      success: true,
+      deviceListItems: [{ deviceSn: "SN1", deviceType: "INVERTER", connectStatus: 1 }],
+    },
+    "/device/latest": (b: { deviceList: string[] }) => ({
+      success: true,
+      deviceDataList: b.deviceList.map((sn) => ({
+        deviceSn: sn,
+        collectionTime: clock() - 20,
+        deviceState: 1,
+        dataList: [
+          { key: "SOC", value: "91", unit: "%" },
+          { key: "BatteryCurrent1", value: "5", unit: "A" },
+        ],
+      })),
+    }),
     "/station/alertList": { success: true, stationAlertItems: [] },
-    "/station/history": { success: true, stationDataItems: [{ year: 2026, month: 12, day: 10, consumptionValue: 5 }] },
+    "/station/history": { success: true, stationDataItems: [{ year: 2026, month: 12, day: 11, consumptionValue: 5 }] },
   });
 
   it("asks for the inventory once an hour and alarms and energy every five minutes", async () => {
     const sql = freshStation();
     let now = NOW;
-    const { deye, calls } = fakeDeye(sql, routes(() => now), () => now);
+    const { deye, calls } = fakeDeye(
+      sql,
+      routes(() => now),
+      () => now,
+    );
     for (let i = 0; i < 6; i++) {
-      applyReading(sql, await fetchReading({ deye, sql, now, zone: ZONE, nominal: {} }), now);
+      applyReading(sql, await fetchReading({ deye, sql, now, zone: ZONE, nominal: {} }), now, ZONE);
       now += 60;
     }
     const count = (p: string) => calls.filter((c) => c === p).length;
@@ -38,19 +55,55 @@ describe("fetchReading", () => {
   it("records inverter history every fifteen minutes and learns battery channels", async () => {
     const sql = freshStation();
     let now = NOW;
-    const { deye } = fakeDeye(sql, routes(() => now), () => now);
+    const { deye } = fakeDeye(
+      sql,
+      routes(() => now),
+      () => now,
+    );
     for (let i = 0; i < 20; i++) {
-      applyReading(sql, await fetchReading({ deye, sql, now, zone: ZONE, nominal: {} }), now);
+      applyReading(sql, await fetchReading({ deye, sql, now, zone: ZONE, nominal: {} }), now, ZONE);
       now += 60;
     }
     expect(sql.one("SELECT COUNT(*) AS n FROM device_samples")).toEqual({ n: 2 });
-    expect(JSON.parse(sql.one<{ channels: string }>("SELECT channels FROM device")!.channels)).toEqual({ 1: NOW + 840 - 20 });
-    expect(sql.one<{ snapshot: string }>("SELECT snapshot FROM device")?.snapshot).toContain("\"battChannelsActive\":[1]");
+    expect(JSON.parse(sql.one<{ channels: string }>("SELECT channels FROM device")!.channels)).toEqual({
+      1: NOW + 840 - 20,
+    });
+    expect(sql.one<{ snapshot: string }>("SELECT snapshot FROM device")?.snapshot).toContain(
+      '"battChannelsActive":[1]',
+    );
+  });
+
+  it("uses the known inverter on an inventory failure and retries the refresh next time", async () => {
+    const sql = freshStation();
+    const stale = NOW - 4000;
+    sql.run(
+      "UPDATE health SET inventory = ?, inventory_at = ?",
+      JSON.stringify([{ sn: "SN1", type: "INVERTER", connected: true }]),
+      stale,
+    );
+    const { deye, calls } = fakeDeye(sql, {
+      ...routes(),
+      "/station/device": { success: false, msg: "inventory unavailable" },
+    });
+    const ctx = { deye, sql, now: NOW, zone: ZONE, nominal: {} };
+    expect((await fetchReading(ctx)).device?.sn).toBe("SN1");
+    expect(sql.one("SELECT inventory_at FROM health")).toEqual({ inventory_at: stale });
+    await fetchReading(ctx);
+    expect(calls.filter((path) => path === "/station/device")).toHaveLength(2);
   });
 
   const WHOLE = { TotalSolarPower: 0, TotalConsumptionPower: 800, TotalGridPower: 800, BatteryPower: 0, SOC: 91 };
-  const inverter = (points: object, at = NOW - 20) => ({ success: true, deviceDataList: [{ deviceSn: "SN1", collectionTime: at, deviceState: 1,
-    dataList: Object.entries(points).map(([key, value]) => ({ key, value: String(value), unit: "" })) }] });
+  const inverter = (points: object, at = NOW - 20) => ({
+    success: true,
+    deviceDataList: [
+      {
+        deviceSn: "SN1",
+        collectionTime: at,
+        deviceState: 1,
+        dataList: Object.entries(points).map(([key, value]) => ({ key, value: String(value), unit: "" })),
+      },
+    ],
+  });
 
   it("does not ask the station when the inverter's reading is whole", async () => {
     const sql = freshStation();
@@ -58,7 +111,7 @@ describe("fetchReading", () => {
     const f = await fetchReading({ deye, sql, now: NOW, zone: ZONE, nominal: {} });
     expect(calls).not.toContain("/station/latest");
     expect(f).toMatchObject({ station: null, error: null });
-    expect(applyReading(sql, f, NOW).observedAt).toBe(NOW - 20);
+    expect(applyReading(sql, f, NOW, ZONE).observedAt).toBe(NOW - 20);
   });
 
   it("asks the station when the inverter is silent, incomplete or late", async () => {
@@ -67,7 +120,7 @@ describe("fetchReading", () => {
       const { deye } = fakeDeye(sql, { ...routes(), "/device/latest": answer });
       const f = await fetchReading({ deye, sql, now: NOW, zone: ZONE, nominal: {} });
       expect(f.station?.usePower).toBe(800);
-      expect(applyReading(sql, f, NOW).observedAt).toBe(NOW - 30);
+      expect(applyReading(sql, f, NOW, ZONE).observedAt).toBe(NOW - 30);
     }
   });
 
@@ -76,8 +129,14 @@ describe("fetchReading", () => {
     const down = { ...routes(), "/station/latest": { success: false, msg: "down" } };
     const partial = await fetchReading({ deye: fakeDeye(sql, down).deye, sql, now: NOW, zone: ZONE, nominal: {} });
     expect(partial.device?.sn).toBe("SN1");
-    expect(applyReading(sql, partial, NOW).observedAt).toBe(NOW - 20);
-    const none = await fetchReading({ deye: fakeDeye(freshStation(), { ...down, "/device/latest": { success: false, msg: "down" } }).deye, sql: freshStation(), now: NOW, zone: ZONE, nominal: {} });
-    expect(() => applyReading(freshStation(), none, NOW)).toThrow("down");
+    expect(applyReading(sql, partial, NOW, ZONE).observedAt).toBe(NOW - 20);
+    const none = await fetchReading({
+      deye: fakeDeye(freshStation(), { ...down, "/device/latest": { success: false, msg: "down" } }).deye,
+      sql: freshStation(),
+      now: NOW,
+      zone: ZONE,
+      nominal: {},
+    });
+    expect(() => applyReading(freshStation(), none, NOW, ZONE)).toThrow("down");
   });
 });

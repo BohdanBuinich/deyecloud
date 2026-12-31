@@ -8,16 +8,31 @@ import { Empty } from "../../ui/States";
 import { DailyEnergyTotals, DayTiles, OutageList } from "./DaySummary";
 
 /** The daily measurements used by both resident screens. History also shows the outage log. */
-export function DayActivity({ day, now, history = false, live }: {
-  day: Day; now: number; history?: boolean; live: boolean;
+export function DayActivity({
+  day,
+  now,
+  history = false,
+  live,
+}: {
+  day: Day;
+  now: number;
+  history?: boolean;
+  live: boolean;
 }) {
-  const { t: msg, format: { dayLabel } } = useI18n();
+  const {
+    t: msg,
+    format: { dayLabel },
+  } = useI18n();
   const title = msg(history ? "day.summary" : "common.today");
   const aside = history ? undefined : dayLabel(day.date);
   if (!day.points.length) {
     return (
       <Card title={title} aside={aside}>
-        {day.totals ? <DailyEnergyTotals totals={day.totals} /> : <Empty>{msg(live ? "day.noToday" : "day.expired")}</Empty>}
+        {day.totals ? (
+          <DailyEnergyTotals totals={day.totals} />
+        ) : (
+          <Empty>{msg(live ? "day.noToday" : "day.expired")}</Empty>
+        )}
       </Card>
     );
   }

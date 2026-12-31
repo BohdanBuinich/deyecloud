@@ -9,13 +9,20 @@ import { main, readProduction, type Telegram } from "./production.ts";
 const UPDATES = ["message", "callback_query"];
 
 /** One Bot API call. An error names only the method: Telegram's own text can echo the request. */
-const botApi = (token: string) => async <T>(method: string, params: object = {}): Promise<T> => {
-  const body = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(params), signal: AbortSignal.timeout(8000),
-  }).then((res) => res.json() as Promise<{ ok: boolean; result: T }>).catch(() => null);
-  if (!body?.ok) throw new Error(`Telegram refused ${method} or could not be reached.`);
-  return body.result;
-};
+const botApi =
+  (token: string) =>
+  async <T>(method: string, params: object = {}): Promise<T> => {
+    const body = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((res) => res.json() as Promise<{ ok: boolean; result: T }>)
+      .catch(() => null);
+    if (!body?.ok) throw new Error(`Telegram refused ${method} or could not be reached.`);
+    return body.result;
+  };
 
 export async function registerWebhook({ token, webhook, webhookSecret }: Telegram): Promise<void> {
   const call = botApi(token);
@@ -31,26 +38,40 @@ export async function registerWebhook({ token, webhook, webhookSecret }: Telegra
 }
 
 async function postCard({ token, groupId, statistics }: Telegram): Promise<void> {
-  if (!groupId || !/^-[1-9]\d*$/.test(groupId)) throw new Error("Set TELEGRAM_BUILDING_GROUP_ID to the group's negative chat ID.");
+  if (!groupId || !/^-[1-9]\d*$/.test(groupId))
+    throw new Error("Set TELEGRAM_BUILDING_GROUP_ID to the group's negative chat ID.");
   const call = botApi(token);
-  const group = await call<{ id: number; type: string; username?: string; active_usernames?: string[] }>("getChat", { chat_id: groupId });
-  if (!["group", "supergroup"].includes(group.type) || String(group.id) !== groupId || group.username || group.active_usernames?.length) {
+  const group = await call<{ id: number; type: string; username?: string; active_usernames?: string[] }>("getChat", {
+    chat_id: groupId,
+  });
+  if (
+    !["group", "supergroup"].includes(group.type) ||
+    String(group.id) !== groupId ||
+    group.username ||
+    group.active_usernames?.length
+  ) {
     throw new Error("TELEGRAM_BUILDING_GROUP_ID must be the building's private group.");
   }
   const { message_id } = await call<{ message_id: number }>("sendMessage", {
-    chat_id: groupId, text: `*${card.title}*`, parse_mode: "MarkdownV2", disable_notification: true,
-    reply_markup: { inline_keyboard: [
-      [{ text: card.chargeButton, callback_data: card.checkChargeAction, style: "primary" }],
-      [{ text: card.statisticsButton, url: statistics.href }],
-    ] },
+    chat_id: groupId,
+    text: `*${card.title}*`,
+    parse_mode: "MarkdownV2",
+    disable_notification: true,
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: card.chargeButton, callback_data: card.checkChargeAction, style: "primary" }],
+        [{ text: card.statisticsButton, url: statistics.href }],
+      ],
+    },
   });
   console.log(`Card sent as message ${message_id}. Pin it in the group.`);
 }
 
-if (import.meta.main) await main(async () => {
-  const action = { webhook: registerWebhook, card: postCard }[process.argv[2] ?? ""];
-  if (!action) throw new Error("Usage: node scripts/telegram.ts webhook|card");
-  const { telegram } = readProduction();
-  if (!telegram) throw new Error("Set TELEGRAM_BUILDING_BOT_TOKEN and TELEGRAM_BUILDING_WEBHOOK_SECRET.");
-  await action(telegram);
-});
+if (import.meta.main)
+  await main(async () => {
+    const action = { webhook: registerWebhook, card: postCard }[process.argv[2] ?? ""];
+    if (!action) throw new Error("Usage: node scripts/telegram.ts webhook|card");
+    const { telegram } = readProduction();
+    if (!telegram) throw new Error("Set TELEGRAM_BUILDING_BOT_TOKEN and TELEGRAM_BUILDING_WEBHOOK_SECRET.");
+    await action(telegram);
+  });

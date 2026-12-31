@@ -8,7 +8,14 @@ import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
 import { dayTotals, type DayEnergy } from "../../deye/history";
 import { latestReports, type DeviceReport } from "../../deye/inverter";
-import { ALARM_RANGE_S, stationAlarms, stationDevices, stationLatest, type DeviceIdentity, type StationLatest } from "../../deye/station";
+import {
+  ALARM_RANGE_S,
+  stationAlarms,
+  stationDevices,
+  stationLatest,
+  type DeviceIdentity,
+  type StationLatest,
+} from "../../deye/station";
 import { errorText } from "../../errorText";
 import { deviceChannels } from "../device/channels";
 import { buildSnapshot, monitoredDevices } from "../device/snapshot";
@@ -16,11 +23,13 @@ import type { Sql } from "../storage/sql";
 import { inverterSuffices } from "./observation";
 
 /** How long a stored copy is good for. */
-const DEVICES_FOR_S = HOUR_S, ALARMS_FOR_S = 5 * 60, ENERGY_FOR_S = 5 * 60;
+const DEVICES_FOR_S = HOUR_S,
+  ALARMS_FOR_S = 5 * 60,
+  ENERGY_FOR_S = 5 * 60;
 /** Inverter history (every measure point) is stored this often. */
 const TREND_EVERY_S = 15 * 60;
 
-export interface FetchContext {
+interface FetchContext {
   deye: Deye;
   sql: Sql;
   now: number;
@@ -40,12 +49,16 @@ export interface Fetched {
 }
 
 interface Kept {
-  last_trend_at: number | null; inventory: string | null; inventory_at: number | null;
-  alarms: string | null; alarms_at: number | null; energy_at: number | null;
+  last_trend_at: number | null;
+  inventory: string | null;
+  inventory_at: number | null;
+  alarms: string | null;
+  alarms_at: number | null;
+  energy_at: number | null;
 }
 
 const due = (at: number | null, every: number, now: number) => at == null || now - at >= every;
-const parse = <T>(json: string | null): T | null => (json ? JSON.parse(json) as T : null);
+const parse = <T>(json: string | null): T | null => (json ? (JSON.parse(json) as T) : null);
 
 export async function fetchReading(ctx: FetchContext): Promise<Fetched> {
   const kept = ctx.sql.one<Kept>("SELECT * FROM health")!;
@@ -61,21 +74,28 @@ async function fetchSources(ctx: FetchContext, kept: Kept): Promise<Omit<Fetched
     return { device: null, trendReports: [] };
   });
   if (inverterSuffices(device, ctx.now)) return { device, trendReports, station: null, error: null };
-  const station = await stationLatest(ctx.deye).catch((e: unknown) => { error = e; return null; });
+  const station = await stationLatest(ctx.deye).catch((e: unknown) => {
+    error = e;
+    return null;
+  });
   return { device, trendReports, station, error };
 }
 
 async function fetchInverter(ctx: FetchContext, kept: Kept): Promise<Pick<Fetched, "device" | "trendReports">> {
   const { deye, sql, now, nominal } = ctx;
-  const monitored = monitoredDevices(await devices(ctx, kept)), primary = monitored.at(0);
+  const monitored = monitoredDevices(await devices(ctx, kept)),
+    primary = monitored.at(0);
   if (!primary) return { device: null, trendReports: [] };
   // A minute early: a report a few seconds late must not cost the whole next quarter.
   const trendDue = due(kept.last_trend_at, TREND_EVERY_S - 60, now);
-  const reports = (await latestReports(deye, trendDue ? monitored.map(({ sn }) => sn) : [primary.sn]))
-    .filter(({ at, points }) => isObservationTime(at, now) && points.length);
+  const reports = (await latestReports(deye, trendDue ? monitored.map(({ sn }) => sn) : [primary.sn])).filter(
+    ({ at, points }) => isObservationTime(at, now) && points.length,
+  );
   const report = reports.find(({ sn }) => sn === primary.sn);
   return {
-    device: report ? buildSnapshot(primary, report, await alarms(ctx, kept), deviceChannels(sql, primary.sn), now, nominal) : null,
+    device: report
+      ? buildSnapshot(primary, report, await alarms(ctx, kept), deviceChannels(sql, primary.sn), now, nominal)
+      : null,
     trendReports: trendDue ? reports : [],
   };
 }
@@ -83,7 +103,14 @@ async function fetchInverter(ctx: FetchContext, kept: Kept): Promise<Pick<Fetche
 async function devices({ deye, sql, now }: FetchContext, kept: Kept): Promise<DeviceIdentity[]> {
   const stored = parse<DeviceIdentity[]>(kept.inventory);
   if (stored && !due(kept.inventory_at, DEVICES_FOR_S, now)) return stored;
-  const fresh = await stationDevices(deye);
+  let fresh: DeviceIdentity[];
+  try {
+    fresh = await stationDevices(deye);
+  } catch (error) {
+    if (!stored?.length) throw error;
+    console.warn("Using the previous inventory", errorText(error));
+    return stored;
+  }
   sql.run("UPDATE health SET inventory = ?, inventory_at = ?", JSON.stringify(fresh), now);
   return fresh;
 }
@@ -96,13 +123,16 @@ async function alarms({ deye, sql, now }: FetchContext, kept: Kept): Promise<Dey
     const fresh = await stationAlarms(deye, now - ALARM_RANGE_S, now);
     sql.run("UPDATE health SET alarms = ?, alarms_at = ?", JSON.stringify(fresh), now);
     return fresh;
-  } catch { return stored; }
+  } catch {
+    return stored;
+  }
 }
 
 /** Today's totals; a failed read also waits for its next turn. */
 async function fetchEnergy({ deye, sql, now, zone }: FetchContext, kept: Kept): Promise<DayEnergy | null> {
   if (!due(kept.energy_at, ENERGY_FOR_S, now)) return null;
   const energy = await dayTotals(deye, dayAt(now, zone)).catch(() => null);
-  sql.run("UPDATE health SET energy_at = ?", now);
+  // Throttle empty answers here. Successful totals and their timestamp commit together.
+  if (!energy) sql.run("UPDATE health SET energy_at = ?", now);
   return energy;
 }

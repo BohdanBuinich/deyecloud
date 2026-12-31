@@ -1,17 +1,20 @@
-import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { dayAt } from "../../../shared/siteTime";
 import { BUILD_HEADER } from "../../../shared/build";
-import { call, PIN, signIn, stationStub } from "../../../../test/support/worker";
-import type { Station } from "../Station";
-import type { Sql } from "../storage/sql";
+import { call, PIN, signIn, stationStub, withStationSql } from "../../../../test/support/worker";
 
 const login = (pin: string, address: string) =>
-  call("/api/login", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": address }, body: JSON.stringify({ pin }) });
+  call("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": address },
+    body: JSON.stringify({ pin }),
+  });
 
 describe("public API", () => {
   it("answers status with the part of today the page lacks", async () => {
-    const date = dayAt(Date.now() / 1000, "Europe/Kyiv"), after = Math.floor(Date.now() / 1000);
+    const date = dayAt(Date.now() / 1000, "Europe/Kyiv"),
+      after = Math.floor(Date.now() / 1000);
     const res = await call(`/api/status?date=${date}&after=${after}`);
     expect(res.headers.get(BUILD_HEADER)).toBe("test");
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -53,7 +56,9 @@ describe("operator session", () => {
   it("refuses a changed or foreign cookie", async () => {
     const cookie = await signIn();
     const status = (value: string) => call("/api/settings", { headers: { Cookie: value } }).then((r) => r.status);
-    expect(await status(cookie.replace(/=(\d+)\.(\d+)/, (_, epoch, issued) => `=${epoch}.${Number(issued) + 1}`))).toBe(401);
+    expect(await status(cookie.replace(/=(\d+)\.(\d+)/, (_, epoch, issued) => `=${epoch}.${Number(issued) + 1}`))).toBe(
+      401,
+    );
     expect(await status("deye_auth=0.1")).toBe(401);
   });
 
@@ -71,18 +76,32 @@ describe("operator session", () => {
 
   it("has the battery analysed anew when its capacity changes, and only then", async () => {
     const headers = { Cookie: await signIn(), "Content-Type": "application/json" };
-    const due = () => runInDurableObject(stationStub(), (s: Station) => {
-      const { sql } = s as unknown as { sql: Sql };
-      const next = sql.one<{ next_run: number }>("SELECT next_run FROM jobs WHERE name = 'battery'")!.next_run;
-      sql.run("UPDATE jobs SET next_run = 5000 WHERE name = 'battery'");
-      return next;
-    });
-    await runInDurableObject(stationStub(), (s: Station) => (s as unknown as { sql: Sql }).sql.run("INSERT OR REPLACE INTO jobs (name, next_run) VALUES ('battery', 5000)"));
-    const save = (capKwh: number | null, lowSoc: number) => call("/api/settings", { method: "POST", headers, body: JSON.stringify({ capKwh, lowSoc, cutoffSoc: null, rate: null }) });
+    const due = () =>
+      withStationSql((sql) => {
+        const next = sql.one<{ next_run: number }>("SELECT next_run FROM jobs WHERE name = 'battery'")!.next_run;
+        sql.run("UPDATE jobs SET next_run = 5000 WHERE name = 'battery'");
+        return next;
+      });
+    await withStationSql((sql) => sql.run("INSERT OR REPLACE INTO jobs (name, next_run) VALUES ('battery', 5000)"));
+    const save = (capKwh: number | null, lowSoc: number) =>
+      call("/api/settings", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ capKwh, lowSoc, cutoffSoc: null, rate: null }),
+      });
     await save(50, 20);
     expect(await due()).toBe(0);
     await save(50, 25);
     expect(await due()).toBe(5000);
+    await save(null, 20);
+    expect(await due()).toBe(0);
+    const restored = await call("/api/_import?table=settings", {
+      method: "POST",
+      headers: { Cookie: headers.Cookie, "Content-Type": "application/x-ndjson" },
+      body: JSON.stringify({ cap_kwh: 50, low_soc: 25 }),
+    });
+    expect(restored.status).toBe(200);
+    expect(await due()).toBe(0);
     await save(null, 20);
   });
 
@@ -91,7 +110,13 @@ describe("operator session", () => {
     const send = (body: string) => call("/api/_import?table=daily", { method: "POST", headers: { Cookie }, body });
     expect(await (await send('{"day":"2026-01-05","use":30}\n')).json()).toEqual({ inserted: 1 });
     const out = await call("/api/_export?table=daily", { headers: { Cookie } });
-    expect((await out.text()).split("\n").filter(Boolean).map((l) => JSON.parse(l))).toContainEqual(expect.objectContaining({ day: "2026-01-05", use: 30 }));
+    expect(
+      new TextDecoder()
+        .decode(await out.arrayBuffer())
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l)),
+    ).toContainEqual(expect.objectContaining({ day: "2026-01-05", use: 30 }));
     const wrong = await send('{"day":"2026-02-30"}');
     expect(wrong.status).toBe(400);
     expect(await wrong.json()).toEqual({ error: expect.stringContaining("0.day") });
@@ -100,7 +125,10 @@ describe("operator session", () => {
 
   it("asks for inverter history only by a real serial", async () => {
     const cookie = await signIn();
-    const history = (sn: string) => call(`/api/device/history?sn=${encodeURIComponent(sn)}&days=7&keys=BatteryVoltage`, { headers: { Cookie: cookie } }).then((r) => r.status);
+    const history = (sn: string) =>
+      call(`/api/device/history?sn=${encodeURIComponent(sn)}&days=7&keys=BatteryVoltage`, {
+        headers: { Cookie: cookie },
+      }).then((r) => r.status);
     expect(await history("MOCK000001")).toBe(200);
     expect(await history("../../x")).toBe(400);
     expect(await history("A".repeat(65))).toBe(400);
@@ -122,7 +150,12 @@ describe("operator session", () => {
 
 describe("Telegram webhook", () => {
   it("is checked for its secret by the Worker", async () => {
-    const hook = (secret?: string) => call("/api/telegram/building", { method: "POST", body: "{}", headers: secret ? { "X-Telegram-Bot-Api-Secret-Token": secret } : {} });
+    const hook = (secret?: string) =>
+      call("/api/telegram/building", {
+        method: "POST",
+        body: "{}",
+        headers: secret ? { "X-Telegram-Bot-Api-Secret-Token": secret } : {},
+      });
     expect((await hook()).status).toBe(404);
     expect((await hook("wrong")).status).toBe(404);
     expect((await hook("hook-secret")).status).toBe(200);
@@ -133,8 +166,8 @@ describe("monitoring", () => {
   it("answers ping 200 while collection works and 503 with the kinds when it stopped", async () => {
     await runDurableObjectAlarm(stationStub());
     expect(await (await call("/api/ping")).json()).toEqual({ ok: true, problems: [] });
-    await runInDurableObject(stationStub(), (s: Station) => {
-      const sql = (s as unknown as { sql: Sql }).sql, t = Math.floor(Date.now() / 1000);
+    await withStationSql((sql) => {
+      const t = Math.floor(Date.now() / 1000);
       sql.run("UPDATE station SET created_at = ?", t - 86_400);
       sql.run("UPDATE health SET last_poll_ok = ?, last_error = 'Deye HTTP 502', last_error_at = ?", t - 900, t - 600);
     });
@@ -145,7 +178,7 @@ describe("monitoring", () => {
 
   it("tells the operator the problems, collection times and jobs", async () => {
     const cookie = await signIn();
-    await runInDurableObject(stationStub(), (s: Station) => (s as unknown as { sql: Sql }).sql.run("DELETE FROM reading")); // a new one is due
+    await withStationSql((sql) => sql.run("DELETE FROM reading")); // a new one is due
     await runDurableObjectAlarm(stationStub());
     const res = await call("/api/_health", { headers: { Cookie: cookie } });
     expect(await res.json()).toMatchObject({ ok: true, problems: [], lastError: null, jobs: expect.any(Array) });

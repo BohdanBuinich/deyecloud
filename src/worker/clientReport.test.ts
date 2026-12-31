@@ -5,26 +5,62 @@ const post = (body: string, headers: Record<string, string> = { "Content-Type": 
   new Request("https://monitor.test/api/_client", { method: "POST", body, headers });
 
 async function run(req: Request, allowed = true) {
-  const lines: string[] = [], keys: string[] = [];
-  const limiter = { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: allowed }; } };
+  const lines: string[] = [],
+    keys: string[] = [];
+  const limiter = {
+    limit: async ({ key }: { key: string }) => {
+      keys.push(key);
+      return { success: allowed };
+    },
+  };
   const res = await clientReport(req, { limiter, log: (l) => lines.push(l) });
   return { status: res.status, logged: lines.map((l) => JSON.parse(l)), keys };
 }
 
 describe("client reports", () => {
   it("logs the build and well-formed events, and answers 204", async () => {
-    const out = await run(post(JSON.stringify({ build: "b1", events: [{ k: "first", t: 812, via: "ws", cached: true }, { k: "ws", t: 9000, code: 1006, n: 2 }] })));
-    expect({ status: out.status, logged: out.logged }).toEqual({ status: 204, logged: [{ client: { build: "b1", events: [{ k: "first", t: 812, via: "ws", cached: true }, { k: "ws", t: 9000, code: 1006, n: 2 }] } }] });
+    const out = await run(
+      post(
+        JSON.stringify({
+          build: "b1",
+          events: [
+            { k: "first", t: 812, via: "ws", cached: true },
+            { k: "ws", t: 9000, code: 1006, n: 2 },
+          ],
+        }),
+      ),
+    );
+    expect({ status: out.status, logged: out.logged }).toEqual({
+      status: 204,
+      logged: [
+        {
+          client: {
+            build: "b1",
+            events: [
+              { k: "first", t: 812, via: "ws", cached: true },
+              { k: "ws", t: 9000, code: 1006, n: 2 },
+            ],
+          },
+        },
+      ],
+    });
   });
 
   it("drops fields that are not short scalars and events without a short name", async () => {
     const long = "x".repeat(500);
-    const out = await run(post(JSON.stringify({ build: "b1", events: [
-      { k: "error", t: 1, msg: long, nested: { a: 1 }, list: [1], ok: null },
-      { k: "a-name-that-is-far-too-long-to-be-real", t: 2 },
-      { t: 3 },
-      "junk",
-    ] })));
+    const out = await run(
+      post(
+        JSON.stringify({
+          build: "b1",
+          events: [
+            { k: "error", t: 1, msg: long, nested: { a: 1 }, list: [1], ok: null },
+            { k: "a-name-that-is-far-too-long-to-be-real", t: 2 },
+            { t: 3 },
+            "junk",
+          ],
+        }),
+      ),
+    );
     expect(out.logged[0].client.events).toEqual([{ k: "error", t: 1, msg: "x".repeat(120) }]);
   });
 
@@ -43,7 +79,10 @@ describe("client reports", () => {
   });
 
   it("refuses a client over its limit before reading the body, and logs nothing", async () => {
-    const out = await run(post(JSON.stringify({ build: "b1", events: [{ k: "ws", t: 1 }] }), { "CF-Connecting-IP": "192.0.2.7" }), false);
+    const out = await run(
+      post(JSON.stringify({ build: "b1", events: [{ k: "ws", t: 1 }] }), { "CF-Connecting-IP": "192.0.2.7" }),
+      false,
+    );
     expect(out).toEqual({ status: 429, logged: [], keys: ["192.0.2.7"] });
   });
 
