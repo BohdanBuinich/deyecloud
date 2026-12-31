@@ -59,7 +59,8 @@
   --icon-xl: 28px;
   --icon-2xl: 36px;
   --tap: 44px; /* smallest touch target */
-  --card-pad: var(--s-5); /* density; layout.css raises it on wide screens */
+  --screen-gap: var(--s-3); /* density: layout.css raises these on wide screens */
+  --card-pad: var(--s-5);
   --card-title: var(--text-base);
 
   /* Colour: surfaces and ink */

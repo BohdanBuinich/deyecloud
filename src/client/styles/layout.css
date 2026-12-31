@@ -187,7 +187,7 @@
   min-inline-size: 0;
   display: grid;
   align-content: start;
-  gap: var(--s-3);
+  gap: var(--screen-gap);
   padding: var(--s-1) var(--pad) var(--s-6);
   animation: screen-in var(--t-base) var(--ease);
 }
@@ -222,7 +222,7 @@
 .section-body {
   display: grid;
   align-content: start;
-  gap: var(--s-3);
+  gap: var(--screen-gap);
 }
 .section-body {
   animation: screen-in var(--t-base) var(--ease);
@@ -233,6 +233,7 @@
   .app {
     --pad: var(--s-6);
     --tabbar-h: 0px;
+    --screen-gap: var(--s-4);
     --card-pad: var(--s-6);
     --card-title: var(--text-lg);
     max-inline-size: var(--page-max);
@@ -301,7 +302,6 @@
   }
   .nav-badge {
     inset-inline-end: -4px;
-    box-shadow: 0 0 0 2px var(--surface);
   }
   .nav-badge[data-kind="lock"] {
     inset-inline-end: -3px;
@@ -322,16 +322,7 @@
     inline-size: 100%;
     max-inline-size: 760px;
     margin-inline: auto;
-    gap: var(--s-4);
     padding-block: var(--s-2) var(--s-10);
-  }
-  .layout-now,
-  .layout-now > .col,
-  .layout-history,
-  .history-content,
-  .layout-inverter,
-  .section-body {
-    gap: var(--s-4);
   }
 }
 

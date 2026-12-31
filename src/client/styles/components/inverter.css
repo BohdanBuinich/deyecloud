@@ -97,10 +97,6 @@
   background: var(--surface);
   color: var(--tone);
 }
-.alert-icon .i,
-.log-icon .i {
-  --icon: var(--icon-md);
-}
 .alert-text {
   flex: 1;
   min-inline-size: 0;

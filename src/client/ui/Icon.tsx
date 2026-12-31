@@ -221,7 +221,7 @@ export function SvgBattery({ charge, ...place }: Place & { charge: number }) {
   return (
     <Placed {...place}>
       {BATTERY}
-      <rect className="battery-level" x="8.8" y={7.6 + FULL - height} width="6.4" height={height} rx="1" />
+      <rect className="battery-fill" x="8.8" y={7.6 + FULL - height} width="6.4" height={height} rx="1" />
     </Placed>
   );
 }

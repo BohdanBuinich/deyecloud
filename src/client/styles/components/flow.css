@@ -55,7 +55,7 @@
 .node[data-on="true"] .i {
   color: var(--tone);
 }
-.battery-level {
+.battery-fill {
   fill: currentColor;
   stroke: none;
 }
