@@ -5,6 +5,7 @@ import { startMockDeye } from "./mock/server.ts";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
 import { LOGO } from "./src/shared/logo.ts";
+import { BAR_COLOUR, STORAGE_KEYS, viewport } from "./src/shared/page.ts";
 import { buildId } from "./tools/buildId.ts";
 import { contentSecurityPolicyHeaders } from "./tools/csp.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
@@ -61,6 +62,10 @@ export default defineConfig(({ mode }) => {
               LOGO_HOUSE: LOGO.house,
               LOGO_BOLT: LOGO.bolt,
               LOGO_GROUND: LOGO.ground,
+              THEME_KEY: STORAGE_KEYS.theme,
+              VIEWPORT: viewport(false),
+              BAR_LIGHT: BAR_COLOUR.light,
+              BAR_DARK: BAR_COLOUR.dark,
             }).reduce((page, [key, text]) => page.replaceAll(`%${key}%`, text), html),
         },
       },
@@ -81,8 +86,8 @@ export default defineConfig(({ mode }) => {
           scope: "/",
           display: "standalone",
           orientation: "portrait",
-          background_color: "#f3f1ec",
-          theme_color: "#f3f1ec",
+          background_color: BAR_COLOUR.light,
+          theme_color: BAR_COLOUR.light,
           icons: [
             { src: "/pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
             { src: "/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

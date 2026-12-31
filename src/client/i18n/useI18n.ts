@@ -6,13 +6,13 @@ import { IntlMessageFormat, type PrimitiveType } from "intl-messageformat";
 import compiled from "virtual:messages";
 import { device } from "../app/storage";
 import { APP_LOCALE, localeSettings, selectLocale, type AppLocale } from "../../shared/locales/config";
+import { STORAGE_KEYS } from "../../shared/page";
 import { formatFor } from "../domain/format";
 import type { MessageId } from "./catalog";
 
-const STORAGE_KEY = "deye_language";
 export type MessageValues = Record<string, PrimitiveType>;
 
-const locale = signal<AppLocale>(selectLocale(device.get(STORAGE_KEY) ?? APP_LOCALE));
+const locale = signal<AppLocale>(selectLocale(device.get(STORAGE_KEYS.language) ?? APP_LOCALE));
 const setLocale = (next: AppLocale) => {
   locale.value = next;
 };
@@ -20,7 +20,7 @@ const setLocale = (next: AppLocale) => {
 if (typeof document !== "undefined") {
   effect(() => {
     document.documentElement.lang = locale.value;
-    device.set(STORAGE_KEY, locale.value);
+    device.set(STORAGE_KEYS.language, locale.value);
   });
 }
 

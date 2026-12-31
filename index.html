@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <!-- No zoom unless this device allows it (src/client/state/appearance.ts). -->
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
-    <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
+    <meta name="viewport" content="%VIEWPORT%" />
+    <meta name="theme-color" content="%BAR_LIGHT%" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="%BAR_DARK%" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -17,7 +17,7 @@
     <title>%APP_NAME%</title>
     <script>
       /* The saved theme, before anything is drawn. */
-      try { var t = localStorage.getItem("deye_theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+      try { var t = localStorage.getItem("%THEME_KEY%"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
     </script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

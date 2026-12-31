@@ -209,6 +209,11 @@ src/
 │   ├── charts/ ui/ hooks/ styles/
 │   └── i18n/           Ukrainian and English texts
 ├── shared/             rules and types both sides use
+│   ├── api.ts          every endpoint and header
+│   ├── measures.ts     Deye's names for the inverter's points
+│   ├── page.ts         storage keys and colours index.html starts with
+│   ├── contract/       what the page and the station exchange
+│   └── locales/        texts both sides use
 └── sw.ts               the service worker
 mock/                   a mock Deye for development and tests
 scripts/                deploy, backup, Telegram setup, icons

@@ -4,14 +4,17 @@
    that does not validate is dropped. */
 import * as v from "valibot";
 import { applyPatch, dayPatch, DayPatch, Status } from "../../shared/contract";
+import { STORAGE_KEYS } from "../../shared/page";
 import type { Store } from "../app/storage";
 import { dayOf } from "../domain/format";
 import type { ServerClock } from "./clock";
 import type { Saved } from "./link";
 
-const KEY = "deye:station";
+const KEY = STORAGE_KEYS.station;
+/** Raised when the stored shape changes: data of another version is dropped. */
+const VERSION = 4;
 const Stored = v.object({
-  v: v.literal(4),
+  v: v.literal(VERSION),
   clockOffset: v.pipe(v.number(), v.finite()),
   status: Status,
   day: v.nullable(DayPatch),
@@ -43,7 +46,7 @@ export const save = (store: Store, clock: ServerClock, { status, day }: Saved): 
   store.set(
     KEY,
     JSON.stringify({
-      v: 4,
+      v: VERSION,
       clockOffset: clock.offset.peek(),
       status,
       day: day && dayPatch(day, null),
