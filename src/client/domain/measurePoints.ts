@@ -1,8 +1,8 @@
 /* Every measure point under a readable name, in groups, for the operator's full list. */
-import { deviceCatalog, deviceUnits, type DeviceLabel } from "../i18n/device";
-import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 import type { DeviceData } from "../../shared/contract";
+import { APP_LOCALE } from "../../shared/locales/config";
 import { channelOf } from "../../shared/measures";
+import { deviceCatalog, deviceUnits, type DeviceLabel } from "../i18n/device";
 
 export interface DGroup {
   id: string;
@@ -10,21 +10,8 @@ export interface DGroup {
   items: DeviceData[];
 }
 
-/** A point without a label here is shown under its Deye key. */
 const LABEL: Partial<Record<string, DeviceLabel>> = {
   RatedPower: "ratedPower",
-  DCVoltagePV1: "pv1Voltage",
-  DCVoltagePV2: "pv2Voltage",
-  DCVoltagePV3: "pv3Voltage",
-  DCVoltagePV4: "pv4Voltage",
-  DCCurrentPV1: "pv1Current",
-  DCCurrentPV2: "pv2Current",
-  DCCurrentPV3: "pv3Current",
-  DCCurrentPV4: "pv4Current",
-  DCPowerPV1: "pv1Power",
-  DCPowerPV2: "pv2Power",
-  DCPowerPV3: "pv3Power",
-  DCPowerPV4: "pv4Power",
   TotalSolarPower: "solarPower",
   ACVoltageRUA: "acL1Voltage",
   ACVoltageSVB: "acL2Voltage",
@@ -33,24 +20,9 @@ const LABEL: Partial<Record<string, DeviceLabel>> = {
   ACCurrentSVB: "acL2Current",
   ACCurrentTWC: "acL3Current",
   ACOutputFrequencyR: "acFrequency",
-  InverterOutputPowerL1: "l1Output",
-  InverterOutputPowerL2: "l2Output",
-  InverterOutputPowerL3: "l3Output",
   TotalInverterOutputPower: "totalOutput",
   TotalActiveProduction: "totalProduction",
   DailyActiveProduction: "dailyProduction",
-  GridVoltageL1: "gridL1Voltage",
-  GridVoltageL2: "gridL2Voltage",
-  GridVoltageL3: "gridL3Voltage",
-  GridCurrentL1: "gridL1Current",
-  GridCurrentL2: "gridL2Current",
-  GridCurrentL3: "gridL3Current",
-  GridPowerL1: "gridL1Power",
-  GridPowerL2: "gridL2Power",
-  GridPowerL3: "gridL3Power",
-  ExternalCT1Power: "ct1",
-  ExternalCT2Power: "ct2",
-  ExternalCT3Power: "ct3",
   TotalExternalCTPower: "totalCT",
   GridFrequency: "gridFrequency",
   TotalGridPower: "totalGridPower",
@@ -58,20 +30,11 @@ const LABEL: Partial<Record<string, DeviceLabel>> = {
   DailyEnergyPurchased: "dailyImport",
   TotalEnergyBuy: "totalImport",
   TotalEnergySell: "totalExport",
-  LoadVoltageL1: "loadL1Voltage",
-  LoadVoltageL2: "loadL2Voltage",
-  LoadVoltageL3: "loadL3Voltage",
-  LoadPowerL1: "loadL1Power",
-  LoadPowerL2: "loadL2Power",
-  LoadPowerL3: "loadL3Power",
   TotalConsumptionPower: "totalLoadPower",
   TotalConsumptionApparentPower: "apparentPower",
   DailyConsumption: "dailyUse",
   TotalConsumption: "totalUse",
   LoadFrequency: "loadFrequency",
-  LoadPhasePowerA: "phaseAPower",
-  LoadPhasePowerB: "phaseBPower",
-  LoadPhasePowerC: "phaseCPower",
   BatteryVoltage: "batteryVoltage",
   BatteryPower: "batteryPower",
   SOC: "charge",
@@ -89,12 +52,6 @@ const LABEL: Partial<Record<string, DeviceLabel>> = {
   BMSDisChargeVoltage: "bmsDischargeVoltage",
   "Temperature- Battery": "batteryTemperature",
   "AC Temperature": "inverterTemperature",
-  GenPowerL1: "generatorL1Power",
-  GenPowerL2: "generatorL2Power",
-  GenPowerL3: "generatorL3Power",
-  GenVoltageL1: "generatorL1Voltage",
-  GenVoltageL2: "generatorL2Voltage",
-  GenVoltageL3: "generatorL3Voltage",
   GeneratorActivePower: "generatorPower",
   TotalGeneratorPower: "totalGeneratorPower",
   TotalGeneratorProduction: "totalGeneratorProduction",
@@ -111,9 +68,22 @@ const GROUPS: { id: string; title: DeviceLabel; test: RegExp }[] = [
   { id: "other", title: "other", test: /.*/ },
 ];
 
-/** Points numbered by battery channel, labelled by the number in the key, so a model with a
- *  third channel needs no change. A channel is a DC input, which can feed several packs. */
-const INDEXED: [RegExp, DeviceLabel][] = [
+/** Points that come in several, named by the number or letter in the key. A battery channel is
+ *  a DC input, which can feed several packs; a model with a third one needs no change. */
+const NUMBERED: [RegExp, DeviceLabel][] = [
+  [/^DCVoltagePV([1-4])$/, "pvVoltage"],
+  [/^DCCurrentPV([1-4])$/, "pvCurrent"],
+  [/^DCPowerPV([1-4])$/, "pvPower"],
+  [/^InverterOutputPowerL([1-3])$/, "phaseOutput"],
+  [/^GridVoltageL([1-3])$/, "gridVoltage"],
+  [/^GridCurrentL([1-3])$/, "gridCurrent"],
+  [/^GridPowerL([1-3])$/, "gridPower"],
+  [/^ExternalCT([1-3])Power$/, "ct"],
+  [/^LoadVoltageL([1-3])$/, "loadVoltage"],
+  [/^LoadPowerL([1-3])$/, "loadPower"],
+  [/^LoadPhasePower([ABC])$/, "phaseLoad"],
+  [/^GenPowerL([1-3])$/, "generatorPhasePower"],
+  [/^GenVoltageL([1-3])$/, "generatorPhaseVoltage"],
   [/^BatteryCurrent(\d+)$/, "channelCurrent"],
   [/^BatteryVoltage(\d+)$/, "channelVoltage"],
   [/^BatteryPower(\d+)$/, "channelPower"],
@@ -121,12 +91,15 @@ const INDEXED: [RegExp, DeviceLabel][] = [
   [/^BatteryTemperature(\d+)$/, "channelTemperature"],
 ];
 
-function dynLabel(key: string, locale: AppLocale): string | undefined {
-  for (const [re, prefix] of INDEXED) {
-    const m = key.match(re);
-    if (m) return deviceCatalog[locale][prefix] + m[1];
+/** A point's name; one without a name here is shown under its Deye key. */
+function nameOf(key: string, copy: Record<DeviceLabel, string>): string {
+  const label = Object.hasOwn(LABEL, key) ? LABEL[key] : undefined;
+  if (label) return copy[label];
+  for (const [pattern, numbered] of NUMBERED) {
+    const number = pattern.exec(key)?.[1];
+    if (number) return copy[numbered].replace("#", number);
   }
-  return undefined;
+  return key;
 }
 
 /** The battery channels this inverter reports, sorted. */
@@ -138,9 +111,8 @@ export function groupDevice(dataList: DeviceData[], locale = APP_LOCALE): DGroup
   const copy = deviceCatalog[locale];
   const groups: DGroup[] = GROUPS.map((g) => ({ id: g.id, title: copy[g.title], items: [] }));
   for (const d of dataList) {
-    const label = Object.hasOwn(LABEL, d.key) ? LABEL[d.key] : undefined;
     const unit = d.unit && Object.hasOwn(deviceUnits[locale], d.unit) ? deviceUnits[locale][d.unit] : d.unit;
-    const item: DeviceData = { ...d, key: label ? copy[label] : (dynLabel(d.key, locale) ?? d.key), unit };
+    const item: DeviceData = { ...d, key: nameOf(d.key, copy), unit };
     const g = GROUPS.find((x) => x.test.test(d.key))!;
     groups.find((x) => x.id === g.id)!.items.push(item);
   }
