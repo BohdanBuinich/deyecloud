@@ -97,7 +97,7 @@ Everything is in the station's own SQLite database, defined in [`schema.ts`](src
 | Current state | `reading`, `device`, `live_status`, `health`, `alert_state` | Latest only |
 | Settings, sign-in and work in progress | `settings`, `auth`, `pin_failures`, `deye_auth`, `deye_pauses`, `jobs` | While needed |
 
-The station can serve requests while it waits for Deye. Related writes run together in synchronous transactions. Startup checks the schema version, station ID and time zone inside the migration transaction. A mismatch rolls back the upgrade.
+The station can serve requests while it waits for Deye. Related writes run together in synchronous transactions. Startup checks the schema version, station ID and time zone in one transaction. On a mismatch the station refuses to start and its storage stays as it is.
 
 [Backup and restore](DEPLOY.md#backups) use the table list in [the shared contract](src/shared/contract/backup.ts). The [transfer module](src/worker/station/history/transfer.ts) defines how each table is validated and merged.
 

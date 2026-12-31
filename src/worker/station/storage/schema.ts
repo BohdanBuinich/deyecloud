@@ -1,24 +1,11 @@
-/* The station's tables. New storage is created with SCHEMA. UPGRADES supports existing stations
-   starting at version 7.
+/* The station's tables. New storage is created with SCHEMA; storage of another version is refused
+   and left as it is, so a change of SCHEMA needs a step that upgrades what is stored.
    `schema_version` holds the version, as Durable Object storage refuses PRAGMA user_version. */
 import type { Sql } from "./sql";
 
 const one = "id INTEGER PRIMARY KEY CHECK (id = 1)";
 
-const LIVE_STATUS = `${one}, build TEXT NOT NULL, status TEXT NOT NULL`;
-
 export const VERSION = 9;
-
-/** What brings storage to each version from the one before. */
-const UPGRADES: Record<number, string> = {
-  8: "ALTER TABLE deye_auth DROP COLUMN relay_until",
-  // The kept status names its build. The battery job keeps more than the wear, and is due at
-  // once. The charge the inverter shuts down at is kept by the `cutoff` job.
-  9: `ALTER TABLE device DROP COLUMN mid_v; ALTER TABLE device DROP COLUMN config; ALTER TABLE device DROP COLUMN config_at;
-    DROP TABLE live_status; CREATE TABLE live_status (${LIVE_STATUS});
-    DELETE FROM jobs WHERE name = 'batteryConfig';
-    UPDATE jobs SET next_run = 0, state = json_object('health', json(state), 'margin', NULL, 'chargeTimes', json('{}')) WHERE name = 'battery'`,
-};
 
 const SCHEMA = `
   CREATE TABLE station (${one}, station_id TEXT NOT NULL, zone TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -43,7 +30,7 @@ const SCHEMA = `
     grid_power REAL, grid_v REAL);
 
   -- The status pages are shown, rebuilt after every collection and by every new build; a connecting page reads this row.
-  CREATE TABLE live_status (${LIVE_STATUS});
+  CREATE TABLE live_status (${one}, build TEXT NOT NULL, status TEXT NOT NULL);
 
   CREATE TABLE health (${one}, last_poll_ok INTEGER, last_error TEXT, last_error_at INTEGER, frozen_since INTEGER,
     last_trend_at INTEGER, inventory TEXT, inventory_at INTEGER, alarms TEXT, alarms_at INTEGER,
@@ -85,18 +72,11 @@ export function migrate(sql: Sql, station: StationIdentity, now: number): void {
   sql.tx(() => {
     sql.exec(`CREATE TABLE IF NOT EXISTS schema_version (${one}, version INTEGER NOT NULL)`);
     const stored = sql.one<{ version: number }>("SELECT version FROM schema_version")?.version;
-    if (stored != null && stored > VERSION)
-      throw new Error(`Station storage version ${stored} is newer than supported version ${VERSION}`);
-    if (stored == null) sql.exec(SCHEMA);
-    for (let version = (stored ?? VERSION) + 1; version <= VERSION; version++) {
-      if (!UPGRADES[version]) throw new Error(`Station storage of version ${stored} is too old to upgrade`);
-      sql.exec(UPGRADES[version]);
-    }
-    if (stored == null || stored < VERSION) {
-      sql.run(
-        "INSERT INTO schema_version (id, version) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET version = excluded.version",
-        VERSION,
-      );
+    if (stored == null) {
+      sql.exec(SCHEMA);
+      sql.run("INSERT INTO schema_version (id, version) VALUES (1, ?)", VERSION);
+    } else if (stored !== VERSION) {
+      throw new Error(`Station storage is of version ${stored}, and this build needs version ${VERSION}`);
     }
     sql.run(
       "INSERT INTO station (id, station_id, zone, created_at) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
