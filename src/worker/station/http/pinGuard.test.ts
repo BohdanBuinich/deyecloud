@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { NOW } from "../../../../test/support/readings";
 import { station } from "../../../../test/support/sql";
 import { clearFailures, FORGET_AFTER_S, GLOBAL_FAILS, holdFor, recordFailure, waitFor } from "./pinGuard";
-import { NOW } from "../../../../test/support/readings";
 
 describe("PIN guard", () => {
   it("lets three wrong PINs pass, then waits 5 s doubling to 15 minutes", () => {

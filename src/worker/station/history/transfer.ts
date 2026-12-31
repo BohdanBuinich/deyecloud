@@ -2,15 +2,15 @@
    names the rows it takes, how they are read and what a restored row does to a stored one. */
 import * as v from "valibot";
 import { DayDate, Settings } from "../../../shared/contract";
+import type { Table } from "../../../shared/contract/backup";
 import { MeasurePoint } from "../../deye/inverter";
-import { saveSettings } from "../settings";
 import { learnChannels } from "../device/channels";
 import { addTrend } from "../device/trends";
 import { replayGrid } from "../grid/spans";
+import { saveSettings } from "../settings";
 import { DAILY_COLUMNS, DAY_FIELDS, mergeDay, type DailyRow } from "../storage/daily";
 import { fillSample, MEASURES, SAMPLE_ROW_COLUMNS, type SampleRow } from "../storage/samples";
 import type { Sql } from "../storage/sql";
-import type { Table } from "../../../shared/contract/backup";
 
 const PAGE = 2000;
 

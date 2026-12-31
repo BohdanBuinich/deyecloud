@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { NOW as T0 } from "../../../../test/support/readings";
+import { station as freshStation } from "../../../../test/support/sql";
 import { gridMinutes, spans, type Sample } from "../../../shared/power";
 import { KYIV, dayBounds } from "../../../shared/siteTime";
+import type { Sql } from "../storage/sql";
 import { gridEvents } from "./events";
 import { gridNow } from "./now";
 import { dayGrid, replayGrid } from "./spans";
-import type { Sql } from "../storage/sql";
-import { station as freshStation } from "../../../../test/support/sql";
-import { NOW as T0 } from "../../../../test/support/readings";
 
 const on = (ts: number, extra: Partial<Sample> = {}): Sample => ({
   ts,

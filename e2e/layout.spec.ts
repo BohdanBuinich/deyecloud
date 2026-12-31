@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { en } from "../src/client/i18n/messages.en";
 import { uk } from "../src/client/i18n/messages.uk";
-import { dayPatch, NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
-import type { Sample } from "../src/shared/power";
 import { API } from "../src/shared/api";
+import { dayPatch, NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
 import { HOUR_S as HOUR, MINUTE_S } from "../src/shared/durations";
+import type { Sample } from "../src/shared/power";
 import { ageSavedReading, speak, to } from "./support/page";
 
 const LOCALES = { uk, en };

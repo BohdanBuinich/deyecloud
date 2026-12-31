@@ -1,5 +1,5 @@
-import { NO_FORECAST, type Status } from "../../shared/contract";
 import { describe, expect, it } from "vitest";
+import { NO_FORECAST, type Status } from "../../shared/contract";
 import { nowState } from "../domain/now";
 import { ServerClock } from "./clock";
 

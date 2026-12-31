@@ -2,8 +2,8 @@
    function of the request body). Its stored token is valid, so it never logs in.
    `calls` records the paths asked for. */
 import { Deye } from "../../src/worker/deye/client";
-import { NOW } from "./readings";
 import type { Sql } from "../../src/worker/station/storage/sql";
+import { NOW } from "./readings";
 
 export type DeyeRoutes = Record<string, unknown>;
 

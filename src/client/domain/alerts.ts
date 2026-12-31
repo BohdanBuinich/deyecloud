@@ -1,8 +1,8 @@
 /* Inverter alerts in one shape: Deye's own alarm log plus our diagnostics. */
 import { isFault, type DeviceSnapshot, type DeyeAlert } from "../../shared/contract";
 import { readAlarm } from "../../shared/locales/alarms";
-import { diagnose } from "./diagnostics";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
+import { diagnose } from "./diagnostics";
 
 type Severity = "fault" | "warn" | "info" | "done";
 export interface AlertItem {

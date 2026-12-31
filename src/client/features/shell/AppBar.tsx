@@ -5,8 +5,8 @@ import type { Tab } from "../../app/router";
 import { NBSP } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
-import { SettingsMenu } from "../../ui/SettingsMenu";
 import { Icon } from "../../ui/Icon";
+import { SettingsMenu } from "../../ui/SettingsMenu";
 import { Freshness } from "./Freshness";
 import { Navigation } from "./Navigation";
 

@@ -4,9 +4,9 @@
 import { effect, signal } from "@preact/signals";
 import { IntlMessageFormat, type PrimitiveType } from "intl-messageformat";
 import compiled from "virtual:messages";
-import { device } from "../app/storage";
 import { APP_LOCALE, localeSettings, selectLocale, type AppLocale } from "../../shared/locales/config";
 import { STORAGE_KEYS } from "../../shared/page";
+import { device } from "../app/storage";
 import { formatFor } from "../domain/format";
 import type { MessageId } from "./catalog";
 

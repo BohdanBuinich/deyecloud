@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { NOW } from "../../../../test/support/readings";
+import { station as freshStation } from "../../../../test/support/sql";
 import { buildSnapshot, readDevice } from "./snapshot";
 import { readTrends, storeTrends } from "./trends";
-import { station as freshStation } from "../../../../test/support/sql";
-import { NOW } from "../../../../test/support/readings";
 
 const report = (at: number, points: Record<string, string>, state = 1) => ({
   sn: "SN1",

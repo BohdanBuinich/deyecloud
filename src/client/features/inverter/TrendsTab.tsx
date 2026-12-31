@@ -7,15 +7,15 @@ import { getDeviceHistory } from "../../api/endpoints";
 import { PhaseMark, TrendChart, type TrendTrace } from "../../charts/TrendChart";
 import { CELSIUS, hhmm, valueText } from "../../domain/format";
 import { summarizeTrends } from "../../domain/trends";
-import { useI18n } from "../../i18n/useI18n";
+import { useLoad } from "../../hooks/useLoad";
+import { useOutgoing } from "../../hooks/useOutgoing";
 import type { MessageId } from "../../i18n/catalog";
+import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Segmented } from "../../ui/Controls";
 import { KeyValues } from "../../ui/Measure";
 import { Bone, Placeholder } from "../../ui/Placeholder";
 import { Empty, Failed } from "../../ui/States";
-import { useOutgoing } from "../../hooks/useOutgoing";
-import { useLoad } from "../../hooks/useLoad";
 
 type Metric = {
   chip: MessageId;

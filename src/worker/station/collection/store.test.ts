@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { NOW, stationLatest as station } from "../../../../test/support/readings";
 import { station as freshStation } from "../../../../test/support/sql";
+import { KYIV } from "../../../shared/siteTime";
 import type { Fetched } from "./fetch";
 import { applyReading, readReading } from "./store";
-import { KYIV } from "../../../shared/siteTime";
-import { NOW, stationLatest as station } from "../../../../test/support/readings";
 
 const fetched = (over: Partial<Fetched> = {}): Fetched => ({
   station: station(NOW - 30),

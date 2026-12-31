@@ -1,5 +1,5 @@
-import { bodyOf, urlOf } from "../../../test/support/fetch";
 import { describe, expect, it, vi } from "vitest";
+import { bodyOf, urlOf } from "../../../test/support/fetch";
 import { telegram, TelegramError } from "./api";
 
 describe("telegram", () => {

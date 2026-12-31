@@ -1,5 +1,5 @@
-import type { InverterModel, Reporting } from "../../domain/inverter";
 import { dayOf } from "../../domain/format";
+import type { InverterModel, Reporting } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { Icon } from "../../ui/Icon";
 import { Bone } from "../../ui/Placeholder";

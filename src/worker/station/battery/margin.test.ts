@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { runtimeMargin } from "./margin";
 import { NOW as T0 } from "../../../../test/support/readings";
+import { runtimeMargin } from "./margin";
 
 const CAP = 60;
 const history = (days: number, watts: (hour: number) => number | null) =>

@@ -2,7 +2,8 @@
    this model and never a Deye key: the key names, their fallbacks and their signs
    live here, in one tested place. */
 import type { DeviceSnapshot } from "../../shared/contract";
-import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
+import { STALE_AFTER_S } from "../../shared/freshness";
+import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 import {
   channelCurrentKey,
   gridVoltageKey,
@@ -15,8 +16,7 @@ import {
   type PhaseName,
 } from "../../shared/measures";
 import { GRID_ON_V } from "../../shared/power";
-import { STALE_AFTER_S } from "../../shared/freshness";
-import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
+import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
 
 /** The first of several keys that this inverter model reports. */
 const pick = (r: Measures, ...keys: string[]) => {

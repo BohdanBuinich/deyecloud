@@ -2,8 +2,8 @@
    roll-ups the History screen shows. */
 import type { MonthRow, Period, YearRow } from "../../shared/contract";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
-import { addUp, energyOfTotals, used, type Energy } from "./energy";
 import { addDays, daysInMonth, monthStart, pad2 } from "../../shared/siteTime";
+import { addUp, energyOfTotals, used, type Energy } from "./energy";
 import { formatFor } from "./format";
 
 /** The part of a date that names the period: "2026-12-19", "2026-12" or "2026". */

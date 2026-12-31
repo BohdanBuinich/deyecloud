@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeDeye, type DeyeRoutes } from "../../../../test/support/deye";
+import { NOW } from "../../../../test/support/readings";
 import { station as freshStation } from "../../../../test/support/sql";
+import { KYIV } from "../../../shared/siteTime";
 import { fetchReading } from "./fetch";
 import { applyReading } from "./store";
-import { KYIV } from "../../../shared/siteTime";
-import { NOW } from "../../../../test/support/readings";
 
 vi.spyOn(console, "warn").mockImplementation(() => {});
 

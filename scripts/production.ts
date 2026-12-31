@@ -2,8 +2,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { optionalSecrets, requiredSecrets } from "../cloudflare.config.ts";
-import { isPin, isSessionSecret, isStationId } from "../src/shared/requirements.ts";
 import { API } from "../src/shared/api.ts";
+import { isPin, isSessionSecret, isStationId } from "../src/shared/requirements.ts";
 
 export const ENV_FILE = ".env.vars";
 

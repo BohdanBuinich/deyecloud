@@ -1,7 +1,7 @@
 /* Three screens, each with its own address. An unknown address opens the first one. */
 import { useCallback, useEffect, useState } from "preact/hooks";
-import type { IconName } from "../ui/Icon";
 import type { MessageId } from "../i18n/catalog";
+import type { IconName } from "../ui/Icon";
 
 export type Tab = "now" | "history" | "inverter";
 

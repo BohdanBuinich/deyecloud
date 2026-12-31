@@ -1,9 +1,9 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { stationStub, withStationSql } from "../../../../test/support/worker";
+import { KYIV } from "../../../shared/siteTime";
 import { batteryJob } from "./battery";
 import type { JobContext } from "./types";
-import { KYIV } from "../../../shared/siteTime";
 
 const DAY = 86_400;
 

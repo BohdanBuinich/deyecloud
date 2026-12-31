@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { batteryHealth, discharges } from "./health";
 import { KYIV } from "../../../shared/siteTime";
+import { batteryHealth, discharges } from "./health";
 
 const DAY = 86_400;
 const T0 = Math.floor(1_790_000_000 / DAY) * DAY - 3600; // a 10 h stretch stays inside one station day

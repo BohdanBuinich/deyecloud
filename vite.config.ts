@@ -1,5 +1,5 @@
-import { defineConfig, loadEnv } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { startMockDeye } from "./mock/server.ts";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";

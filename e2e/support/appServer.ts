@@ -1,10 +1,10 @@
 /* The built app behind a server of the test's own, which can fail, go silent, or release
    a new version: the same app under another build id and other file names. */
-import { test } from "@playwright/test";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { API, BUILD_HEADER } from "../../src/shared/api";
+import { test } from "@playwright/test";
 import { PREVIEW_URL } from "../../playwright.config";
+import { API, BUILD_HEADER } from "../../src/shared/api";
 
 const PAGES = ["/", "/history", "/inverter"];
 const NEXT_BUILD = "next-build",

@@ -2,8 +2,8 @@
    unit   — pure modules, and SQL on node:sqlite, in Node.
    ui     — components in happy-dom with Testing Library.
    worker — the Worker and the station object in the Workers runtime, against the mock Deye. */
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { readFileSync } from "node:fs";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { transformWithOxc } from "vite";
 import { defineConfig } from "vitest/config";
 import { clientReportLimit, runtime } from "./cloudflare.config.ts";

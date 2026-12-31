@@ -1,16 +1,16 @@
 /* Recorded days, months and years. The period on screen stays until the chosen one is ready. */
 import { useMemo, useState } from "preact/hooks";
-import { getDay, getMonth, getYear } from "../../api/endpoints";
 import { PERIODS, type Day, type Period } from "../../../shared/contract";
 import { MINUTE_MS } from "../../../shared/durations";
+import { getDay, getMonth, getYear } from "../../api/endpoints";
 import { dayOf } from "../../domain/format";
 import { periodKey, shiftPeriod } from "../../domain/period";
+import { useLoad } from "../../hooks/useLoad";
+import { useOutgoing } from "../../hooks/useOutgoing";
+import { useSettings } from "../../hooks/useSettings";
 import { useI18n } from "../../i18n/useI18n";
 import { role } from "../../state/session";
 import { Segmented, Stepper } from "../../ui/Controls";
-import { useOutgoing } from "../../hooks/useOutgoing";
-import { useLoad } from "../../hooks/useLoad";
-import { useSettings } from "../../hooks/useSettings";
 import { PeriodPlaceholder } from "../../ui/Placeholder";
 import { FailedCard } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";

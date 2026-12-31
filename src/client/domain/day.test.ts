@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { MIDNIGHT as T0, sampleAt as S } from "../../../test/support/readings";
 import type { Sample } from "../../shared/power";
 import { dayModel } from "./day";
-import { MIDNIGHT as T0, sampleAt as S } from "../../../test/support/readings";
 
 const MIN = 60,
   HOUR = 3600;

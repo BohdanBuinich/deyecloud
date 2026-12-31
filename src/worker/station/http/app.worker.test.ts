@@ -1,8 +1,8 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { KYIV, dayAt } from "../../../shared/siteTime";
-import { BUILD_HEADER } from "../../../shared/api";
 import { call, PIN, signIn, stationStub, withStationSql } from "../../../../test/support/worker";
+import { BUILD_HEADER } from "../../../shared/api";
+import { KYIV, dayAt } from "../../../shared/siteTime";
 
 const login = (pin: string, address: string) =>
   call("/api/login", {

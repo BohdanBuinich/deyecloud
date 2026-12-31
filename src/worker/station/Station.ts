@@ -10,9 +10,9 @@ import type { Env } from "../env";
 import { telegram } from "../telegram/api";
 import { Collector } from "./collection/collector";
 import { deyeConfig, stationId, stationZone } from "./config";
+import { buildApp } from "./http/app";
 import { LiveHub } from "./live/hub";
 import { StationView } from "./live/view";
-import { buildApp } from "./http/app";
 import { migrate } from "./storage/schema";
 import { fromStorage, type Sql } from "./storage/sql";
 

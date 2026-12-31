@@ -2,9 +2,9 @@
 import { type Page, type Request } from "@playwright/test";
 import { uk } from "../../src/client/i18n/messages.uk";
 import { API } from "../../src/shared/api";
+import type { Period } from "../../src/shared/contract/history";
 import type { AppLocale } from "../../src/shared/locales/config";
 import { STORAGE_KEYS } from "../../src/shared/page";
-import type { Period } from "../../src/shared/contract/history";
 
 type Path = (typeof API)[keyof typeof API];
 

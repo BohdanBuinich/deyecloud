@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import card from "./card.json";
 import { getBuildingStatus } from "../../shared/buildingStatus";
-import { timeText, privateActions } from "./messages";
-import { handleWebhook, type WebhookConfig } from "./webhook";
 import type { TelegramCall } from "./api";
 import { TelegramError } from "./api";
+import card from "./card.json";
+import { timeText, privateActions } from "./messages";
+import { handleWebhook, type WebhookConfig } from "./webhook";
 
 const group = { id: -1001234567890, type: "supergroup", title: "Будинок" };
 const resident = { id: 456, is_bot: false, first_name: "Олена" };

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { fakeDeye } from "../../../../test/support/deye";
+import { at } from "../../../../test/support/readings";
+import { station as freshStation } from "../../../../test/support/sql";
 import { KYIV, dayBounds, siteHourStart } from "../../../shared/siteTime";
+import type { Sql } from "../storage/sql";
 import { JOBS, runDueJobs } from ".";
 import { batteryJob, readLearned } from "./battery";
 import { cutoffJob, readDeyeCutoff } from "./cutoff";
@@ -9,10 +13,6 @@ import { pruneJob } from "./prune";
 import { settleJob, type SettleState } from "./settle";
 import { readJob } from "./store";
 import type { HistoryOps, Job, JobContext } from "./types";
-import type { Sql } from "../storage/sql";
-import { station as freshStation } from "../../../../test/support/sql";
-import { fakeDeye } from "../../../../test/support/deye";
-import { at } from "../../../../test/support/readings";
 
 function context(sql: Sql, now: number, over: Partial<JobContext["history"]> = {}): JobContext {
   return {

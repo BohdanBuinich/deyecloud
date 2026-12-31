@@ -1,10 +1,10 @@
-import { bodyOf, urlOf } from "../../../test/support/fetch";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
+import { bodyOf, urlOf } from "../../../test/support/fetch";
+import { NOW } from "../../../test/support/readings";
 import { station as freshStation } from "../../../test/support/sql";
 import { Deye, type DeyeConfig } from "./client";
 import { DeyeHold, DeyeRefusal, DeyeUnavailable } from "./errors";
-import { NOW } from "../../../test/support/readings";
 
 const cfg: DeyeConfig = {
   baseUrl: "https://deye.test/v1.0",

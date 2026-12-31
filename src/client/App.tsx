@@ -11,8 +11,8 @@ import { AppBar, useBuildingName } from "./features/shell/AppBar";
 import { UpdateScreen } from "./features/shell/UpdateScreen";
 import { useNow } from "./hooks/useNow";
 import { useI18n } from "./i18n/useI18n";
-import { role, setRole } from "./state/session";
 import { startStation, station } from "./live/station";
+import { role, setRole } from "./state/session";
 import { lazy } from "./ui/lazy";
 import { toast, ToastRegion } from "./ui/Toast";
 

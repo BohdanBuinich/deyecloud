@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inverterSuffices, observation } from "./observation";
 import { NOW, stationLatest as station } from "../../../../test/support/readings";
+import { inverterSuffices, observation } from "./observation";
 
 describe("observation", () => {
   const device = (at: number, points: Record<string, string>) => ({

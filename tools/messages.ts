@@ -1,8 +1,8 @@
 /* Precompiles the UI messages at build time, so the page ships the parsed messages and
    intl-messageformat without its ICU parser. `import messages from "virtual:messages"`
    gives { locale: { id: AST } }. The tables are plain TypeScript that Node imports. */
-import { parse } from "@formatjs/icu-messageformat-parser";
 import { pathToFileURL } from "node:url";
+import { parse } from "@formatjs/icu-messageformat-parser";
 import type { Plugin } from "vite";
 
 const ID = "virtual:messages";

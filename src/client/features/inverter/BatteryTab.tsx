@@ -2,12 +2,12 @@ import { WEAR_DAYS, type BatteryHealth } from "../../../shared/contract";
 import { batteryFlow } from "../../../shared/power";
 import { CELSIUS, NO_VALUE, valueText, withUnit } from "../../domain/format";
 import type { InverterModel } from "../../domain/inverter";
+import type { Loaded } from "../../hooks/useLoad";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
-import type { Loaded } from "../../hooks/useLoad";
 import { KeyValues, Meter, PeakBar, Value } from "../../ui/Measure";
-import { Ring } from "../../ui/Ring";
 import { RowsPlaceholder } from "../../ui/Placeholder";
+import { Ring } from "../../ui/Ring";
 import { Empty, Failed } from "../../ui/States";
 
 type Battery = InverterModel["battery"];

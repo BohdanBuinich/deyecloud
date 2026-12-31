@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { LoginError } from "../../../shared/contract";
 import { PIN_LENGTH } from "../../../shared/requirements";
 import { postLogin } from "../../api/endpoints";
-import { useI18n } from "../../i18n/useI18n";
+import { useCountdown } from "../../hooks/useCountdown";
 import type { MessageId } from "../../i18n/catalog";
+import { useI18n } from "../../i18n/useI18n";
 import { Icon } from "../../ui/Icon";
 import { Spinner } from "../../ui/Spinner";
-import { useCountdown } from "../../hooks/useCountdown";
 
 const { min: MIN, max: MAX } = PIN_LENGTH;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];

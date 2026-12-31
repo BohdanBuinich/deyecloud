@@ -2,12 +2,12 @@ import { createElement } from "preact";
 import { renderToString as renderToStaticMarkup } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import type { DeviceSnapshot } from "../../shared/contract";
+import { readAlarm } from "../../shared/locales/alarms";
 import { OverviewTab } from "../features/inverter/OverviewTab";
 import { PhasesTab } from "../features/inverter/PhasesTab";
-import { readInverter, reporting } from "./inverter";
-import { formatFor } from "./format";
-import { readAlarm } from "../../shared/locales/alarms";
 import { activeAlerts } from "./alerts";
+import { formatFor } from "./format";
+import { readInverter, reporting } from "./inverter";
 
 const now = 1_797_700_000;
 const device = (points: Record<string, string>): DeviceSnapshot => ({

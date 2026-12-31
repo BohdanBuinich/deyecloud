@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fakeDeye } from "../../../../test/support/deye";
+import { at } from "../../../../test/support/readings";
 import { station as freshStation } from "../../../../test/support/sql";
+import { KYIV } from "../../../shared/siteTime";
 import { dayGrid } from "../grid/spans";
 import { refillDays } from "./refill";
-import { KYIV } from "../../../shared/siteTime";
-import { at } from "../../../../test/support/readings";
 
 const NOW = at("2026-12-10T12:00:00+02:00");
 

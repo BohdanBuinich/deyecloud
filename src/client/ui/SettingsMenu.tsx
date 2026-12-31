@@ -1,8 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { availableLocales, localeSettings } from "../../shared/locales/config";
-import { pinchZoom, theme, type Theme } from "../state/appearance";
 import { useI18n } from "../i18n/useI18n";
+import { pinchZoom, theme, type Theme } from "../state/appearance";
 import { Icon, type IconName } from "./Icon";
 
 const THEME_ICONS: Record<Theme, IconName> = { system: "split", light: "sun", dark: "moon" };

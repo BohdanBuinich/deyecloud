@@ -4,8 +4,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { KYIV } from "../../src/shared/siteTime";
 import { migrate } from "../../src/worker/station/storage/schema";
-import { NOW } from "./readings";
 import type { Sql, SqlValue } from "../../src/worker/station/storage/sql";
+import { NOW } from "./readings";
 
 const REFUSED = /^\s*(PRAGMA|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE|ATTACH|VACUUM)\b/im;
 

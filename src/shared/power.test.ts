@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { batteryFlow, FLOW_W, gridMinutes, gridOn, socAt, spans, type Sample } from "./power";
 import { MIDNIGHT as T0, sampleAt as S } from "../../test/support/readings";
+import { batteryFlow, FLOW_W, gridMinutes, gridOn, socAt, spans, type Sample } from "./power";
 
 const off = (min: number, soc: number): Sample => S(min, { grid_power: 0, batt_power: 1000, grid_v: 0, soc });
 

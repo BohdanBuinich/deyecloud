@@ -1,9 +1,9 @@
 /* Helpers for tests that run in the Workers runtime against the real Worker and station. */
 import { runInDurableObject } from "cloudflare:test";
-import type { Sql } from "../../src/worker/station/storage/sql";
 import { env, exports } from "cloudflare:workers";
-import type { Station } from "../../src/worker/station/Station";
 import type { Sync } from "../../src/shared/contract";
+import type { Station } from "../../src/worker/station/Station";
+import type { Sql } from "../../src/worker/station/storage/sql";
 
 export const ORIGIN = "https://station.test";
 export const PIN = "123456";

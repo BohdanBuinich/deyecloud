@@ -3,9 +3,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PREVIEW_URL } from "../playwright.config";
 import { uk } from "../src/client/i18n/messages.uk";
-import { shellCatalog } from "../src/shared/locales/shell";
 import { API } from "../src/shared/api";
 import { HOUR_S } from "../src/shared/durations";
+import { shellCatalog } from "../src/shared/locales/shell";
 import { ageSavedReading, forgetStation, liveTitle, to, toHistory } from "./support/page";
 
 interface Frame {

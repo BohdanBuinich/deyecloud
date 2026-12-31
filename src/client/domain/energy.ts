@@ -1,7 +1,7 @@
 /* The energy the building used, by where it came from: the one place that decides it, for
    the hours of a day and for the totals of days and months. */
-import { batteryFlow, JOULES_PER_KWH, overlapSeconds, sampleEnd, type Sample, type Span } from "../../shared/power";
 import type { DayTotals } from "../../shared/contract";
+import { batteryFlow, JOULES_PER_KWH, overlapSeconds, sampleEnd, type Sample, type Span } from "../../shared/power";
 import { share } from "./format";
 
 /** kWh the building used from each source. */

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import { TABLES } from "../src/shared/contract/backup.ts";
 import { backup, parts, restore } from "./backup.ts";
 

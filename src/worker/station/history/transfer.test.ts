@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { at } from "../../../../test/support/readings";
 import { sampleOnMains as sample, station as freshStation } from "../../../../test/support/sql";
+import { TABLES } from "../../../shared/contract/backup";
 import { KYIV, dayBounds } from "../../../shared/siteTime";
 import { dayGrid } from "../grid/spans";
-import { TABLES } from "../../../shared/contract/backup";
 import { exportRows, importRows } from "./transfer";
-import { at } from "../../../../test/support/readings";
 
 const NOW = at("2026-12-10T12:00:00+02:00");
 const [DAY_START] = dayBounds("2026-12-10", KYIV);
