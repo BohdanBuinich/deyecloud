@@ -6,12 +6,12 @@ import { chargeTimes, type ChargeTimes } from "../battery/charging";
 import { withoutGlitches } from "../battery/glitches";
 import { batteryHealth } from "../battery/health";
 import { runtimeMargin } from "../battery/margin";
-import { ratedEnergy } from "../battery/pack";
+import { packCapacity, ratedEnergy } from "../battery/pack";
 import { hasOneInverter, readDevice } from "../device/snapshot";
 import { readSettings } from "../settings";
 import { readSamples } from "../storage/samples";
 import type { Sql } from "../storage/sql";
-import { readJob } from "./store";
+import { BATTERY_JOB, readJob } from "./store";
 import type { Job } from "./types";
 
 /** The forecast follows how the building lives now, not two months ago. */
@@ -27,14 +27,14 @@ export interface Learned {
 const NOTHING: Learned = { health: null, margin: null, chargeTimes: {} };
 
 export const batteryJob: Job<Learned> = {
-  name: "battery",
+  name: BATTERY_JOB,
   initial: NOTHING,
   async run({ sql, now, zone }, before) {
     const samples = withoutGlitches(readSamples(sql, now - WEAR_DAYS * DAY_S, now));
     const recent = samples.filter(({ ts }) => ts >= now - FORECAST_DAYS * DAY_S);
     const ratedKwh = hasOneInverter(sql) ? ratedEnergy(readDevice(sql, now)) : null;
     const health = batteryHealth(samples, ratedKwh, WEAR_DAYS, zone);
-    const capKwh = readSettings(sql).capKwh ?? health?.capKwh ?? ratedKwh;
+    const capKwh = packCapacity(readSettings(sql).capKwh, health, ratedKwh);
     return {
       // A percent no recent charge went through keeps what an earlier one taught.
       state: {
@@ -47,4 +47,4 @@ export const batteryJob: Job<Learned> = {
   },
 };
 
-export const readLearned = (sql: Sql): Learned => readJob<Learned>(sql, batteryJob.name)?.state ?? NOTHING;
+export const readLearned = (sql: Sql): Learned => readJob<Learned>(sql, BATTERY_JOB)?.state ?? NOTHING;

@@ -1,6 +1,7 @@
 /* Periodic work, run after each collection. Every job keeps its state and next run in
    `jobs`; a job that throws records the error and is tried again in ten minutes, and
    never stops the others. */
+import { MINUTE_S } from "../../../shared/durations";
 import { errorText } from "../../errorText";
 import { batteryJob } from "./battery";
 import { cutoffJob } from "./cutoff";
@@ -12,7 +13,7 @@ import { readJob, saveJob } from "./store";
 import type { Job, JobContext } from "./types";
 
 export const JOBS: readonly Job<unknown>[] = [pruneJob, gapJob, settleJob, monthJob, batteryJob, cutoffJob];
-const RETRY_AFTER_ERROR_S = 600;
+const RETRY_AFTER_ERROR_S = 10 * MINUTE_S;
 
 /** Runs every due job in order; returns the names of the jobs it ran. */
 export async function runDueJobs(ctx: JobContext, jobs = JOBS): Promise<string[]> {

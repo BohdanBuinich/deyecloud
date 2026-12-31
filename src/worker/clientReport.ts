@@ -4,12 +4,11 @@
    Each client may send a few reports a minute (Cloudflare's rate limiter, keyed by its
    address and never logged), so a flood cannot fill the day's log allowance. */
 import * as v from "valibot";
+import { REPORT_EVENTS, REPORT_TEXT } from "../shared/contract";
 import { MINUTE_S } from "../shared/durations";
 import { clientAddress } from "./clientAddress";
 
 const MAX_BYTES = 8192,
-  MAX_EVENTS = 20,
-  MAX_TEXT = 120,
   MAX_BUILD = 40;
 
 const Name = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9_]{0,23}$/));
@@ -18,7 +17,7 @@ const Scalar = v.union([
   v.boolean(),
   v.pipe(
     v.string(),
-    v.transform((text) => text.slice(0, MAX_TEXT)),
+    v.transform((text) => text.slice(0, REPORT_TEXT)),
   ),
 ]);
 const Event = v.looseObject({ k: Name });
@@ -65,7 +64,7 @@ export async function clientReport(
   if (report === "too large") return answer(413);
   if (report === "malformed") return answer(400);
   const events = report.events
-    .slice(0, MAX_EVENTS)
+    .slice(0, REPORT_EVENTS)
     .map(event)
     .filter((e) => e != null);
   log(JSON.stringify({ client: { build: report.build?.slice(0, MAX_BUILD) ?? null, events } }));

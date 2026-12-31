@@ -1,6 +1,6 @@
 /* The operator's settings, one row. */
 import type { Settings } from "../../shared/contract";
-import { runSoon } from "./jobs/store";
+import { BATTERY_JOB, runSoon } from "./jobs/store";
 import type { Sql } from "./storage/sql";
 
 export const readSettings = (sql: Sql): Settings =>
@@ -9,7 +9,7 @@ export const readSettings = (sql: Sql): Settings =>
 export function saveSettings(sql: Sql, { capKwh, lowSoc, cutoffSoc, rate }: Settings): boolean {
   return sql.tx(() => {
     // Capacity affects the learned forecast margin, including after a restore.
-    if (capKwh !== readSettings(sql).capKwh) runSoon(sql, "battery");
+    if (capKwh !== readSettings(sql).capKwh) runSoon(sql, BATTERY_JOB);
     return (
       sql.run(
         "UPDATE settings SET cap_kwh = ?, low_soc = ?, cutoff_soc = ?, rate = ?",

@@ -1,15 +1,15 @@
 /* Loading reports for the Worker's logs: time to first data, socket failures, polling,
    build mismatches and errors. Queued and sent with sendBeacon when the page hides, ten
    seconds after the first data, and at once for a build mismatch (the page reloads next).
-   At most 100 events a page, 20 a request. */
+   At most PER_PAGE events a page, REPORT_EVENTS a request. */
 import { API } from "../../shared/api";
 import { BUILD } from "../../shared/build";
+import { REPORT_EVENTS, REPORT_TEXT } from "../../shared/contract";
 import { onPage } from "./pageEvents";
 
 export type ReportEvent = { k: string } & Record<string, string | number | boolean>;
 
-const PER_SEND = 20,
-  PER_PAGE = 100,
+const PER_PAGE = 100,
   FIRST_FLUSH_MS = 10_000;
 
 export function makeReporter({ build, send }: { build: string; send: (body: string) => void }) {
@@ -17,7 +17,7 @@ export function makeReporter({ build, send }: { build: string; send: (body: stri
   let taken = 0;
   const flush = () => {
     if (!queue.length) return;
-    send(JSON.stringify({ build, events: queue.splice(0, PER_SEND) }));
+    send(JSON.stringify({ build, events: queue.splice(0, REPORT_EVENTS) }));
   };
   const add = (event: ReportEvent) => {
     if (taken >= PER_PAGE) return;
@@ -52,7 +52,7 @@ export function installReporter(): void {
     sw: !!navigator.serviceWorker?.controller,
     online: navigator.onLine,
   });
-  const text = (v: unknown) => String(v instanceof Error ? `${v.name}: ${v.message}` : v).slice(0, 120);
+  const text = (v: unknown) => String(v instanceof Error ? `${v.name}: ${v.message}` : v).slice(0, REPORT_TEXT);
   window.addEventListener("error", (e) =>
     reporter?.add({
       k: "error",

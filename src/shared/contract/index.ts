@@ -4,4 +4,5 @@ export * from "./health";
 export * from "./history";
 export * from "./live";
 export * from "./operator";
+export * from "./report";
 export * from "./status";

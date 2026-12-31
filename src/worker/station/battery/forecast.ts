@@ -1,14 +1,14 @@
 /* The battery forecast sent with every status: how long the charge lasts down to the
    cutoff, or when the battery is full. */
 import { NO_FORECAST, type Forecast } from "../../../shared/contract";
-import { HOUR_S } from "../../../shared/durations";
+import { HOUR_S, MINUTE_S } from "../../../shared/durations";
 import type { Sample } from "../../../shared/power";
 import { secondsToFull, type ChargeTimes } from "./charging";
 import { recentLoad, runtime } from "./load";
 import { MAX_MARGIN } from "./margin";
 
 /** Times are given to five minutes. */
-const STEP_S = 300;
+const STEP_S = 5 * MINUTE_S;
 
 export interface ForecastInput {
   observedAt: number;

@@ -2,6 +2,9 @@
 import type { Sql } from "../storage/sql";
 import { upsert } from "../storage/upsert";
 
+/** The battery job's name: the settings make it due, and importing the job there would be a cycle. */
+export const BATTERY_JOB = "battery";
+
 interface JobRow<S> {
   next_run: number;
   state: S | null;

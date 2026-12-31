@@ -3,7 +3,7 @@ import { getBuildingStatus } from "../../../shared/buildingStatus";
 import { isFault, NO_FORECAST, type Forecast, type Status } from "../../../shared/contract";
 import { DAY_S } from "../../../shared/durations";
 import { batteryForecast } from "../battery/forecast";
-import { cutoffCharge, ratedEnergy } from "../battery/pack";
+import { cutoffCharge, packCapacity, ratedEnergy } from "../battery/pack";
 import { readReading } from "../collection/store";
 import type { StationEnv } from "../config";
 import { hasOneInverter, readDevice } from "../device/snapshot";
@@ -26,6 +26,7 @@ export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
     const gridOn = measured ?? grid.on;
     if (freshness !== "current" || observedAt == null || soc == null || gridOn == null) return NO_FORECAST;
     const { health, margin, chargeTimes } = readLearned(sql);
+    const ratedKwh = hasOneInverter(sql) ? (ratedEnergy(device) ?? health?.ratedKwh ?? null) : null;
     return batteryForecast({
       observedAt,
       soc,
@@ -33,10 +34,7 @@ export function buildStatus(sql: Sql, env: StationEnv, now: number): Status {
       margin,
       chargeTimes,
       samples: readSamples(sql, observedAt - DAY_S, observedAt + 1),
-      capKwh:
-        settings.capKwh ??
-        health?.capKwh ??
-        (hasOneInverter(sql) ? (ratedEnergy(device) ?? health?.ratedKwh ?? null) : null),
+      capKwh: packCapacity(settings.capKwh, health, ratedKwh),
       cutoffSoc: cutoffCharge(readDeyeCutoff(sql), settings.cutoffSoc),
     });
   }
