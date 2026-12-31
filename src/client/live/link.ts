@@ -2,7 +2,17 @@
    A hidden page keeps its socket for one minute before pausing both transports. */
 import { batch, signal, type Signal } from "@preact/signals";
 import * as v from "valibot";
-import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type Status } from "../../shared/contract";
+import {
+  applyPatch,
+  CLOSE,
+  PING,
+  PONG,
+  Sync,
+  type Day,
+  type Holding,
+  type Resync,
+  type Status,
+} from "../../shared/contract";
 import { MINUTE_MS } from "../../shared/durations";
 import type { ReportEvent } from "../app/report";
 import type { ServerClock } from "./clock";
@@ -109,17 +119,13 @@ export class StationLink {
   hide(): void {
     this.hiddenAt = Date.now();
     this.clear("pong");
-    this.clear("hidden");
-    this.timers.set(
-      "hidden",
-      setTimeout(() => {
-        this.paused = true;
-        this.fetching = null;
-        this.clear("retry");
-        this.clear("poll");
-        this.dropSocket();
-      }, HIDDEN_CLOSE_MS),
-    );
+    this.after("hidden", HIDDEN_CLOSE_MS, () => {
+      this.paused = true;
+      this.fetching = null;
+      this.clear("retry");
+      this.clear("poll");
+      this.dropSocket();
+    });
   }
 
   /** The page is visible again. A page that was never hidden has nothing to catch up on. */
@@ -195,10 +201,7 @@ export class StationLink {
     });
     this.socket = ws;
     this.socketLive = false;
-    this.timers.set(
-      "sync",
-      setTimeout(() => this.failed(ws, 0), SYNC_WITHIN_MS),
-    );
+    this.after("sync", SYNC_WITHIN_MS, () => this.failed(ws, 0));
   }
 
   private askResync(ws: SocketLike) {
@@ -259,22 +262,15 @@ export class StationLink {
       this.clear("poll");
       this.deps.report({ k: "mode", mode: "live", t: this.elapsed() });
     }
-    this.clear("ping");
-    this.timers.set(
-      "ping",
-      setInterval(() => {
-        if (this.hiddenAt == null) this.ping(ws);
-      }, PING_EVERY_MS),
-    );
+    this.every("ping", PING_EVERY_MS, () => {
+      if (this.hiddenAt == null) this.ping(ws);
+    });
   }
 
   private ping(ws: SocketLike) {
     // Offline, visibility and the heartbeat can all request a ping for the same socket.
     if (this.timers.has("pong")) return;
-    this.timers.set(
-      "pong",
-      setTimeout(() => this.failed(ws, 4000), PONG_WITHIN_MS),
-    );
+    this.after("pong", PONG_WITHIN_MS, () => this.failed(ws, CLOSE.silent));
     ws.send(PING);
   }
 
@@ -296,10 +292,7 @@ export class StationLink {
     }
     // A dropped live connection gets the shortest retry without switching to HTTP.
     const delay = this.polling ? SOCKET_WHILE_POLLING_MS : RETRY_MS[Math.max(0, this.fails - 1)];
-    this.timers.set(
-      "retry",
-      setTimeout(() => this.connect(), delay),
-    );
+    this.after("retry", delay, () => this.connect());
   }
 
   private dropSocket() {
@@ -310,7 +303,7 @@ export class StationLink {
     this.settle(false);
     if (ws && ws.readyState <= OPEN) {
       try {
-        ws.close(1000);
+        ws.close(CLOSE.normal);
       } catch {
         /* already closing */
       }
@@ -318,13 +311,9 @@ export class StationLink {
   }
 
   private schedulePoll() {
-    this.clear("poll");
-    this.timers.set(
-      "poll",
-      setInterval(() => {
-        if (!this.paused) void this.fetchHttp();
-      }, POLL_MS),
-    );
+    this.every("poll", POLL_MS, () => {
+      if (!this.paused) void this.fetchHttp();
+    });
   }
 
   /** One HTTP sync (a second, whole one when the first could not be applied); resolves
@@ -360,6 +349,17 @@ export class StationLink {
 
   private elapsed() {
     return Math.round(this.deps.elapsedNow() - this.startedAt);
+  }
+
+  /** Each timer replaces the one of the same name. */
+  private after(key: Timer, ms: number, run: () => void) {
+    this.clear(key);
+    this.timers.set(key, setTimeout(run, ms));
+  }
+
+  private every(key: Timer, ms: number, run: () => void) {
+    this.clear(key);
+    this.timers.set(key, setInterval(run, ms));
   }
 
   private clear(key: Timer) {

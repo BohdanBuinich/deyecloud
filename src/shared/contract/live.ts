@@ -11,6 +11,10 @@ import { Status } from "./status";
 export const PING = "ping";
 export const PONG = "pong";
 
+/** Why a socket closes. `unspecified` is what a side reads when the other gave no code; it
+ *  may not be sent. */
+export const CLOSE = { normal: 1000, unspecified: 1005, tooMany: 1008, silent: 4000 } as const;
+
 export const Sync = v.object({
   t: v.literal("sync"),
   build: v.string(),

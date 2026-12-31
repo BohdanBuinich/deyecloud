@@ -3,7 +3,7 @@
    sockets. Storage calls are synchronous, so a request never sees half a collection;
    while a collection awaits Deye, requests do run in between. */
 import { DurableObject } from "cloudflare:workers";
-import { PING, PONG } from "../../shared/contract";
+import { CLOSE, PING, PONG } from "../../shared/contract";
 import { unixNow } from "../../shared/durations";
 import { Deye } from "../deye/client";
 import type { Env } from "../env";
@@ -36,7 +36,7 @@ export class Station extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
       migrate(this.sql, { id, zone }, unixNow());
-      if ((await ctx.storage.getAlarm()) == null) await ctx.storage.setAlarm(Date.now() + START_MS);
+      await this.ensureAlarm();
     });
     const view = new StationView(this.sql, env, zone);
     this.hub = new LiveHub(ctx, view, unixNow);
@@ -80,7 +80,8 @@ export class Station extends DurableObject<Env> {
     );
   }
 
-  /** The Worker's cron calls this; it restarts collection if the alarm was lost. */
+  /** Starts collection when no alarm is set: at the object's start, and from the Worker's cron
+   *  if the alarm was lost. */
   async ensureAlarm(): Promise<boolean> {
     if ((await this.ctx.storage.getAlarm()) != null) return false;
     await this.ctx.storage.setAlarm(Date.now() + START_MS);
@@ -93,7 +94,7 @@ export class Station extends DurableObject<Env> {
 
   override webSocketClose(ws: WebSocket, code: number): void {
     try {
-      ws.close(code === 1005 ? 1000 : code);
+      ws.close(code === CLOSE.unspecified ? CLOSE.normal : code);
     } catch {
       /* already closed */
     }

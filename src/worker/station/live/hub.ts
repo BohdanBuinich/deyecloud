@@ -5,7 +5,7 @@
    - A page asks for what it lacks (`resync`); a second ask within RESYNC_EVERY_S gets
      the status only. A socket sending more than MESSAGES_PER_MINUTE is closed. */
 import * as v from "valibot";
-import { parseHolding, Resync } from "../../../shared/contract";
+import { CLOSE, parseHolding, Resync } from "../../../shared/contract";
 import { MINUTE_S } from "../../../shared/durations";
 import type { LiveOut } from "../collection/collector";
 import type { StationView } from "./view";
@@ -87,7 +87,7 @@ export class LiveHub implements LiveOut {
       a.count = 0;
     }
     if (++a.count > MESSAGES_PER_MINUTE) {
-      ws.close(1008, "too many messages");
+      ws.close(CLOSE.tooMany, "too many messages");
       return;
     }
     let ask: Resync | null = null;
