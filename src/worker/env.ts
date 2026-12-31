@@ -7,7 +7,7 @@ export interface Env extends StationEnv {
 }
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace -- merges with the runtime types' Cloudflare namespace (types ctx.exports)
+  // Merges with the runtime types' own namespace, and types ctx.exports.
   namespace Cloudflare {
     interface GlobalProps {
       mainModule: typeof import("./index");

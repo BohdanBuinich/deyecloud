@@ -11,16 +11,10 @@ node_modules/
 
 # build output (Cloudflare Workers Builds rebuilds from source)
 dist/
-# local review screenshots
-design/shots/
-
-# vite dev server log
-.vite-dev.log
 
 # local agent/tooling state
 .claude/
 .mcp.json
-.summary/
 .uploads/
 /docs/superpowers/
 
@@ -28,7 +22,6 @@ design/shots/
 reports/
 .inbox/
 site/_site
-tmp/
 
 # Playwright
 test-results/

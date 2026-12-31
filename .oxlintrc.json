@@ -13,17 +13,7 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [
-    "dist",
-    "dev-dist",
-    ".cloudflare",
-    "site/_site",
-    "design",
-    ".inbox",
-    "docs",
-    "playwright-report",
-    "test-results"
-  ],
+  "ignorePatterns": ["dist", ".cloudflare", "site/_site", "docs", "playwright-report", "test-results"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
