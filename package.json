@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Live building backup-power monitor for a Deye station — Vite + Preact + a Cloudflare Durable Object",
   "scripts": {
-    "dev": "node mock/dev.ts",
+    "dev": "vite dev",
     "build": "cf build",
     "preview": "cf build --mode preview && vite preview",
     "typecheck": "tsc -b",

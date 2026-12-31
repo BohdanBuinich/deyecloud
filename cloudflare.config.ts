@@ -38,7 +38,7 @@ const isLocal = (mode?: string) => mode === "development" || mode === "preview";
 /** Local work talks to the mock Deye (mock/) unless DEYE_BASE_URL names another; only a release reaches the real one. */
 export const deyeBaseUrl = (mode?: string) =>
   isLocal(mode)
-    ? (process.env.DEYE_BASE_URL ?? "http://127.0.0.1:8788/v1.0")
+    ? process.env.DEYE_BASE_URL || "http://127.0.0.1:8788/v1.0"
     : "https://eu1-developer.deyecloud.com/v1.0";
 
 function configuredSecrets(mode?: string) {

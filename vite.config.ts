@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
+import { startMockDeye } from "./mock/server.ts";
 import { localized, selectLocale } from "./src/shared/locales/config.ts";
 import { shellCatalog } from "./src/shared/locales/shell.ts";
 import { LOGO } from "./src/shared/logo.ts";
@@ -65,6 +66,7 @@ export default defineConfig(({ mode }) => {
       },
       precompiledMessages(MESSAGE_TABLES),
       contentSecurityPolicyHeaders(),
+      { name: "mock-deye", configureServer: startMockDeye, configurePreviewServer: startMockDeye },
       // The browser tests start from an empty station, not from what local work left behind.
       cloudflare({ persistState: process.env.STATION_STATE !== "memory" }),
       VitePWA({

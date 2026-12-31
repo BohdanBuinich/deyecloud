@@ -225,7 +225,7 @@ Run `npm run check` for all five TypeScript projects, lint, formatting and the t
 | `ui` | Preact components in happy-dom |
 | `worker` | Worker and Durable Object in the local Workers runtime |
 
-Run `npm run e2e` with the [local configuration](README.md#get-started) and Chrome installed. Playwright starts the [mock inverter](mock/), a development server and a production build in preview mode. It uses in-memory station storage. Leave `DEYE_BASE_URL` unset to keep the mock enabled.
+Run `npm run e2e` with the [local configuration](README.md#get-started) and Chrome installed. Playwright serves the production build in preview mode with the [mock inverter](mock/) and in-memory station storage. The tests ignore any local `DEYE_BASE_URL` override.
 
 [CI](.github/workflows/ci.yml) checks the app and browser tests. The [documentation workflow](.github/workflows/docs.yml) tests the guides and publishes them from `main`. App releases use [the deployment script](DEPLOY.md#publish-the-dashboard).
 

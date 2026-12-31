@@ -4,13 +4,14 @@
    worker — the Worker and the station object in the Workers runtime, against the mock Deye. */
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { readFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+import { transformWithOxc } from "vite";
 import { defineConfig } from "vitest/config";
 import { clientReportLimit, runtime } from "./cloudflare.config.ts";
 import { MESSAGE_TABLES, precompiledMessages } from "./tools/messages.ts";
 
 /** The mock runs inside the Workers runtime, which takes JavaScript. */
-const mockDeye = stripTypeScriptTypes(readFileSync("mock/deye.ts", "utf8"));
+const mockPath = "mock/deye.ts";
+const { code: mockDeye } = await transformWithOxc(readFileSync(mockPath, "utf8"), mockPath);
 const define = { __APP_BUILD__: JSON.stringify("test") };
 const client = {
   plugins: [precompiledMessages(MESSAGE_TABLES)],
