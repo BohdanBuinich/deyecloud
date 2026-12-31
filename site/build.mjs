@@ -186,23 +186,6 @@ write(
   }),
 );
 write(
-  "en/index.html",
-  `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=../">
-  <link rel="canonical" href="${escapeHtml(site.href)}">
-  <title>Documentation moved · Deye Backup Power Monitor</title>
-</head>
-<body>
-  <main><p>The English documentation has moved to the <a href="../">project home</a>.</p></main>
-</body>
-</html>
-`,
-);
-write(
   "sitemap.xml",
   `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

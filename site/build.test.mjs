@@ -16,13 +16,12 @@ before(() => {
   });
 });
 
-test("serves the guides in English and keeps the old English URL working", () => {
+test("serves the guides in English", () => {
   for (const page of pages) {
     const html = read(`${page}index.html`);
     assert.match(html, /<html lang="en">/);
     assert.ok(html.includes(`<link rel="canonical" href="${new URL(page, siteUrl)}">`));
   }
-  assert.match(read("en/index.html"), /<meta http-equiv="refresh" content="0; url=\.\.\/">/);
   assert.ok(existsSync(join(output, ".nojekyll")));
 });
 
@@ -33,7 +32,7 @@ test("resolves Markdown links, fragments, and assets on a Pages project path", (
     read("docs/deploy/index.html").includes(`href="https://github.com/${owner}/${repo}/blob/main/.dev.vars.example"`),
   );
 
-  for (const page of [...pages, "en/", "404.html"]) {
+  for (const page of [...pages, "404.html"]) {
     const html = read(page.endsWith(".html") ? page : `${page}index.html`);
     for (const [, href] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const target = new URL(href, new URL(page, siteUrl));
