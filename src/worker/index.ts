@@ -3,11 +3,11 @@
    rest of /api/* goes to the station object. Static files are served before the Worker;
    any other address is a page of the app, unless it names a file.
    Its cron is a watchdog that restarts collection if needed. */
-import { CLIENT_REPORT_PATH, clientReport } from "./clientReport";
+import { API, API_ROOT, WEBHOOK_SECRET_HEADER } from "../shared/api";
+import { clientReport } from "./clientReport";
 import { sameSecret } from "./crypto";
 import type { Env } from "./env";
 import { stationId } from "./station/config";
-import { WEBHOOK_PATH, WEBHOOK_SECRET_HEADER } from "./telegram/endpoint";
 
 export { Station } from "./station/Station";
 
@@ -33,9 +33,9 @@ function page(request: Request, env: Env): Response | Promise<Response> {
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
-    if (!pathname.startsWith("/api/")) return page(request, env);
-    if (pathname === CLIENT_REPORT_PATH) return clientReport(request, { limiter: env.CLIENT_REPORTS });
-    if (pathname === WEBHOOK_PATH && !fromTelegram(request, env.TELEGRAM_BUILDING_WEBHOOK_SECRET))
+    if (!pathname.startsWith(API_ROOT)) return page(request, env);
+    if (pathname === API.clientReport) return clientReport(request, { limiter: env.CLIENT_REPORTS });
+    if (pathname === API.telegram && !fromTelegram(request, env.TELEGRAM_BUILDING_WEBHOOK_SECRET))
       return refuse("not found", 404);
     return station(env, ctx)?.fetch(request) ?? refuse("DEYE_STATION_ID is not configured", 503);
   },

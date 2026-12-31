@@ -2,8 +2,7 @@
    weak signal a request can otherwise hang for minutes), one app-wide signal when the
    server stops accepting this browser's session, and the server's build noted, so an
    outdated page is noticed. */
-import { LOGIN_PATH } from "../../shared/contract";
-import { BUILD_HEADER } from "../../shared/build";
+import { API, BUILD_HEADER } from "../../shared/api";
 import { seenBuild } from "../app/version";
 
 export class ApiError extends Error {
@@ -25,7 +24,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const epoch = authEpoch;
   const res = await fetch(path, { credentials: "same-origin", signal: AbortSignal.timeout(TIMEOUT_MS), ...init });
   seenBuild(res.headers.get(BUILD_HEADER));
-  if (path === LOGIN_PATH) {
+  if (path === API.login) {
     // A wrong PIN is an answer, not an error: the caller reads { ok: false, error }.
     const body = await res.json();
     if (res.ok && (body as { ok?: boolean } | null)?.ok) authEpoch++;

@@ -1,6 +1,7 @@
 /* The one station link of this page, started at once (it needs no session), told when
    the page hides, shows, goes offline or comes back online. */
-import { holdingQuery, LIVE_PATH, STATUS_PATH } from "../../shared/contract";
+import { API } from "../../shared/api";
+import { holdingQuery } from "../../shared/contract";
 import { get } from "../api/http";
 import { onPage } from "../app/pageEvents";
 import { report } from "../app/report";
@@ -13,13 +14,13 @@ import { StationLink } from "./link";
 export const station = new StationLink({
   openSocket: (holding, on) => {
     const ws = new WebSocket(
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${LIVE_PATH}${holdingQuery(holding)}`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${API.live}${holdingQuery(holding)}`,
     );
     ws.onmessage = (event) => on.message(event.data);
     ws.onclose = (event) => on.close(event.code);
     return ws;
   },
-  fetchSync: (holding) => get<unknown>(`${STATUS_PATH}${holdingQuery(holding)}`),
+  fetchSync: (holding) => get<unknown>(`${API.status}${holdingQuery(holding)}`),
   load: () => loadSaved(device, serverClock),
   save: (saved) => save(device, serverClock, saved),
   onBuild: seenBuild,

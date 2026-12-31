@@ -3,6 +3,3 @@
 declare const __APP_BUILD__: string | undefined;
 
 export const BUILD: string = typeof __APP_BUILD__ === "string" ? __APP_BUILD__ : "dev";
-
-/** The response header that carries the server's build. */
-export const BUILD_HEADER = "X-App-Build";

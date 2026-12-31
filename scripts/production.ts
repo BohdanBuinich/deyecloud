@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { optionalSecrets, requiredSecrets } from "../cloudflare.config.ts";
 import { isPin, isSessionSecret, isStationId } from "../src/shared/requirements.ts";
-import { WEBHOOK_PATH } from "../src/worker/telegram/endpoint.ts";
+import { API } from "../src/shared/api.ts";
 
 export const ENV_FILE = ".env.vars";
 
@@ -53,7 +53,7 @@ function telegramConfig(values: Values, origin: URL): Telegram | null {
     token,
     webhookSecret,
     groupId,
-    webhook: new URL(WEBHOOK_PATH, origin),
+    webhook: new URL(API.telegram, origin),
     statistics: statistics ? httpsUrl("TELEGRAM_BUILDING_STATISTICS_URL", statistics) : origin,
   };
 }

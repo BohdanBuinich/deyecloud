@@ -1,7 +1,8 @@
 /* Signing the operator in and out. */
 import { Hono, type Context } from "hono";
 import * as v from "valibot";
-import { LOGIN_PATH, type LoginResult } from "../../../shared/contract";
+import { API } from "../../../shared/api";
+import type { LoginResult } from "../../../shared/contract";
 import { hmacHex, sameSecret } from "../../crypto";
 import { operatorSecrets, type OperatorSecrets } from "../config";
 import type { ApiContext, ApiEnv } from "./context";
@@ -15,7 +16,7 @@ const clientKey = (c: Context, { SESSION_SECRET }: OperatorSecrets) =>
 
 export function authRoutes({ sql, env, now, operator }: ApiContext) {
   return new Hono<ApiEnv>()
-    .post(LOGIN_PATH, json(v.object({ pin: v.string() })), async (c) => {
+    .post(API.login, json(v.object({ pin: v.string() })), async (c) => {
       const secrets = operatorSecrets(env);
       if (!secrets) return c.json({ ok: false, error: "operator_not_configured" } satisfies LoginResult, 503);
       const at = now(),
@@ -36,7 +37,7 @@ export function authRoutes({ sql, env, now, operator }: ApiContext) {
       return c.json({ ok: true } satisfies LoginResult);
     })
 
-    .post("/api/_logout_all", operator, (c) => {
+    .post(API.logoutAll, operator, (c) => {
       const epoch = revokeSessions(sql);
       endSession(c);
       return c.json({ ok: true, epoch });

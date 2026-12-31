@@ -4,7 +4,8 @@
    session. Every answer names the build and is not cached. */
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { BUILD, BUILD_HEADER } from "../../../shared/build";
+import { BUILD_HEADER } from "../../../shared/api";
+import { BUILD } from "../../../shared/build";
 import { DeyeUnavailable } from "../../deye/errors";
 import { authRoutes } from "./auth";
 import { backupRoutes } from "./backup";

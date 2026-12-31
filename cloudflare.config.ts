@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { bindings, defineConfig, exports, triggers } from "cf/config";
+import { API_ROOT } from "./src/shared/api.ts";
 
 export const WORKER_NAME = "deyecloud-building";
 
@@ -60,7 +61,7 @@ export default defineConfig(({ mode }) => ({
     ...runtime,
     observability: { enabled: true },
     // A path without a file reaches the Worker, which tells pages from missing files.
-    assets: { notFoundHandling: "none", runWorkerFirst: ["/api/*"] },
+    assets: { notFoundHandling: "none", runWorkerFirst: [`${API_ROOT}*`] },
     exports: {
       default: exports.worker(),
       Station: exports.durableObject({ storage: "sqlite" }),

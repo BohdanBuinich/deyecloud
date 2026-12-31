@@ -8,8 +8,6 @@ import * as v from "valibot";
 import { DayDate, DayPatch } from "./day";
 import { Status } from "./status";
 
-export const LIVE_PATH = "/api/live";
-export const STATUS_PATH = "/api/status";
 export const PING = "ping";
 export const PONG = "pong";
 

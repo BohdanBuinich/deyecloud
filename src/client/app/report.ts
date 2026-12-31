@@ -2,6 +2,7 @@
    build mismatches and errors. Queued and sent with sendBeacon when the page hides, ten
    seconds after the first data, and at once for a build mismatch (the page reloads next).
    At most 100 events a page, 20 a request. */
+import { API } from "../../shared/api";
 import { BUILD } from "../../shared/build";
 import { onPage } from "./pageEvents";
 
@@ -9,8 +10,7 @@ export type ReportEvent = { k: string } & Record<string, string | number | boole
 
 const PER_SEND = 20,
   PER_PAGE = 100,
-  FIRST_FLUSH_MS = 10_000,
-  PATH = "/api/_client";
+  FIRST_FLUSH_MS = 10_000;
 
 export function makeReporter({ build, send }: { build: string; send: (body: string) => void }) {
   const queue: ReportEvent[] = [];
@@ -39,8 +39,8 @@ export const report = (event: ReportEvent): void => {
 export function installReporter(): void {
   const send = (body: string) => {
     const blob = new Blob([body], { type: "application/json" });
-    if (!navigator.sendBeacon?.(PATH, blob))
-      void fetch(PATH, { method: "POST", body, keepalive: true }).catch(() => {});
+    if (!navigator.sendBeacon?.(API.clientReport, blob))
+      void fetch(API.clientReport, { method: "POST", body, keepalive: true }).catch(() => {});
   };
   reporter = makeReporter({ build: BUILD, send });
   const standalone =

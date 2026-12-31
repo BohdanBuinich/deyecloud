@@ -1,9 +1,9 @@
 /* Every station endpoint the app calls. What they carry is shared/contract. */
 import * as v from "valibot";
+import { API } from "../../shared/api";
 import {
   applyPatch,
   DayPatch,
-  LOGIN_PATH,
   type BatteryHealth,
   type Day,
   type DeviceHistory,
@@ -18,26 +18,26 @@ import { get, post } from "./http";
 
 /* ── Session ── */
 
-export const postLogin = (pin: string) => post<LoginResult>(LOGIN_PATH, { pin });
+export const postLogin = (pin: string) => post<LoginResult>(API.login, { pin });
 
 /* ── Building (public; today arrives over the station link) ── */
 
 /** A stored day, whole. */
 export async function getDay(date: string): Promise<Day> {
-  const day = applyPatch(null, v.parse(DayPatch, await get<unknown>(`/api/history?range=day&date=${date}`)));
+  const day = applyPatch(null, v.parse(DayPatch, await get<unknown>(`${API.history}?range=day&date=${date}`)));
   if (day === "resync") throw new Error("partial day");
   return day;
 }
 
-export const getMonth = (date: string) => get<MonthHistory>(`/api/history?range=month&date=${date}`);
-export const getYear = (date: string) => get<YearHistory>(`/api/history?range=year&date=${date}`);
+export const getMonth = (date: string) => get<MonthHistory>(`${API.history}?range=month&date=${date}`);
+export const getYear = (date: string) => get<YearHistory>(`${API.history}?range=year&date=${date}`);
 
 /* ── Operator ── */
 
-export const getDevice = () => get<DeviceSnapshot | null>("/api/device");
+export const getDevice = () => get<DeviceSnapshot | null>(API.device);
 export const getDeviceHistory = (sn: string, days: number, keys: string[]) =>
-  get<DeviceHistory>(`/api/device/history?${new URLSearchParams({ sn, days: String(days), keys: keys.join(",") })}`);
-export const getBatteryHealth = () => get<BatteryHealth | null>("/api/battery/health");
-export const getEvents = (days: number) => get<GridEvents>(`/api/events?days=${days}`);
-export const getSettings = () => get<Settings>("/api/settings");
-export const saveSettings = (settings: Settings) => post<Settings>("/api/settings", settings);
+  get<DeviceHistory>(`${API.deviceHistory}?${new URLSearchParams({ sn, days: String(days), keys: keys.join(",") })}`);
+export const getBatteryHealth = () => get<BatteryHealth | null>(API.batteryHealth);
+export const getEvents = (days: number) => get<GridEvents>(`${API.events}?days=${days}`);
+export const getSettings = () => get<Settings>(API.settings);
+export const saveSettings = (settings: Settings) => post<Settings>(API.settings, settings);

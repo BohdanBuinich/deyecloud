@@ -1,6 +1,7 @@
 /* The operator's screens: the inverter, its history and alerts, the battery, the settings. */
 import { Hono } from "hono";
 import * as v from "valibot";
+import { API } from "../../../shared/api";
 import { Settings, type GridEvents } from "../../../shared/contract";
 import { DAY_S } from "../../../shared/durations";
 import { readDevice } from "../device/snapshot";
@@ -25,23 +26,23 @@ const TrendsQuery = v.object({
 
 export function operatorRoutes({ sql, now, changed, operator }: ApiContext) {
   return new Hono<ApiEnv>()
-    .get("/api/device", operator, (c) => c.json(readDevice(sql, now())))
+    .get(API.device, operator, (c) => c.json(readDevice(sql, now())))
 
-    .get("/api/device/history", operator, query(TrendsQuery), (c) => {
+    .get(API.deviceHistory, operator, query(TrendsQuery), (c) => {
       const { sn, days, keys } = c.req.valid("query");
       return c.json(readTrends(sql, sn, keys, days, now()));
     })
 
-    .get("/api/events", operator, query(EventsQuery), (c) => {
+    .get(API.events, operator, query(EventsQuery), (c) => {
       const { days } = c.req.valid("query");
       return c.json({ days, events: gridEvents(sql, now() - days * DAY_S) } satisfies GridEvents);
     })
 
-    .get("/api/battery/health", operator, (c) => c.json(readLearned(sql).health))
+    .get(API.batteryHealth, operator, (c) => c.json(readLearned(sql).health))
 
-    .get("/api/settings", operator, (c) => c.json(readSettings(sql)))
+    .get(API.settings, operator, (c) => c.json(readSettings(sql)))
 
-    .post("/api/settings", operator, json(Settings), (c) => {
+    .post(API.settings, operator, json(Settings), (c) => {
       const settings = c.req.valid("json");
       saveSettings(sql, settings);
       changed();

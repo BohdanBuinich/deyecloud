@@ -3,7 +3,6 @@ import * as v from "valibot";
 
 /* ── Sign-in ── */
 
-export const LOGIN_PATH = "/api/login";
 export type LoginError = "invalid_pin" | "rate_limited" | "operator_not_configured";
 export type LoginResult = { ok: true } | { ok: false; error: LoginError; retryAfter?: number };
 

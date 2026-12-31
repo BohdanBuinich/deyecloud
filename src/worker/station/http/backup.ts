@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import * as v from "valibot";
+import { API } from "../../../shared/api";
 import { IMPORT_MAX_BYTES, TABLES } from "../../../shared/contract/backup";
 import { exportRows, importRows } from "../history/transfer";
 import type { ApiContext, ApiEnv } from "./context";
@@ -39,13 +40,13 @@ const parseNdjson = (text: string): unknown[] =>
 export function backupRoutes({ sql, zone, now, changed, operator }: ApiContext) {
   return (
     new Hono<ApiEnv>()
-      .get("/api/_export", operator, query(TableQuery), (c) =>
+      .get(API.export, operator, query(TableQuery), (c) =>
         c.body(ndjson(exportRows(sql, c.req.valid("query").table)), 200, { "Content-Type": "application/x-ndjson" }),
       )
 
       // A table's export can be larger than one import takes: it is sent in parts.
       .post(
-        "/api/_import",
+        API.import,
         operator,
         bodyLimit({
           maxSize: IMPORT_MAX_BYTES,

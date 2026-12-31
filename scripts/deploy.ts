@@ -10,8 +10,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { WORKER_NAME } from "../cloudflare.config.ts";
-import { BUILD_HEADER } from "../src/shared/build.ts";
-import { WEBHOOK_SECRET_HEADER } from "../src/worker/telegram/endpoint.ts";
+import { API, BUILD_HEADER, WEBHOOK_SECRET_HEADER } from "../src/shared/api.ts";
 import { buildId } from "../tools/buildId.ts";
 import { main, readProduction, type Production, type Telegram } from "./production.ts";
 import { signIn } from "./station.ts";
@@ -26,7 +25,7 @@ interface WaitOptions {
 /** Why a visitor would not get this build yet, or null when they would: the Worker, the page and its files reach Cloudflare's locations separately. */
 async function missingFrom(origin: URL, build: string, send: typeof fetch): Promise<string | null> {
   const get = (path: string) => send(new URL(path, origin), { signal: AbortSignal.timeout(10_000) });
-  const answering = (await get("/api/ping")).headers.get(BUILD_HEADER);
+  const answering = (await get(API.ping)).headers.get(BUILD_HEADER);
   if (answering !== build) return `Production still answers with build ${answering ?? "(none)"}, not ${build}.`;
   const files = [...(await (await get("/")).text()).matchAll(/(?:src|href)="(\/[^"]+\.(js|css))"/g)];
   let named = false;
@@ -64,7 +63,7 @@ export async function verifyStation(
   pin: string,
   send: typeof fetch = fetch,
 ): Promise<void> {
-  const res = await send(new URL("/api/status", origin), { signal: AbortSignal.timeout(10_000) });
+  const res = await send(new URL(API.status, origin), { signal: AbortSignal.timeout(10_000) });
   const sync = res.ok ? ((await res.json()) as { t?: string; build?: string; status?: unknown }) : null;
   if (sync?.t !== "sync" || sync.build !== build || !sync.status)
     throw new Error(`Dashboard verification failed (HTTP ${res.status}).`);

@@ -5,8 +5,6 @@
    address and never logged), so a flood cannot fill the day's log allowance. */
 import * as v from "valibot";
 
-export const CLIENT_REPORT_PATH = "/api/_client";
-
 const MAX_BYTES = 8192,
   MAX_EVENTS = 20,
   MAX_TEXT = 120,

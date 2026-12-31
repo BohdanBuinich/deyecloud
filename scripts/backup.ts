@@ -12,6 +12,7 @@ import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { parseArgs, parseEnv } from "node:util";
+import { API } from "../src/shared/api.ts";
 import { IMPORT_MAX_BYTES, TABLES, type Table } from "../src/shared/contract/backup.ts";
 import { ENV_FILE, main } from "./production.ts";
 import { signIn } from "./station.ts";
@@ -49,7 +50,7 @@ export async function backup(call: Call, folder: string): Promise<void> {
   const staging = folder + ".partial";
   mkdirSync(staging, { recursive: true, mode: 0o700 });
   for (const table of TABLES) {
-    const res = await call(`/api/_export?table=${table}`);
+    const res = await call(`${API.export}?table=${table}`);
     if (!res.ok || !res.body) throw new Error(`Export of ${table} failed (HTTP ${res.status}).`);
     const file = join(staging, `${table}.ndjson`);
     const source = Readable.fromWeb(res.body);
@@ -70,7 +71,7 @@ async function restoreTable(call: Call, table: Table, file: string): Promise<voi
   const input = await open(file);
   try {
     for await (const body of parts(input.readLines({ autoClose: false }))) {
-      const res = await call(`/api/_import?table=${table}`, body);
+      const res = await call(`${API.import}?table=${table}`, body);
       const answer = (await res.json().catch(() => ({}))) as { inserted?: number; error?: string };
       if (!res.ok) throw new Error(`Import of ${table} failed (HTTP ${res.status}): ${answer.error ?? "no answer"}`);
       if (!Number.isSafeInteger(answer.inserted) || answer.inserted == null || answer.inserted < 0)

@@ -2,7 +2,7 @@
    a new version: the same app under another build id and other file names. */
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { BUILD_HEADER } from "../../src/shared/build";
+import { API, BUILD_HEADER } from "../../src/shared/api";
 import { PREVIEW_URL } from "../../playwright.config";
 
 const PAGES = ["/", "/history", "/inverter"];
@@ -22,7 +22,7 @@ export class AppServer {
   private entry = "";
 
   async start(): Promise<void> {
-    this.build = (await fetch(`${PREVIEW_URL}/api/ping`)).headers.get(BUILD_HEADER) ?? "";
+    this.build = (await fetch(`${PREVIEW_URL}${API.ping}`)).headers.get(BUILD_HEADER) ?? "";
     this.entry = /src="\/static\/([^"]+\.js)"/.exec(await (await fetch(PREVIEW_URL)).text())?.[1] ?? "";
     if (!this.build || !this.entry) throw new Error("The built app names no build or no entry file");
     this.server = createServer((req, res) => {

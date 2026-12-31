@@ -1,6 +1,7 @@
 /* The operator's tools for the stored data, used by hand or by a script (DEPLOY.md, Operator API). */
 import { Hono } from "hono";
 import * as v from "valibot";
+import { API } from "../../../shared/api";
 import { DayDate } from "../../../shared/contract";
 import { DAY_S } from "../../../shared/durations";
 import { addDays } from "../../../shared/siteTime";
@@ -27,8 +28,8 @@ const PurgeQuery = v.pipe(
 export function maintenanceRoutes({ sql, env, zone, now, today, deye, changed, operator }: ApiContext) {
   return (
     new Hono<ApiEnv>()
-      /** Always 200, for reading by hand; /api/ping is for monitors. */
-      .get("/api/_health", operator, (c) => {
+      /** Always 200, for reading by hand; the ping is for monitors. */
+      .get(API.health, operator, (c) => {
         const deyeLogin = deye.login.status();
         const facts = readFacts(sql, deyeLogin);
         const found = problems(facts, now());
@@ -46,7 +47,7 @@ export function maintenanceRoutes({ sql, env, zone, now, today, deye, changed, o
         });
       })
 
-      .post("/api/_backfill", operator, query(RefillQuery), async (c) => {
+      .post(API.backfill, operator, query(RefillQuery), async (c) => {
         const currentDay = today();
         const { from, to = currentDay } = c.req.valid("query");
         if (from > to || to > currentDay) return c.json({ error: "from must be <= to <= today" }, 400);
@@ -59,14 +60,14 @@ export function maintenanceRoutes({ sql, env, zone, now, today, deye, changed, o
         return c.json(report, report.failed ? 207 : 200);
       })
 
-      .post("/api/_refresh_month", operator, query(MonthQuery), async (c) => {
+      .post(API.refreshMonth, operator, query(MonthQuery), async (c) => {
         const { month, confirm: write } = c.req.valid("query");
         const currentDay = today();
         if (month > currentDay.slice(0, 7)) return c.json({ error: "month must not be in the future" }, 400);
         return c.json({ dryRun: !write, ...(await refreshMonth(sql, deye, month, currentDay, { write })) });
       })
 
-      .post("/api/_purge", operator, query(PurgeQuery), (c) => {
+      .post(API.purge, operator, query(PurgeQuery), (c) => {
         const { from, to, confirm: confirmed } = c.req.valid("query");
         const result = purge(sql, from, to, zone, now(), { confirm: confirmed });
         if (result.days.includes(today())) changed();

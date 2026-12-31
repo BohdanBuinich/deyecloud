@@ -1,7 +1,7 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { dayAt } from "../../../shared/siteTime";
-import { BUILD_HEADER } from "../../../shared/build";
+import { BUILD_HEADER } from "../../../shared/api";
 import { call, PIN, signIn, stationStub, withStationSql } from "../../../../test/support/worker";
 
 const login = (pin: string, address: string) =>
