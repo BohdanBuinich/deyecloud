@@ -6,7 +6,8 @@ import { OverviewTab } from "../features/inverter/OverviewTab";
 import { PhasesTab } from "../features/inverter/PhasesTab";
 import { readInverter, reporting } from "./inverter";
 import { formatFor } from "./format";
-import { activeAlerts, splitAlarm } from "./alerts";
+import { readAlarm } from "../../shared/locales/alarms";
+import { activeAlerts } from "./alerts";
 
 const now = 1_797_700_000;
 const device = (points: Record<string, string>): DeviceSnapshot => ({
@@ -28,7 +29,12 @@ describe("inverter phase readings", () => {
   it("uses the selected locale for numbers, units and known fault labels", () => {
     expect(formatFor("en").kwText(3210)).toBe("3.21\u00a0kW");
     expect(formatFor("uk").kwText(3210)).toBe("3,21\u00a0кВт");
-    expect(splitAlarm("F58 BMS communication fault", "en")).toEqual({ code: "F58", title: "BMS communication lost" });
+    expect(readAlarm("F58 BMS communication fault", "en")).toEqual({
+      code: "F58",
+      known: true,
+      title: "BMS communication lost",
+    });
+    expect(readAlarm("w99: Fan · slow", "en")).toEqual({ code: "W99", known: false, title: "Fan · slow" });
   });
   it("keeps negative power and prefers a measured zero over a fallback", () => {
     const m = read({

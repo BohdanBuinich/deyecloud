@@ -2,6 +2,7 @@
 import { deviceCatalog, deviceUnits, type DeviceLabel } from "../i18n/device";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 import type { DeviceData } from "../../shared/contract";
+import { channelOf } from "../../shared/measures";
 
 export interface DGroup {
   id: string;
@@ -130,12 +131,7 @@ function dynLabel(key: string, locale: AppLocale): string | undefined {
 
 /** The battery channels this inverter reports, sorted. */
 export function batteryChannels(dataList: DeviceData[]): number[] {
-  const ns = new Set<number>();
-  for (const d of dataList) {
-    const m = d.key.match(/^BatteryCurrent(\d+)$/);
-    if (m) ns.add(Number(m[1]));
-  }
-  return [...ns].sort((a, b) => a - b);
+  return [...new Set(dataList.flatMap(({ key }) => channelOf(key) ?? []))].sort((a, b) => a - b);
 }
 
 export function groupDevice(dataList: DeviceData[], locale = APP_LOCALE): DGroup[] {

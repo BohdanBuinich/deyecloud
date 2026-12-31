@@ -3,7 +3,7 @@
 import type { DayTotals } from "../../../shared/contract";
 import type { DayModel } from "../../domain/day";
 import { batteryShare, NO_ENERGY, used } from "../../domain/energy";
-import { hhmm } from "../../domain/format";
+import { endTime, hhmm, NO_VALUE, valueText, withUnit } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Delta, Duration, KeyValues, Pill, SplitBar, Tile, Timeline, Value } from "../../ui/Measure";
@@ -37,7 +37,7 @@ export function DayTiles({ day, now }: { day: DayModel; now: number }) {
         icon="pylonOff"
         tone="batt"
         title={msg("common.withoutPower")}
-        value={hasGridHistory ? <Duration min={day.outageMinutes} /> : "—"}
+        value={hasGridHistory ? <Duration min={day.outageMinutes} /> : NO_VALUE}
         bar={<Timeline from={from} to={to} marks={outages} now={hasGridHistory ? now : undefined} />}
         caption={outageCaption}
       />
@@ -45,7 +45,7 @@ export function DayTiles({ day, now }: { day: DayModel; now: number }) {
         icon="building"
         tone="ok"
         title={msg("common.used")}
-        value={hasSpans ? <Value v={kwh(used(energy))} unit={msg("unit.kwh")} /> : "—"}
+        value={hasSpans ? <Value v={kwh(used(energy))} unit={msg("unit.kwh")} /> : NO_VALUE}
         bar={<SplitBar energy={known ? energy : NO_ENERGY} />}
         caption={energyCaption}
       />
@@ -62,8 +62,8 @@ export function DailyEnergyTotals({ totals }: { totals: DayTotals }) {
     <>
       <KeyValues
         rows={[
-          { k: msg("common.used"), v: totals.use == null ? "—" : k1.format(totals.use), unit: msg("unit.kwh") },
-          { k: msg("common.gridImport"), v: totals.buy == null ? "—" : k1.format(totals.buy), unit: msg("unit.kwh") },
+          { k: msg("common.used"), v: valueText(totals.use, k1), unit: msg("unit.kwh") },
+          { k: msg("common.gridImport"), v: valueText(totals.buy, k1), unit: msg("unit.kwh") },
         ]}
       />
       <p className="foot">{msg("day.noHourly")}</p>
@@ -92,7 +92,7 @@ export function OutageList({ day: { from, to, outages, knownMinutes: known }, no
           <li key={o.from} className={o.ongoing ? "is-live" : undefined}>
             <div className="outage-head">
               <span className="outage-when num">
-                {hhmm(o.from)} – {o.ongoing ? msg("common.nowLower") : o.to >= to ? "24:00" : hhmm(o.to)}
+                {hhmm(o.from)} – {o.ongoing ? msg("common.nowLower") : endTime(o.to, to)}
                 {o.ongoing && (
                   <Pill tone="batt">
                     <i className="pulse" />
@@ -113,11 +113,7 @@ export function OutageList({ day: { from, to, outages, knownMinutes: known }, no
               )}
               <span>
                 {msg("day.batteryPrefix")}
-                <b className="num">
-                  {kwh(o.energy.batt)}
-                  {"\u00a0"}
-                  {msg("unit.kwh")}
-                </b>
+                <b className="num">{withUnit(kwh(o.energy.batt), msg("unit.kwh"))}</b>
               </span>
             </p>
             <p className="sr">

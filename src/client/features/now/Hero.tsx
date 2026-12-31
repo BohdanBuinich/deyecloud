@@ -3,6 +3,7 @@
    in one state as in any other. What a state must add, it says inside a slot. */
 import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
+import { NO_VALUE } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { Icon, type IconName } from "../../ui/Icon";
@@ -60,7 +61,7 @@ export function ChargeRing({ soc, old, low }: { soc: number | null; old?: boolea
               <small>%</small>
             </>
           ) : (
-            "—"
+            NO_VALUE
           )}
         </strong>
         <span>{msg(low ? "now.low" : "chart.charge")}</span>

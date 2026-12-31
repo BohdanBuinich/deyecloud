@@ -1,6 +1,8 @@
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
+import { HOUR_MIN } from "../../shared/durations";
 import { used, type Energy } from "../domain/energy";
+import { valueText } from "../domain/format";
 import { averageTotal, type PeriodItem } from "../domain/period";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
@@ -49,7 +51,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
             label: o.label,
             total: k0.format(used(o.energy)),
             battery: k0.format(o.energy.batt),
-            outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / 60) }) : "",
+            outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / HOUR_MIN) }) : "",
           }),
         }
       : null,
@@ -136,7 +138,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
           o.label,
           k0.format(used(o.energy)),
           k0.format(o.energy.batt),
-          o.outMin == null ? "—" : o.outMin ? k1.format(o.outMin / 60) : "0",
+          valueText(o.outMin, (min) => (min ? k1.format(min / HOUR_MIN) : "0")),
         ])}
       />
     </div>

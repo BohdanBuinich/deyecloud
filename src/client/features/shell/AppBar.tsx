@@ -2,6 +2,7 @@
 import type { Status } from "../../../shared/contract";
 import { shellCatalog } from "../../../shared/locales/shell";
 import type { Tab } from "../../app/router";
+import { NBSP } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { SettingsMenu } from "../../ui/SettingsMenu";
@@ -10,7 +11,7 @@ import { Freshness } from "./Freshness";
 import { Navigation } from "./Navigation";
 
 /** Keeps a short last part of an address ("…, 12a") on one line with what precedes it. */
-const unbroken = (address: string) => address.replace(/,\s+(\S{1,6})$/, ",\u00a0$1");
+const unbroken = (address: string) => address.replace(/,\s+(\S{1,6})$/, `,${NBSP}$1`);
 
 /** The building's name, or the app's before the first answer. */
 export function useBuildingName(status: Status | null): string {

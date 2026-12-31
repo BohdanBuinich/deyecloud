@@ -1,9 +1,23 @@
+import { DAY_MIN, HOUR_MIN, MINUTE_S } from "../../shared/durations";
 import { localeSettings, type AppLocale } from "../../shared/locales/config";
 import { addDays, dayAt, hourSlots, offsetMinutes, selectSiteTimeZone, siteParts } from "../../shared/siteTime";
 
 /** The station calendar (Europe/Kyiv unless the build says otherwise). */
 const TZ = selectSiteTimeZone(import.meta.env?.VITE_SITE_TIME_ZONE);
-const NBSP = "\u00a0";
+export const NBSP = "\u00a0";
+/** Stands where a number is missing. */
+export const NO_VALUE = "—";
+export const CELSIUS = "°C";
+/** A number and its unit, never split across lines. */
+export const withUnit = (value: string, unit: string): string => `${value}${NBSP}${unit}`;
+
+export function valueText(
+  value: number | null | undefined,
+  format: Intl.NumberFormat | ((value: number) => string),
+): string {
+  if (value == null) return NO_VALUE;
+  return typeof format === "function" ? format(value) : format.format(value);
+}
 
 const formatters = new Map<AppLocale, ReturnType<typeof createFormat>>();
 
@@ -16,7 +30,7 @@ export function formatFor(locale: AppLocale) {
 }
 
 function createFormat(locale: AppLocale) {
-  const { intl, powerUnits, durationUnits } = localeSettings[locale];
+  const { intl, kilowatt, durationUnits } = localeSettings[locale];
   const nf = (options: Intl.NumberFormatOptions) => new Intl.NumberFormat(intl, options);
   const date = (options: Intl.DateTimeFormatOptions) => {
     const f = new Intl.DateTimeFormat(intl, { ...options, timeZone: "UTC" });
@@ -25,7 +39,9 @@ function createFormat(locale: AppLocale) {
   const k0 = nf({ maximumFractionDigits: 0 });
   const k1 = nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const k2 = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const kw = nf({ minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const kilowatts = nf({ minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  /** Watts, in kilowatts. */
+  const kw = (watts: number) => kilowatts.format(watts / 1000);
   const axisN = nf({ useGrouping: false, maximumFractionDigits: 1 });
   const measurementNumber = nf({ maximumFractionDigits: 8 });
   const longDay = date({ day: "numeric", month: "long" });
@@ -44,11 +60,11 @@ function createFormat(locale: AppLocale) {
   };
   const dur = (min: number) => {
     const m = Math.max(0, Math.round(min));
-    const d = Math.floor(m / 1440),
-      h = Math.floor((m % 1440) / 60),
-      r = m % 60;
+    const d = Math.floor(m / DAY_MIN),
+      h = Math.floor((m % DAY_MIN) / HOUR_MIN),
+      r = m % HOUR_MIN;
     const [day, hour, minute] = durationUnits;
-    const part = (n: number, unit: string) => `${k0.format(n)}${NBSP}${unit}`;
+    const part = (n: number, unit: string) => withUnit(k0.format(n), unit);
     return (
       d ? [part(d, day), h ? part(h, hour) : ""] : h ? [part(h, hour), r ? part(r, minute) : ""] : [part(r, minute)]
     )
@@ -70,7 +86,7 @@ function createFormat(locale: AppLocale) {
       value.trim() && Number.isFinite(Number(value)) ? measurementNumber.format(Number(value)) : value,
     /** Energy in kWh: one decimal, two below 0.1 so a small share never reads as "0". */
     kwh: (v: number) => (v < 0.005 ? "0" : v < 0.095 ? k2.format(v) : k1.format(v)),
-    kwText: (w: number) => `${kw.format(w / 1000)}${NBSP}${powerUnits.kw}`,
+    kwText: (watts: number) => withUnit(kw(watts), kilowatt),
     dayShort,
     dayRangeShort: (from: string, to: string) => shortDay.formatRange(dayDate(from), dayDate(to)).replace(/\.$/, ""),
     dayLabelWeek: (day: string) => `${dayLabel(day)}, ${weekday(dayDate(day)).toLocaleLowerCase(intl)}`,
@@ -100,8 +116,10 @@ export const share = (value: number | null | undefined, max: number | null | und
 
 /** Clock time at the station: "16:10". */
 export const hhmm = (ts: number) => siteParts(ts, TZ).time.slice(0, 5);
+/** The end of a stretch: midnight closes its day. */
+export const endTime = (ts: number, dayEnd: number) => (ts >= dayEnd ? "24:00" : hhmm(ts));
 /** The station gives times once per reading; the page counts down to them in between. */
-export const minutesUntil = (at: number, now: number) => Math.max(0, (at - now) / 60);
+export const minutesUntil = (at: number, now: number) => Math.max(0, (at - now) / MINUTE_S);
 
 /** Station-local day of a timestamp: "2026-12-19". */
 export const dayOf = (ts: number) => dayAt(ts, TZ);

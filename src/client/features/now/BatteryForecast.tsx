@@ -2,13 +2,14 @@
    would last. Without a forecast, what it does now. The value is always one line: the label
    leads up to it ("Full at", "Full on 25 Dec at"), so a clock time never reads as a duration. */
 import type { Forecast } from "../../../shared/contract";
+import { HOUR_MIN, MINUTE_S } from "../../../shared/durations";
 import { batteryFlow } from "../../../shared/power";
-import { dayOf, hhmm, minutesUntil, siteOffsetMinutes } from "../../domain/format";
+import { dayOf, hhmm, minutesUntil, NBSP, NO_VALUE, siteOffsetMinutes } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import { Fact } from "./Hero";
 
-const ABOUT = "≈\u00a0";
+const ABOUT = `≈${NBSP}`;
 /** Past this many hours a clock time is ambiguous: the day after reads as today. */
 const LONG_H = 18;
 /** Past this many hours there is no honest number, only "longer than". */
@@ -16,9 +17,10 @@ const HORIZON_H = 96;
 /** From this many hours on, minutes would claim more than is known. */
 const WHOLE_H = 3;
 /** Ends closer than this (s) are one time. */
-const SAME_TIME_S = 15 * 60;
+const SAME_TIME_S = 15 * MINUTE_S;
 
-const roundLongDuration = (minutes: number) => (minutes < WHOLE_H * 60 ? minutes : Math.round(minutes / 60) * 60);
+const roundLongDuration = (minutes: number) =>
+  minutes < WHOLE_H * HOUR_MIN ? minutes : Math.round(minutes / HOUR_MIN) * HOUR_MIN;
 
 /** Off mains: until when the battery lasts. */
 function Remaining({ empty: end, now }: { empty: NonNullable<Forecast["empty"]>; now: number }) {
@@ -31,11 +33,11 @@ function Remaining({ empty: end, now }: { empty: NonNullable<Forecast["empty"]>;
     to = Math.max(end.to, now);
   const soonest = minutesUntil(from, now),
     latest = minutesUntil(to, now);
-  if (latest > LONG_H * 60) {
-    const [a, b] = [Math.round(soonest / 60), Math.round(latest / 60)];
+  if (latest > LONG_H * HOUR_MIN) {
+    const [a, b] = [Math.round(soonest / HOUR_MIN), Math.round(latest / HOUR_MIN)];
     const value =
-      latest > HORIZON_H * 60
-        ? msg("now.moreThan", { duration: dur(Math.min(soonest, HORIZON_H * 60)) })
+      latest > HORIZON_H * HOUR_MIN
+        ? msg("now.moreThan", { duration: dur(Math.min(soonest, HORIZON_H * HOUR_MIN)) })
         : ABOUT + (a === b ? msg("now.hours", { hours: b }) : msg("now.hoursRange", { from: a, to: b }));
     return <Fact icon="battery" label={msg("now.lastsFor")} value={value} note={msg("now.downToCutoff", { cutoff })} />;
   }
@@ -96,7 +98,7 @@ function Doing({ status: { gridOn, battW, soc } }: { status: NowState }) {
       />
     );
   }
-  if (noEstimate) return <Fact icon="battery" label={msg("flow.fromBattery")} value="—" note={noEstimate} />;
+  if (noEstimate) return <Fact icon="battery" label={msg("flow.fromBattery")} value={NO_VALUE} note={noEstimate} />;
   return (
     <Fact
       icon="battery"
@@ -117,8 +119,8 @@ export function BatteryForecast({ status, now }: { status: NowState; now: number
     reserveHours == null
       ? null
       : reserveHours > HORIZON_H
-        ? msg("now.moreThan", { duration: dur(HORIZON_H * 60) })
-        : ABOUT + dur(roundLongDuration(reserveHours * 60));
+        ? msg("now.moreThan", { duration: dur(HORIZON_H * HOUR_MIN) })
+        : ABOUT + dur(roundLongDuration(reserveHours * HOUR_MIN));
   if (full != null) {
     // A charge slower than usual is full any minute now, never in the past.
     const at = Math.max(full, now),

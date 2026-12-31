@@ -2,6 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { batteryFlow } from "../../../shared/power";
 import type { AlertItem } from "../../domain/alerts";
+import { CELSIUS, NO_VALUE, valueText, withUnit } from "../../domain/format";
 import { heat, type InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { batteryIcon, looksLow } from "../../ui/battery";
@@ -71,7 +72,7 @@ function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) 
     if (battery.w == null) return msg("inverter.unknownPower");
     const flow = batteryFlow(battery.w);
     if (flow === "idle") return msg("inverter.standby");
-    return msg(`inverter.${flow}`, { power: kw.format(Math.abs(battery.w) / 1000) });
+    return msg(`inverter.${flow}`, { power: kw(Math.abs(battery.w)) });
   };
 
   return (
@@ -86,7 +87,7 @@ function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) 
             {grid.phases.map(({ name, v }) => (
               <li key={name} data-phase={name}>
                 <span className="phase-label">{name}</span>{" "}
-                {v == null ? <span>—</span> : <Value v={axisN.format(v)} unit={msg("unit.v")} />}
+                {v == null ? <span>{NO_VALUE}</span> : <Value v={axisN.format(v)} unit={msg("unit.v")} />}
               </li>
             ))}
           </ul>
@@ -96,22 +97,22 @@ function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) 
         wide
         icon="building"
         label={msg("common.load")}
-        value={load.totalW == null ? "—" : <Value v={kw.format(load.totalW / 1000)} unit={msg("unit.kw")} />}
+        value={load.totalW == null ? NO_VALUE : <Value v={kw(load.totalW)} unit={msg("unit.kw")} />}
         note={loadNote}
         visual={<Meter value={load.loadShare} max={1} tone="accent" />}
       />
       <Vital
         icon={batteryIcon(battery.soc)}
         label={msg("common.battery")}
-        aside={battery.tempC == null ? undefined : `${k0.format(battery.tempC)}\u00a0°C`}
-        value={battery.soc == null ? "—" : <Value v={Math.round(battery.soc)} unit="%" />}
+        aside={battery.tempC == null ? undefined : withUnit(k0.format(battery.tempC), CELSIUS)}
+        value={battery.soc == null ? NO_VALUE : <Value v={Math.round(battery.soc)} unit="%" />}
         note={batteryNote()}
         visual={<Meter value={battery.soc} max={100} tone={looksLow(battery.soc) ? "low" : "ok"} />}
       />
       <Vital
         icon="temp"
         label={msg("common.inverter")}
-        value={temperature == null ? "—" : <Value v={k0.format(temperature)} unit="°C" />}
+        value={temperature == null ? NO_VALUE : <Value v={k0.format(temperature)} unit={CELSIUS} />}
         note={msg(temperatureState?.[1] ?? "chart.noDataLower")}
         visual={<Meter value={temperature} max={80} tone={temperatureState?.[0] ?? "stale"} />}
       />
@@ -138,7 +139,7 @@ export function OverviewTab({
     t: msg,
     format: { kwh, measurement },
   } = useI18n();
-  const energy = (value: number | null) => (value == null ? "—" : kwh(value));
+  const energy = (value: number | null) => valueText(value, kwh);
   return (
     <>
       <Card title={msg("common.now")} className="span-all">

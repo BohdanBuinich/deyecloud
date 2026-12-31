@@ -1,11 +1,12 @@
 /* One day: charge (%) on top, hourly use by source below, on one time axis. Time
    without mains is shaded, missing data hatched, the future greyed, "now" marked. */
 import { useId } from "preact/hooks";
+import { HOUR_S } from "../../shared/durations";
 import type { Sample } from "../../shared/power";
-import type { HourSlots } from "../../shared/siteTime";
+import { pad2, type HourSlots } from "../../shared/siteTime";
 import type { DayModel } from "../domain/day";
 import { used } from "../domain/energy";
-import { hhmm } from "../domain/format";
+import { endTime, hhmm, NO_VALUE, valueText } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { Empty } from "../ui/States";
 import { chargePlot } from "./chargePlot";
@@ -14,8 +15,6 @@ import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
 import { niceAxis } from "./scale";
 import { ScrubChart, type Slot } from "./ScrubChart";
 import { StackedBar } from "./StackedBar";
-
-const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export function DayChart({
   model,
@@ -67,7 +66,7 @@ export function DayChart({
   /* Slots: one per hour up to now. */
   const range = (i: number) => {
     const o = model.hours[i];
-    return `${hhmm(o.from)}–${o.to > now ? hhmm(now) : o.to >= end ? "24:00" : hhmm(o.to)}`;
+    return `${hhmm(o.from)}–${o.to > now ? hhmm(now) : endTime(o.to, end)}`;
   };
   const slots: (Slot | null)[] = model.hours.map((o, i) =>
     o.future
@@ -80,7 +79,7 @@ export function DayChart({
   const lastIdx = slots.reduce((a, s, i) => (s ? i : a), -1);
   // Default to the last full hour; the running hour only once it is half done.
   const running = lastIdx >= 0 && model.hours[lastIdx].to > now;
-  const initial = running && lastIdx > 0 && now - model.hours[lastIdx].from < 1800 ? lastIdx - 1 : lastIdx;
+  const initial = running && lastIdx > 0 && now - model.hours[lastIdx].from < HOUR_S / 2 ? lastIdx - 1 : lastIdx;
   const ticks = roomy ? [0, 3, 6, 9, 12, 15, 18, 21] : [0, 6, 12, 18];
   const bw = slot * 0.62;
 
@@ -200,9 +199,9 @@ export function DayChart({
           .filter((o) => !o.future)
           .map((o) => [
             hhmm(o.from),
-            !o.known ? "—" : kwh(o.energy.grid),
-            !o.known ? "—" : kwh(o.energy.batt),
-            o.socTo != null ? `${Math.round(o.socTo)}%` : "—",
+            o.known ? kwh(o.energy.grid) : NO_VALUE,
+            o.known ? kwh(o.energy.batt) : NO_VALUE,
+            valueText(o.socTo, (soc) => `${Math.round(soc)}%`),
           ])}
       />
     </div>

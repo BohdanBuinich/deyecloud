@@ -68,14 +68,10 @@ function Node({
 }
 
 function Amount({ x, y, w, tone }: { x: number; y: number; w: number; tone: FlowTone }) {
-  const {
-    t: msg,
-    format: { kw },
-  } = useI18n();
+  const { kwText } = useI18n().format;
   return (
     <text className="amount" data-tone={tone} x={x} y={y}>
-      {kw.format(Math.abs(w) / 1000)}
-      {msg("flow.kwSuffix")}
+      {kwText(Math.abs(w))}
     </text>
   );
 }

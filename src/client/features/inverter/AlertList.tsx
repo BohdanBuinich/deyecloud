@@ -1,4 +1,5 @@
 /* Inverter alerts: the overview card and one expandable row. */
+import { MINUTE_S } from "../../../shared/durations";
 import { isActiveAlert, type AlertItem } from "../../domain/alerts";
 import { dayOf } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
@@ -17,7 +18,7 @@ function AlertRow({ a, now, open }: { a: AlertItem; now: number; open?: boolean 
   const when =
     a.start == null
       ? null
-      : msg("alarm.started", { time: whenText(a.start, dayOf(now)), duration: dur((now - a.start) / 60) });
+      : msg("alarm.started", { time: whenText(a.start, dayOf(now)), duration: dur((now - a.start) / MINUTE_S) });
   const row = (
     <>
       <span className="alert-icon">

@@ -8,7 +8,8 @@
 import type { DeviceSnapshot } from "../../shared/contract";
 import { APP_LOCALE, localeSettings, localized, type AppLocale } from "../../shared/locales/config";
 import { diagnosticsCatalog } from "../i18n/diagnostics";
-import { readMeasures, type Measures } from "../../shared/measures";
+import { channelCurrentKey, gridVoltageKey, PHASES, POINT, readMeasures, type Measures } from "../../shared/measures";
+import { HEAT_C, spreadPct } from "./inverter";
 
 interface Insight {
   tone: "info" | "warn";
@@ -30,13 +31,8 @@ interface Inspection {
 
 type Check = (inspection: Inspection) => Insight | null;
 
-const PHASES = ["A", "B", "C"] as const;
-
-/** The part of the largest value that separates it from the smallest, %. */
-function spreadPct(values: number[]): number {
-  const max = Math.max(...values);
-  return max > 0 ? ((max - Math.min(...values)) / max) * 100 : 0;
-}
+/** Deye's letters for the phases of the load. */
+const LOAD_PHASES = ["A", "B", "C"] as const;
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const isNumber = (n: number | null): n is number => n != null;
@@ -45,22 +41,22 @@ const about = (...sentences: string[]) => sentences.join(" ");
 /** Imbalance matters only against what a phase can carry, a third of the inverter's rating:
  *  a 1.5 kW air conditioner on a 4 kW phase is normal life. */
 const phaseLoad: Check = ({ read, copy, whole }) => {
-  const loads = PHASES.map((phase) => read(`LoadPhasePower${phase}`))
+  const loads = LOAD_PHASES.map((phase) => read(`LoadPhasePower${phase}`))
     .filter(isNumber)
     .map(Math.abs);
-  const rated = read("RatedPower") ?? 0;
-  if (loads.length < PHASES.length || rated <= 0) return null;
+  const rated = read(POINT.ratedPower) ?? 0;
+  if (loads.length < LOAD_PHASES.length || rated <= 0) return null;
   const highest = Math.max(...loads),
-    stress = highest / (rated / PHASES.length),
+    stress = highest / (rated / LOAD_PHASES.length),
     spread = spreadPct(loads);
   if (spread < 40 || stress < 0.5) return null;
   return {
     tone: spread >= 65 && stress >= 0.8 ? "warn" : "info",
     title: copy.phaseImbalance(Math.round(spread)),
     detail: about(
-      copy.highestPhase(PHASES[loads.indexOf(highest)], whole(highest), Math.round((highest / sum(loads)) * 100)) +
+      copy.highestPhase(LOAD_PHASES[loads.indexOf(highest)], whole(highest), Math.round((highest / sum(loads)) * 100)) +
         copy.lowestPhase(whole(Math.min(...loads))),
-      PHASES.map((phase, i) => copy.phaseLoad(phase, whole(loads[i]))).join(" · "),
+      LOAD_PHASES.map((phase, i) => copy.phaseLoad(phase, whole(loads[i]))).join(" · "),
       copy.unevenLoadDetail,
     ),
   };
@@ -68,7 +64,7 @@ const phaseLoad: Check = ({ read, copy, whole }) => {
 
 const idleChannels: Check = ({ read, channels, copy, tenths }) => {
   const currents = channels
-    .map((n) => ({ n, amps: read(`BatteryCurrent${n}`) }))
+    .map((n) => ({ n, amps: read(channelCurrentKey(n)) }))
     .filter((c): c is { n: number; amps: number } => c.amps != null);
   const highest = Math.max(0, ...currents.map(({ amps }) => Math.abs(amps)));
   const idle = currents.filter(({ amps }) => Math.abs(amps) < Math.max(0.5, highest * 0.15));
@@ -88,8 +84,8 @@ const idleChannels: Check = ({ read, channels, copy, tenths }) => {
 };
 
 const inverterLoad: Check = ({ read, copy, whole }) => {
-  const rated = read("RatedPower") ?? 0,
-    output = read("TotalInverterOutputPower") ?? 0;
+  const rated = read(POINT.ratedPower) ?? 0,
+    output = read(POINT.outputPower) ?? 0;
   const share = rated > 0 ? (output / rated) * 100 : 0;
   if (share < 85) return null;
   return {
@@ -107,9 +103,7 @@ const TOLERANCE_V = 0.1;
 const TOLERANCE_HZ = 0.01;
 
 const liveVolts = (read: Measures) =>
-  [1, 2, 3]
-    .map((i) => ({ name: `L${i}`, volts: read(`GridVoltageL${i}`) ?? 0 }))
-    .filter(({ volts }) => volts > PHASE_LIVE_V);
+  PHASES.map((name) => ({ name, volts: read(gridVoltageKey(name)) ?? 0 })).filter(({ volts }) => volts > PHASE_LIVE_V);
 const listVolts = (phases: { name: string; volts: number }[], tenths: Inspection["tenths"]) =>
   phases.map(({ name, volts }) => `${name} ${tenths(volts)} V`).join(" · ");
 
@@ -134,7 +128,7 @@ const gridVoltage: Check = ({ read, nominal: { v }, copy, tenths }) => {
 const voltageSpread: Check = ({ read, copy, tenths }) => {
   const phases = liveVolts(read),
     spread = spreadPct(phases.map(({ volts }) => volts));
-  if (phases.length < 3 || spread < 6) return null;
+  if (phases.length < PHASES.length || spread < 6) return null;
   return {
     tone: "warn",
     title: copy.voltageSpread(Math.round(spread)),
@@ -143,7 +137,7 @@ const voltageSpread: Check = ({ read, copy, tenths }) => {
 };
 
 const gridFrequency: Check = ({ read, nominal: { hz }, copy }) => {
-  const measured = read("GridFrequency") ?? read("ACOutputFrequencyR") ?? 0;
+  const measured = read(POINT.gridFrequency) ?? read("ACOutputFrequencyR") ?? 0;
   if (!hz || measured <= 0 || Math.abs(measured - hz) <= hz * TOLERANCE_HZ) return null;
   return {
     tone: "warn",
@@ -153,9 +147,9 @@ const gridFrequency: Check = ({ read, nominal: { hz }, copy }) => {
 };
 
 const inverterTemperature: Check = ({ read, copy, tenths }) => {
-  const celsius = read("AC Temperature");
-  if (celsius == null || celsius < 60) return null;
-  const critical = celsius >= 75;
+  const celsius = read(POINT.inverterTemperature);
+  if (celsius == null || celsius < HEAT_C.hot) return null;
+  const critical = celsius >= HEAT_C.critical;
   return {
     tone: critical ? "warn" : "info",
     title: copy.hotInverter(tenths(celsius)),
@@ -163,13 +157,16 @@ const inverterTemperature: Check = ({ read, copy, tenths }) => {
   };
 };
 
+/** Between these a battery charges and ages normally. */
+const BATTERY_C = { cold: 5, hot: 45 } as const;
+
 const batteryTemperature: Check = ({ read, copy, tenths }) => {
-  const celsius = read("Temperature- Battery");
-  if (celsius == null || (celsius > 5 && celsius < 45)) return null;
+  const celsius = read(POINT.batteryTemperature);
+  if (celsius == null || (celsius > BATTERY_C.cold && celsius < BATTERY_C.hot)) return null;
   return {
     tone: "warn",
     title: copy.batteryTemperature(tenths(celsius)),
-    detail: celsius >= 45 ? copy.hotBattery : copy.coldBattery,
+    detail: celsius >= BATTERY_C.hot ? copy.hotBattery : copy.coldBattery,
   };
 };
 

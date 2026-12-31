@@ -3,6 +3,7 @@
 import { batch, signal, type Signal } from "@preact/signals";
 import * as v from "valibot";
 import { applyPatch, PING, PONG, Sync, type Day, type Holding, type Resync, type Status } from "../../shared/contract";
+import { MINUTE_MS } from "../../shared/durations";
 import type { ReportEvent } from "../app/report";
 import type { ServerClock } from "./clock";
 
@@ -42,11 +43,11 @@ export interface LinkDeps {
 
 const SYNC_WITHIN_MS = 5000,
   RETRY_MS = [1000, 2000];
-const POLL_MS = 60_000,
-  SOCKET_WHILE_POLLING_MS = 300_000;
+const POLL_MS = MINUTE_MS,
+  SOCKET_WHILE_POLLING_MS = 5 * MINUTE_MS;
 const PING_EVERY_MS = 25_000,
   PONG_WITHIN_MS = 8000,
-  HIDDEN_CLOSE_MS = 60_000,
+  HIDDEN_CLOSE_MS = MINUTE_MS,
   REFRESH_WITHIN_MS = 8000;
 const OPEN = 1;
 

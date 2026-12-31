@@ -1,7 +1,8 @@
+import { MINUTE_S } from "../../shared/durations";
 import type { Sample } from "../../shared/power";
 
 type Point = { x: number; y: number };
-const GAP_S = 15 * 60;
+const GAP_S = 15 * MINUTE_S;
 
 /** Omit points that stay within the given vertical distance of a straight segment. */
 function simplify(points: Point[], tolerance: number): Point[] {

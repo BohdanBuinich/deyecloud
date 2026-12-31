@@ -1,4 +1,6 @@
 import { useState } from "preact/hooks";
+import { LOG_DAYS } from "../../../shared/contract";
+import { MINUTE_MS, MINUTE_S } from "../../../shared/durations";
 import { getEvents } from "../../api/endpoints";
 import type { AlertItem } from "../../domain/alerts";
 import { dayOf, hhmm } from "../../domain/format";
@@ -60,7 +62,9 @@ export function LogTab({
   const currentDay = dayOf(now);
   const showGrid = filter !== "alerts";
   const showAlarms = filter !== "events";
-  const { data, failed, reload } = useLoad("events", showGrid ? () => getEvents(7) : null, { everyMs: 5 * 60_000 });
+  const { data, failed, reload } = useLoad("events", showGrid ? () => getEvents(LOG_DAYS) : null, {
+    everyMs: 5 * MINUTE_MS,
+  });
   const waitingForGrid = showGrid && !data;
   const unknownAlarms = showAlarms && !alarmsKnown;
 
@@ -119,7 +123,7 @@ export function LogTab({
         title: alarm.title,
         detail: msg("log.resolved", {
           start: whenText(alarm.start, currentDay),
-          duration: dur((alarm.end - alarm.start) / 60),
+          duration: dur((alarm.end - alarm.start) / MINUTE_S),
         }),
       });
     }

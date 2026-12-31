@@ -1,10 +1,12 @@
 /* Choose a metric and time range. Grid voltage compares three phases. */
 import { useState } from "preact/hooks";
+import { MINUTE_MS, MINUTE_S, HOUR_MIN } from "../../../shared/durations";
+import { gridVoltageKey, PHASES, POINT, type PhaseName } from "../../../shared/measures";
 import { GRID_ON_V } from "../../../shared/power";
 import { getDeviceHistory } from "../../api/endpoints";
 import { PhaseMark, TrendChart, type TrendTrace } from "../../charts/TrendChart";
-import { hhmm } from "../../domain/format";
-import { GRID_PHASES, summarizeTrends, voltageKey, type GridPhase } from "../../domain/trends";
+import { CELSIUS, hhmm, valueText } from "../../domain/format";
+import { summarizeTrends } from "../../domain/trends";
 import { useI18n } from "../../i18n/useI18n";
 import type { MessageId } from "../../i18n/catalog";
 import { Card } from "../../ui/Card";
@@ -19,13 +21,13 @@ type Metric = {
   chip: MessageId;
   wide?: MessageId;
   name: MessageId;
-  unit: "volts" | "%" | "°C";
+  unit: "volts" | "%" | typeof CELSIUS;
   range?: [number, number];
   offBelow?: number;
   decimals?: 1;
 } & ({ id: "grid"; key?: never } | { id: "soc" | "bv" | "temp"; key: string });
 const METRICS: Metric[] = [
-  { id: "soc", key: "SOC", chip: "common.charge", name: "trend.batteryCharge", unit: "%", range: [0, 100] },
+  { id: "soc", key: POINT.soc, chip: "common.charge", name: "trend.batteryCharge", unit: "%", range: [0, 100] },
   {
     id: "grid",
     chip: "common.grid",
@@ -35,19 +37,26 @@ const METRICS: Metric[] = [
     offBelow: GRID_ON_V,
     decimals: 1,
   },
-  { id: "bv", key: "BatteryVoltage", chip: "common.battery", name: "trend.batteryVoltage", unit: "volts", decimals: 1 },
+  {
+    id: "bv",
+    key: POINT.batteryVoltage,
+    chip: "common.battery",
+    name: "trend.batteryVoltage",
+    unit: "volts",
+    decimals: 1,
+  },
   {
     id: "temp",
-    key: "AC Temperature",
+    key: POINT.inverterTemperature,
     chip: "trend.tempShort",
     wide: "common.temperature",
     name: "trend.inverterTemp",
-    unit: "°C",
+    unit: CELSIUS,
   },
 ];
 const KEYS = [
-  ...METRICS.flatMap((metric) => (metric.key ? [metric.key] : GRID_PHASES.map(voltageKey))),
-  "Temperature- Battery",
+  ...METRICS.flatMap((metric) => (metric.key ? [metric.key] : PHASES.map(gridVoltageKey))),
+  POINT.batteryTemperature,
 ];
 const RANGES = [
   [1, "trend.lastDay"],
@@ -62,13 +71,13 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
   } = useI18n();
   const [range, setRange] = useState<number>(1);
   const [id, setId] = useState<Metric["id"]>("soc");
-  const [visiblePhases, setVisiblePhases] = useState<readonly GridPhase[]>(GRID_PHASES);
+  const [visiblePhases, setVisiblePhases] = useState<readonly PhaseName[]>(PHASES);
   const {
     data: wanted,
     failed,
     reload,
   } = useLoad(`trend:${sn}:${range}`, () => getDeviceHistory(sn, range, KEYS), {
-    everyMs: range === 1 ? 10 * 60_000 : 0,
+    everyMs: range === 1 ? 10 * MINUTE_MS : 0,
   });
   const { shown: data, outgoing } = useOutgoing(wanted, failed),
     days = data?.days ?? range;
@@ -76,7 +85,7 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
   const name = msg(m.name),
     unit = m.unit === "volts" ? msg("unit.v") : m.unit;
   const s = (key: string) => data?.series[key];
-  const stepMin = data ? Math.round(data.bucketSeconds / 60) : 15;
+  const stepMin = data ? Math.round(data.bucketSeconds / MINUTE_S) : 0;
   const summary = data && summarizeTrends(data.series);
   function intervalDetail(time: number) {
     if (!data || days !== 1) return;
@@ -86,14 +95,14 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
   }
   const traces: TrendTrace[] =
     m.id === "grid"
-      ? GRID_PHASES.map((phase) => ({
+      ? PHASES.map((phase) => ({
           phase,
-          points: s(voltageKey(phase))?.points ?? [],
+          points: s(gridVoltageKey(phase))?.points ?? [],
           hidden: !visiblePhases.includes(phase),
         }))
       : [{ points: s(m.key)?.points ?? [] }];
 
-  function togglePhase(phase: GridPhase) {
+  function togglePhase(phase: PhaseName) {
     setVisiblePhases((shown) => (shown.includes(phase) ? shown.filter((entry) => entry !== phase) : [...shown, phase]));
   }
 
@@ -131,7 +140,7 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
         </div>
         {m.id === "grid" && (
           <div className="trend-phase-controls" role="group" aria-label={msg("trend.phaseFilter")}>
-            {GRID_PHASES.map((phase) => (
+            {PHASES.map((phase) => (
               <button
                 key={phase}
                 type="button"
@@ -168,7 +177,9 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
                 range={m.range}
                 offBelow={m.offBelow}
                 interval={
-                  stepMin >= 60 ? msg("trend.hours", { value: stepMin / 60 }) : msg("trend.minutes", { value: stepMin })
+                  stepMin >= HOUR_MIN
+                    ? msg("trend.hours", { value: stepMin / HOUR_MIN })
+                    : msg("trend.minutes", { value: stepMin })
                 }
               />
             )}
@@ -181,13 +192,13 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
             rows={[
               {
                 k: msg("battery.lowestCharge"),
-                v: summary.lowCharge ? k0.format(summary.lowCharge.value) : "—",
+                v: valueText(summary.lowCharge?.value, k0),
                 unit: "%",
                 detail: summary.lowCharge ? intervalDetail(summary.lowCharge.time) : undefined,
               },
               {
                 k: msg("trend.minGrid"),
-                v: summary.gridMin ? k1.format(summary.gridMin.value) : "—",
+                v: valueText(summary.gridMin?.value, k1),
                 unit: msg("unit.v"),
                 detail: summary.gridMin ? (
                   <>
@@ -200,13 +211,13 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
               },
               {
                 k: msg("trend.maxInverterTemp"),
-                v: summary.maxInverterTemp ? k0.format(summary.maxInverterTemp.value) : "—",
-                unit: "°C",
+                v: valueText(summary.maxInverterTemp?.value, k0),
+                unit: CELSIUS,
               },
               {
                 k: msg("trend.maxBatteryTemp"),
-                v: summary.maxBatteryTemp ? k0.format(summary.maxBatteryTemp.value) : "—",
-                unit: "°C",
+                v: valueText(summary.maxBatteryTemp?.value, k0),
+                unit: CELSIUS,
               },
             ]}
           />

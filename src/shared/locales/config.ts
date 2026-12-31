@@ -2,10 +2,10 @@ export const localeSettings = {
   uk: {
     name: "Українська",
     intl: "uk-UA",
-    powerUnits: { w: "Вт", kw: "кВт", hz: "Гц" },
+    kilowatt: "кВт",
     durationUnits: ["д", "год", "хв"],
   },
-  en: { name: "English", intl: "en-GB", powerUnits: { w: "W", kw: "kW", hz: "Hz" }, durationUnits: ["d", "h", "min"] },
+  en: { name: "English", intl: "en-GB", kilowatt: "kW", durationUnits: ["d", "h", "min"] },
 } as const;
 
 export type AppLocale = keyof typeof localeSettings;

@@ -1,10 +1,12 @@
 /* Pieces around the plots: the energy readout, the legend, the data table toggle. */
 import type { ComponentChildren } from "preact";
+import { HOUR_MIN } from "../../shared/durations";
 import { used, type Energy } from "../domain/energy";
+import { NO_VALUE, withUnit } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { batteryIcon } from "../ui/battery";
 import { Icon } from "../ui/Icon";
-import { Delta, Pill, SplitBar } from "../ui/Measure";
+import { Delta, Pill, SplitBar, Unit } from "../ui/Measure";
 
 /** Selected slot: its time, total use, the grid / battery split. */
 export function EnergyReadout({
@@ -33,10 +35,7 @@ export function EnergyReadout({
         ) : (
           <span className="value num">
             {fmt(used(energy))}
-            <small>
-              {"\u00a0"}
-              {msg("unit.kwh")}
-            </small>
+            <Unit>{msg("unit.kwh")}</Unit>
           </span>
         )}
       </p>
@@ -44,12 +43,12 @@ export function EnergyReadout({
       <p className="readout-keys">
         <span>
           <i className="key" data-key="ok" />
-          <b className="num">{none ? "—" : fmt(energy.grid)}</b>
+          <b className="num">{none ? NO_VALUE : fmt(energy.grid)}</b>
           {msg("chart.fromGrid")}
         </span>
         <span>
           <i className="key" data-key="batt" />
-          <b className="num">{none ? "—" : fmt(energy.batt)}</b>
+          <b className="num">{none ? NO_VALUE : fmt(energy.batt)}</b>
           {msg("chart.fromBattery")}
         </span>
       </p>
@@ -81,14 +80,10 @@ export function OutagePill({ min }: { min: number | null }) {
         {msg("chart.noOutages")}
       </Pill>
     );
-  const h = min / 60;
+  const h = min / HOUR_MIN;
   return (
     <Pill icon="pylonOff" tone="batt">
-      <b className="num">
-        {h >= 10 ? k0.format(h) : k1.format(h)}
-        {"\u00a0"}
-        {msg("unit.hour")}
-      </b>
+      <b className="num">{withUnit((h >= 10 ? k0 : k1).format(h), msg("unit.hour"))}</b>
       {msg("chart.outageSuffix")}
     </Pill>
   );

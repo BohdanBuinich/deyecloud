@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "preact/hooks";
+import { MINUTE_MS } from "../../../shared/durations";
 import { getBatteryHealth, getDevice } from "../../api/endpoints";
 import { activeAlerts, endedAlerts, isActiveAlert } from "../../domain/alerts";
 import { readInverter, reporting } from "../../domain/inverter";
@@ -22,7 +23,7 @@ export function InverterScreen({ now }: { now: number }) {
   const [section, setSection] = useState<InverterSection>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const device = useLoad("device", getDevice, { everyMs: 60_000 });
+  const device = useLoad("device", getDevice, { everyMs: MINUTE_MS });
   const health = useLoad("battery-health", getBatteryHealth);
   const snapshot = device.data;
   const model = useMemo(() => (snapshot ? readInverter(snapshot, locale) : null), [snapshot, locale]);

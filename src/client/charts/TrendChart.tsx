@@ -2,10 +2,11 @@
 import type { ComponentChildren } from "preact";
 import { useId } from "preact/hooks";
 import type { TrendSeries } from "../../shared/contract";
-import { dayOf, hhmm } from "../domain/format";
-import { GRID_PHASES, trendTimeline, type GridPhase, type TrendWindow } from "../domain/trends";
+import { PHASES, type PhaseName } from "../../shared/measures";
+import { dayOf, hhmm, NO_VALUE } from "../domain/format";
+import { trendTimeline, type TrendWindow } from "../domain/trends";
 import { useI18n } from "../i18n/useI18n";
-import { Pill } from "../ui/Measure";
+import { Pill, Unit } from "../ui/Measure";
 import { Empty } from "../ui/States";
 import { Legend } from "./parts";
 import { LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
@@ -14,11 +15,11 @@ import { ScrubChart } from "./ScrubChart";
 
 export interface TrendTrace {
   points: TrendSeries["points"];
-  phase?: GridPhase;
+  phase?: PhaseName;
   hidden?: boolean;
 }
 
-export function PhaseMark({ phase }: { phase: GridPhase }) {
+export function PhaseMark({ phase }: { phase: PhaseName }) {
   return (
     <svg className="phase-mark" data-phase={phase} viewBox="0 0 24 12" aria-hidden="true">
       <path d="M1 6h22" />
@@ -53,7 +54,7 @@ function TrendReadout({
   unit: string;
   fmt: (v: number) => string;
   multi: boolean;
-  readings: { phase?: GridPhase; value: number | null }[];
+  readings: { phase?: PhaseName; value: number | null }[];
   badge: ComponentChildren;
 }) {
   const { t: msg } = useI18n();
@@ -73,7 +74,7 @@ function TrendReadout({
               <dt>{phase}</dt>
               <dd className="num">
                 {value == null ? (
-                  "—"
+                  NO_VALUE
                 ) : (
                   <>
                     {fmt(value)}
@@ -91,10 +92,7 @@ function TrendReadout({
           ) : (
             <span className="value num">
               {fmt(single)}
-              <small>
-                {"\u00a0"}
-                {unit}
-              </small>
+              <Unit>{unit}</Unit>
             </span>
           )}
         </p>
@@ -184,9 +182,7 @@ export function TrendChart({
       return phase ? `${phase}: ${reading}` : reading;
     });
     const belowGrid =
-      offBelow != null &&
-      values.length === GRID_PHASES.length &&
-      values.every((value) => value != null && value < offBelow)
+      offBelow != null && values.length === PHASES.length && values.every((value) => value != null && value < offBelow)
         ? msg("trend.allPhasesBelow", { threshold: axisN.format(offBelow), unit })
         : undefined;
     if (belowGrid) readings.push(belowGrid);

@@ -1,6 +1,6 @@
 /* The energy the building used, by where it came from: the one place that decides it, for
    the hours of a day and for the totals of days and months. */
-import { batteryFlow, overlapSeconds, sampleEnd, type Sample, type Span } from "../../shared/power";
+import { batteryFlow, JOULES_PER_KWH, overlapSeconds, sampleEnd, type Sample, type Span } from "../../shared/power";
 import type { DayTotals } from "../../shared/contract";
 import { share } from "./format";
 
@@ -25,8 +25,6 @@ interface Supply {
   gridW: number;
   battW: number;
 }
-
-const JOULES_PER_KWH = 3.6e6;
 
 /** Watts from the battery. Off mains it carries the whole load, whatever its own reading
  *  says: the inverter reads the two at slightly different moments, and they part by

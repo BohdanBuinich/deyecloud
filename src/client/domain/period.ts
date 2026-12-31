@@ -1,12 +1,10 @@
 /* History periods: moving through days / months / years, and the month and year
    roll-ups the History screen shows. */
-import type { MonthRow, YearRow } from "../../shared/contract";
+import type { MonthRow, Period, YearRow } from "../../shared/contract";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
 import { addUp, energyOfTotals, used, type Energy } from "./energy";
-import { addDays, daysInMonth, monthStart } from "../../shared/siteTime";
+import { addDays, daysInMonth, monthStart, pad2 } from "../../shared/siteTime";
 import { formatFor } from "./format";
-
-export type Period = "day" | "month" | "year";
 
 /** The part of a date that names the period: "2026-12-19", "2026-12" or "2026". */
 export const periodKey = (p: Period, date: string) => date.slice(0, p === "day" ? 10 : p === "month" ? 7 : 4);
@@ -69,7 +67,7 @@ export function monthSummary(
   const ym = date.slice(0, 7);
   const by = new Map(rows.filter((r) => r.day.slice(0, 7) === ym && r.day <= todayStr).map((r) => [r.day, r]));
   const items = Array.from({ length: daysInMonth(date) }, (_, i) => {
-    const day = `${ym}-${String(i + 1).padStart(2, "0")}`;
+    const day = `${ym}-${pad2(i + 1)}`;
     const r = by.get(day);
     return r ? item(dayLabel(day), r, day === todayStr, day < todayStr) : null;
   });
@@ -87,7 +85,7 @@ export function yearSummary(
     cur = todayStr.slice(0, 7);
   const by = new Map(rows.filter((r) => r.month.slice(0, 4) === y && r.month <= cur).map((r) => [r.month, r]));
   const items = Array.from({ length: 12 }, (_, i) => {
-    const ym = `${y}-${String(i + 1).padStart(2, "0")}`;
+    const ym = `${y}-${pad2(i + 1)}`;
     const r = by.get(ym);
     return r ? item(monthName(i + 1), r, ym === cur, ym < cur && r.days >= daysInMonth(ym)) : null;
   });

@@ -1,6 +1,7 @@
 /* One station day as the screens draw it: every hour's energy by source and charge, the
    outages, and the totals. The station's spans give the grid state, the samples the rest. */
 import type { Day } from "../../shared/contract";
+import { MINUTE_S } from "../../shared/durations";
 import { gridMinutes, SAMPLE_SPAN_S, socAt, type Span } from "../../shared/power";
 import type { HourSlots } from "../../shared/siteTime";
 import { addUp, energyBetween, NO_ENERGY, supplies, type Energy } from "./energy";
@@ -88,7 +89,7 @@ export function dayModel(
     .map(({ from, to }): Outage => ({
       from,
       to,
-      minutes: Math.round((to - from) / 60),
+      minutes: Math.round((to - from) / MINUTE_S),
       ongoing: ongoingUntil != null && to >= ongoingUntil,
       socFrom: socAt(points, from),
       socTo: socEnding(to),

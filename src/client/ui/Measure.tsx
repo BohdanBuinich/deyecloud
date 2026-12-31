@@ -1,24 +1,30 @@
 /* Small read-only pieces for numbers: a value with its unit, bars, key/value lists,
    pills. Every bar takes a 0…1 share and clamps it, so no value can draw outside. */
 import type { ComponentChildren } from "preact";
+import { HOUR_MIN } from "../../shared/durations";
 import { used, type Energy } from "../domain/energy";
-import { share } from "../domain/format";
+import { NBSP, NO_VALUE, share } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { Icon, type IconName } from "./Icon";
 
 export type Tone = "ok" | "batt" | "low" | "stale" | "accent";
+
+/** A small unit after its number, on the same line. */
+export function Unit({ children }: { children: ComponentChildren }) {
+  return (
+    <small>
+      {NBSP}
+      {children}
+    </small>
+  );
+}
 
 /** "3.21 kW": the number large, the unit small, never split across lines. */
 export function Value({ v, unit, className = "" }: { v: ComponentChildren; unit?: string; className?: string }) {
   return (
     <span className={`value num ${className}`}>
       {v}
-      {unit && v !== "—" ? (
-        <small>
-          {"\u00a0"}
-          {unit}
-        </small>
-      ) : null}
+      {unit && v !== NO_VALUE ? <Unit>{unit}</Unit> : null}
     </span>
   );
 }
@@ -171,35 +177,21 @@ export function Delta({ n }: { n: number }) {
 export function Duration({ min }: { min: number }) {
   const { t: msg } = useI18n();
   const m = Math.max(0, Math.round(min)),
-    h = Math.floor(m / 60),
-    r = m % 60;
+    h = Math.floor(m / HOUR_MIN),
+    r = m % HOUR_MIN;
   return (
     <span className="value num">
-      {h ? (
+      {h > 0 && (
         <>
           {h}
-          <small>
-            {"\u00a0"}
-            {msg("unit.hour")}
-          </small>
-          {r ? (
-            <>
-              {" "}
-              {r}
-              <small>
-                {"\u00a0"}
-                {msg("unit.min")}
-              </small>
-            </>
-          ) : null}
+          <Unit>{msg("unit.hour")}</Unit>
         </>
-      ) : (
+      )}
+      {h > 0 && r > 0 && " "}
+      {(r > 0 || !h) && (
         <>
           {r}
-          <small>
-            {"\u00a0"}
-            {msg("unit.min")}
-          </small>
+          <Unit>{msg("unit.min")}</Unit>
         </>
       )}
     </span>

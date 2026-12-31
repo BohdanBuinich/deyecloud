@@ -1,9 +1,10 @@
 /* Recorded days, months and years. The period on screen stays until the chosen one is ready. */
 import { useMemo, useState } from "preact/hooks";
 import { getDay, getMonth, getSettings, getYear } from "../../api/endpoints";
-import type { Day } from "../../../shared/contract";
+import { PERIODS, type Day, type Period } from "../../../shared/contract";
+import { MINUTE_MS } from "../../../shared/durations";
 import { dayOf } from "../../domain/format";
-import { periodKey, shiftPeriod, type Period } from "../../domain/period";
+import { periodKey, shiftPeriod } from "../../domain/period";
 import { useI18n } from "../../i18n/useI18n";
 import { role } from "../../state/session";
 import { Segmented, Stepper } from "../../ui/Controls";
@@ -14,8 +15,7 @@ import { FailedCard } from "../../ui/States";
 import { DayActivity } from "../day/DayActivity";
 import { PeriodView, type PeriodData } from "./PeriodView";
 
-const PERIODS = ["day", "month", "year"] as const;
-const RELOAD_CURRENT_MS = 10 * 60_000;
+const RELOAD_CURRENT_MS = 10 * MINUTE_MS;
 
 type Shown = PeriodData | { kind: "day"; date: string; day: Day };
 

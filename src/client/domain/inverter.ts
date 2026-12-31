@@ -3,7 +3,15 @@
    live here, in one tested place. */
 import type { DeviceSnapshot } from "../../shared/contract";
 import { batteryChannels, groupDevice, inverterType, type DGroup } from "./measurePoints";
-import { readMeasures, type Measures } from "../../shared/measures";
+import {
+  channelCurrentKey,
+  gridVoltageKey,
+  PHASES,
+  POINT,
+  readMeasures,
+  type Measures,
+  type PhaseName,
+} from "../../shared/measures";
 import { GRID_ON_V } from "../../shared/power";
 import { STALE_AFTER_S } from "../../shared/freshness";
 import { APP_LOCALE, type AppLocale } from "../../shared/locales/config";
@@ -20,7 +28,7 @@ const pick = (r: Measures, ...keys: string[]) => {
 /** One phase. Power keeps Deye's sign: on the grid + is import, on the inverter
  *  output − means the phase pushes energy back into the inverter. */
 export interface Phase {
-  name: "L1" | "L2" | "L3";
+  name: PhaseName;
   v: number | null;
   a: number | null;
   w: number | null;
@@ -64,8 +72,12 @@ export interface InverterModel {
   groups: DGroup[];
 }
 
-const PH = [1, 2, 3] as const;
-const name = (i: 1 | 2 | 3): Phase["name"] => `L${i}` as const;
+/** The part of the largest value that separates it from the smallest, %. */
+export function spreadPct(values: number[]): number {
+  const max = Math.max(...values);
+  return max > 0 ? ((max - Math.min(...values)) / max) * 100 : 0;
+}
+
 const ABC = ["A", "B", "C"];
 const OUT_V = ["ACVoltageRUA", "ACVoltageSVB", "ACVoltageTWC"];
 const OUT_A = ["ACCurrentRUA", "ACCurrentSVB", "ACCurrentTWC"];
@@ -87,25 +99,25 @@ export function reporting(
 
 export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE): InverterModel {
   const r = readMeasures(dev.dataList);
-  const gridPhases = PH.map((i): Phase => ({
-    name: name(i),
-    v: r(`GridVoltageL${i}`),
-    a: r(`GridCurrentL${i}`),
-    w: pick(r, `GridPowerL${i}`, `ExternalCT${i}Power`),
+  const gridPhases = PHASES.map((name, i): Phase => ({
+    name,
+    v: r(gridVoltageKey(name)),
+    a: r(`GridCurrent${name}`),
+    w: pick(r, `GridPower${name}`, `ExternalCT${i + 1}Power`),
   }));
   const volts = gridPhases.map((p) => p.v).filter((v): v is number => v != null);
-  const loadPhases = PH.map((i, k): Phase => ({
-    name: name(i),
-    v: r(`LoadVoltageL${i}`),
+  const loadPhases = PHASES.map((name, i): Phase => ({
+    name,
+    v: r(`LoadVoltage${name}`),
     a: null,
-    w: pick(r, `LoadPowerL${i}`, `LoadPhasePower${ABC[k]}`),
+    w: pick(r, `LoadPower${name}`, `LoadPhasePower${ABC[i]}`),
   }));
   const loadW = loadPhases.map((p) => p.w).filter((w): w is number => w != null);
-  const loadTotal = pick(r, "TotalConsumptionPower", "TotalLoadPower");
-  const ratedW = r("RatedPower");
+  const loadTotal = pick(r, POINT.loadPower, "TotalLoadPower");
+  const ratedW = r(POINT.ratedPower);
   const bmsLo = r("BMSDisChargeVoltage"),
-    bmsHi = r("BMSChargeVoltage");
-  const maxLoad = loadW.length === 3 && loadW.every((w) => w >= 0) ? Math.max(...loadW) : 0;
+    bmsHi = r(POINT.batteryChargeVoltage);
+  const loaded = loadW.length === PHASES.length && loadW.every((w) => w >= 0) && loadW.some((w) => w > 0);
   return {
     sn: dev.sn,
     model: inverterType(dev.type, locale),
@@ -114,7 +126,7 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
     alarmsKnown: dev.alarms != null,
     grid: {
       on: volts.length ? volts.some((v) => v >= GRID_ON_V) : null,
-      hz: r("GridFrequency"),
+      hz: r(POINT.gridFrequency),
       phases: gridPhases,
       importToday: r("DailyEnergyPurchased"),
     },
@@ -122,29 +134,29 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
       totalW: loadTotal,
       loadShare: loadTotal != null && ratedW ? loadTotal / ratedW : null,
       phases: loadPhases,
-      imbalancePct: maxLoad > 0 ? Math.round(((maxLoad - Math.min(...loadW)) / maxLoad) * 100) : null,
+      imbalancePct: loaded ? Math.round(spreadPct(loadW)) : null,
       today: r("DailyConsumption"),
     },
     output: {
-      totalW: r("TotalInverterOutputPower"),
-      phases: PH.map((i, k): Phase => ({
-        name: name(i),
-        v: r(OUT_V[k]),
-        a: r(OUT_A[k]),
-        w: r(`InverterOutputPowerL${i}`),
+      totalW: r(POINT.outputPower),
+      phases: PHASES.map((name, i): Phase => ({
+        name,
+        v: r(OUT_V[i]),
+        a: r(OUT_A[i]),
+        w: r(`InverterOutputPower${name}`),
       })),
     },
     battery: {
-      soc: r("SOC"),
-      w: r("BatteryPower"),
-      v: r("BatteryVoltage"),
+      soc: r(POINT.soc),
+      w: r(POINT.batteryPower),
+      v: r(POINT.batteryVoltage),
       a: pick(r, "BatteryTotalCurrent", "BMSCurrent", "BatteryCurrent"),
-      tempC: r("Temperature- Battery"),
+      tempC: r(POINT.batteryTemperature),
       bmsV: bmsLo != null && bmsHi != null ? [bmsLo, bmsHi] : null,
-      ratedAh: r("BatteryRatedCapacity"),
+      ratedAh: r(POINT.batteryCapacity),
       channels: (dev.battChannelsActive ?? batteryChannels(dev.dataList)).map((n) => ({
         n,
-        a: r(`BatteryCurrent${n}`),
+        a: r(channelCurrentKey(n)),
         w: r(`BatteryPower${n}`),
       })),
       chargeToday: r("DailyChargingEnergy"),
@@ -152,10 +164,11 @@ export function readInverter(dev: DeviceSnapshot, locale: AppLocale = APP_LOCALE
       chargeTotal: r("TotalChargeEnergy"),
       dischargeTotal: r("TotalDischargeEnergy"),
     },
-    inverterTempC: r("AC Temperature"),
+    inverterTempC: r(POINT.inverterTemperature),
     groups: groupDevice(dev.dataList, locale),
   };
 }
 
-/** Inverter heat band. */
-export const heat = (c: number): "ok" | "warm" | "hot" => (c >= 60 ? "hot" : c >= 45 ? "warm" : "ok");
+/** The inverter's temperatures (°C) from which it is warm, hot, and dangerously hot. */
+export const HEAT_C = { warm: 45, hot: 60, critical: 75 } as const;
+export const heat = (c: number): "ok" | "warm" | "hot" => (c >= HEAT_C.hot ? "hot" : c >= HEAT_C.warm ? "warm" : "ok");

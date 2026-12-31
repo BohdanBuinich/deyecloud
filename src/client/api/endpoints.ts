@@ -11,6 +11,7 @@ import {
   type GridEvents,
   type LoginResult,
   type MonthHistory,
+  type Period,
   type Settings,
   type YearHistory,
 } from "../../shared/contract";
@@ -22,15 +23,17 @@ export const postLogin = (pin: string) => post<LoginResult>(API.login, { pin });
 
 /* ── Building (public; today arrives over the station link) ── */
 
+const getHistory = <T>(range: Period, date: string) => get<T>(`${API.history}?${new URLSearchParams({ range, date })}`);
+
 /** A stored day, whole. */
 export async function getDay(date: string): Promise<Day> {
-  const day = applyPatch(null, v.parse(DayPatch, await get<unknown>(`${API.history}?range=day&date=${date}`)));
+  const day = applyPatch(null, v.parse(DayPatch, await getHistory<unknown>("day", date)));
   if (day === "resync") throw new Error("partial day");
   return day;
 }
 
-export const getMonth = (date: string) => get<MonthHistory>(`${API.history}?range=month&date=${date}`);
-export const getYear = (date: string) => get<YearHistory>(`${API.history}?range=year&date=${date}`);
+export const getMonth = (date: string) => getHistory<MonthHistory>("month", date);
+export const getYear = (date: string) => getHistory<YearHistory>("year", date);
 
 /* ── Operator ── */
 

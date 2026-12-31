@@ -1,6 +1,6 @@
-import type { BatteryHealth } from "../../../shared/contract";
+import { WEAR_DAYS, type BatteryHealth } from "../../../shared/contract";
 import { batteryFlow } from "../../../shared/power";
-import { share } from "../../domain/format";
+import { CELSIUS, NO_VALUE, share, valueText, withUnit } from "../../domain/format";
 import type { InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
@@ -11,7 +11,6 @@ import { RowsPlaceholder } from "../../ui/Placeholder";
 import { Empty, Failed } from "../../ui/States";
 
 type Battery = InverterModel["battery"];
-const formatReading = (value: number | null, format: Intl.NumberFormat) => (value == null ? "—" : format.format(value));
 
 function HealthRing({ soh }: { soh: number | null }) {
   const { t: msg } = useI18n();
@@ -19,7 +18,7 @@ function HealthRing({ soh }: { soh: number | null }) {
     <div className="soh" role="img" aria-label={soh == null ? msg("battery.unknownSoh") : `SOH ${soh}%`}>
       <Ring percent={soh} size={80} radius={34} />
       <span aria-hidden="true">
-        <b className="num">{soh != null ? `${soh}%` : "—"}</b>SOH
+        <b className="num">{valueText(soh, (percent) => `${percent}%`)}</b>SOH
       </span>
     </div>
   );
@@ -38,7 +37,7 @@ function BatteryStatus({ battery }: { battery: Battery }) {
     <Card title={msg("battery.status")} aside="BMS">
       <dl className="battery-level">
         <dt>{msg("common.charge")}</dt>
-        <dd>{soc == null ? "—" : <Value v={k0.format(soc)} unit="%" />}</dd>
+        <dd>{soc == null ? NO_VALUE : <Value v={k0.format(soc)} unit="%" />}</dd>
         {soc != null && (
           <dd>
             <Meter value={soc} max={100} tone="ok" />
@@ -47,17 +46,17 @@ function BatteryStatus({ battery }: { battery: Battery }) {
       </dl>
       <KeyValues
         rows={[
-          { k: msg(modeLabel), v: formatReading(w == null ? null : Math.abs(w) / 1000, kw), unit: msg("unit.kw") },
-          { k: msg("common.voltage"), v: formatReading(v, k1), unit: msg("unit.v") },
+          { k: msg(modeLabel), v: valueText(w, (watts) => kw(Math.abs(watts))), unit: msg("unit.kw") },
+          { k: msg("common.voltage"), v: valueText(v, k1), unit: msg("unit.v") },
           {
             k: msg(mode === "discharging" ? "battery.dischargeCurrent" : "common.current"),
-            v: formatReading(a == null ? null : Math.abs(a), k1),
+            v: valueText(a, (amps) => k1.format(Math.abs(amps))),
             unit: msg("unit.a"),
           },
-          { k: msg("common.temperature"), v: formatReading(tempC, k0), unit: "°C" },
+          { k: msg("common.temperature"), v: valueText(tempC, k0), unit: CELSIUS },
           {
             k: msg("battery.bmsLimits"),
-            v: bmsV ? `${k1.format(bmsV[0])}–${k1.format(bmsV[1])}` : "—",
+            v: bmsV ? `${k1.format(bmsV[0])}–${k1.format(bmsV[1])}` : NO_VALUE,
             unit: msg("unit.v"),
           },
         ]}
@@ -74,7 +73,7 @@ function BatteryWear({ result: { data: health, failed, reload } }: { result: Loa
   const soh = health?.soh == null ? null : Math.round(health.soh);
   const wear = soh == null ? null : msg(soh >= 90 ? "battery.good" : soh >= 75 ? "battery.wear" : "battery.heavyWear");
   return (
-    <Card title={msg("battery.wearTitle")} aside={msg("battery.window", { days: health?.days ?? 60 })}>
+    <Card title={msg("battery.wearTitle")} aside={msg("battery.window", { days: health?.days ?? WEAR_DAYS })}>
       {health && (health.capKwh != null || soh != null) ? (
         <>
           <div className="health">
@@ -82,7 +81,7 @@ function BatteryWear({ result: { data: health, failed, reload } }: { result: Loa
             <div className="health-text">
               <span>{msg("battery.usable")}</span>
               <span className="value num">
-                {formatReading(health.capKwh, k1)}
+                {valueText(health.capKwh, k1)}
                 <small>
                   {health.ratedKwh
                     ? msg("battery.ratedEnergy", { energy: k1.format(health.ratedKwh) })
@@ -94,9 +93,9 @@ function BatteryWear({ result: { data: health, failed, reload } }: { result: Loa
           </div>
           <KeyValues
             rows={[
-              { k: msg("battery.cycles"), v: formatReading(health.cycles, k0) },
-              { k: msg("battery.avgDischarge"), v: formatReading(health.dod.avg, k0), unit: "%" },
-              { k: msg("battery.lowestCharge"), v: formatReading(health.dod.minSoc, k0), unit: "%" },
+              { k: msg("battery.cycles"), v: valueText(health.cycles, k0) },
+              { k: msg("battery.avgDischarge"), v: valueText(health.dod.avg, k0), unit: "%" },
+              { k: msg("battery.lowestCharge"), v: valueText(health.dod.minSoc, k0), unit: "%" },
               { k: msg("battery.daysBelow"), v: k0.format(health.dod.lowDays) },
             ]}
           />
@@ -116,7 +115,7 @@ function BatteryWear({ result: { data: health, failed, reload } }: { result: Loa
 function BatteryChannels({ battery }: { battery: Battery }) {
   const {
     t: msg,
-    format: { kw, k1, k0 },
+    format: { kwText, k1, k0 },
   } = useI18n();
   const peakCurrent = Math.max(0, ...battery.channels.map(({ a }) => Math.abs(a ?? 0)));
   const title = msg("battery.channels");
@@ -143,16 +142,14 @@ function BatteryChannels({ battery }: { battery: Battery }) {
                 {n}
               </th>
               <td className="num">
-                {a == null ? "—" : msg("battery.ampValue", { value: k1.format(Math.abs(a)) })}
+                {valueText(a, (amps) => withUnit(k1.format(Math.abs(amps)), msg("unit.a")))}
                 {a != null && peakCurrent > 0 && (
                   <span className="phase-inline-bar" aria-hidden="true">
                     <i style={{ inlineSize: `${share(Math.abs(a), peakCurrent) * 100}%` }} />
                   </span>
                 )}
               </td>
-              <td className="num">
-                {w == null ? "—" : msg("battery.powerValue", { value: kw.format(Math.abs(w) / 1000) })}
-              </td>
+              <td className="num">{valueText(w, (watts) => kwText(Math.abs(watts)))}</td>
             </tr>
           ))}
         </tbody>
@@ -190,13 +187,13 @@ export function BatteryTab({
         <Card title={msg("battery.counters")} aside={msg("unit.kwh")}>
           <KeyValues
             rows={[
-              { k: msg("battery.chargeToday"), v: battery.chargeToday == null ? "—" : kwh(battery.chargeToday) },
+              { k: msg("battery.chargeToday"), v: valueText(battery.chargeToday, kwh) },
               {
                 k: msg("battery.dischargeToday"),
-                v: battery.dischargeToday == null ? "—" : kwh(battery.dischargeToday),
+                v: valueText(battery.dischargeToday, kwh),
               },
-              { k: msg("battery.chargeTotal"), v: formatReading(battery.chargeTotal, k0) },
-              { k: msg("battery.dischargeTotal"), v: formatReading(battery.dischargeTotal, k0) },
+              { k: msg("battery.chargeTotal"), v: valueText(battery.chargeTotal, k0) },
+              { k: msg("battery.dischargeTotal"), v: valueText(battery.dischargeTotal, k0) },
             ]}
           />
         </Card>

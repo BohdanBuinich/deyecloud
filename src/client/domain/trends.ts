@@ -1,8 +1,5 @@
 import type { DeviceHistory, TrendPoint, TrendSeries } from "../../shared/contract";
-
-export const GRID_PHASES = ["L1", "L2", "L3"] as const;
-export type GridPhase = (typeof GRID_PHASES)[number];
-export const voltageKey = (phase: GridPhase) => `GridVoltage${phase}`;
+import { gridVoltageKey, PHASES, POINT } from "../../shared/measures";
 
 /** Give every server bucket a slot, including the ones without a measurement. */
 export type TrendWindow = Pick<DeviceHistory, "from" | "to" | "bucketSeconds">;
@@ -32,14 +29,14 @@ function extreme(
 }
 
 export function summarizeTrends(series: DeviceHistory["series"]) {
-  const gridMin = GRID_PHASES.flatMap((phase) => {
-    const minimum = extreme(series[voltageKey(phase)], "min", ({ minOn }) => minOn ?? null);
+  const gridMin = PHASES.flatMap((phase) => {
+    const minimum = extreme(series[gridVoltageKey(phase)], "min", ({ minOn }) => minOn ?? null);
     return minimum ? [{ ...minimum, phase }] : [];
   }).sort((a, b) => a.value - b.value)[0];
   return {
     gridMin,
-    lowCharge: extreme(series.SOC, "min"),
-    maxInverterTemp: extreme(series["AC Temperature"], "max"),
-    maxBatteryTemp: extreme(series["Temperature- Battery"], "max"),
+    lowCharge: extreme(series[POINT.soc], "min"),
+    maxInverterTemp: extreme(series[POINT.inverterTemperature], "max"),
+    maxBatteryTemp: extreme(series[POINT.batteryTemperature], "max"),
   };
 }

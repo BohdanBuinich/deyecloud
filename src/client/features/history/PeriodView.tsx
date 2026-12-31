@@ -1,7 +1,7 @@
 import type { MonthRow, YearRow } from "../../../shared/contract";
 import { PeriodChart } from "../../charts/PeriodChart";
 import { batteryShare, used } from "../../domain/energy";
-import { share } from "../../domain/format";
+import { NO_VALUE, share } from "../../domain/format";
 import { longestOutages, monthSummary, yearSummary } from "../../domain/period";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
@@ -33,7 +33,7 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
             icon="pylonOff"
             tone="batt"
             title={msg("common.withoutPower")}
-            value={a.knownMin ? <Duration min={a.outMin} /> : "—"}
+            value={a.knownMin ? <Duration min={a.outMin} /> : NO_VALUE}
             bar={a.knownMin > 0 && <Meter value={outShare} max={1} tone="batt" />}
             caption={
               a.knownMin
@@ -48,7 +48,7 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
             icon="building"
             tone="ok"
             title={msg("common.used")}
-            value={!a.energy ? "—" : <Value v={k0.format(used(a.energy))} unit={msg("unit.kwh")} />}
+            value={!a.energy ? NO_VALUE : <Value v={k0.format(used(a.energy))} unit={msg("unit.kwh")} />}
             bar={a.energy && <SplitBar energy={a.energy} />}
             caption={
               !a.energy

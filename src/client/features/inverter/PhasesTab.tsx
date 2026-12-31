@@ -1,4 +1,4 @@
-import { share } from "../../domain/format";
+import { share, valueText, withUnit } from "../../domain/format";
 import type { InverterModel, Phase } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
@@ -25,15 +25,15 @@ function PhaseTable({
 }) {
   const {
     t: msg,
-    format: { axisN, kw, k1 },
+    format: { axisN, kwText, k1 },
   } = useI18n();
   const visibleColumns = columns.filter((column) => phases.some((phase) => phase[column] != null));
   const peak = Math.max(0, ...phases.map(({ w }) => Math.abs(w ?? 0)));
   const footnotes = [...notes, phases.some(({ w }) => w != null && w < 0) ? reverseLabel : null].filter(Boolean);
   const format = {
-    v: (value: number) => msg("phase.voltageValue", { value: axisN.format(value) }),
-    a: (value: number) => `${k1.format(value)}\u00a0${msg("unit.a")}`,
-    w: (value: number) => `${kw.format(value / 1000)}\u00a0${msg("unit.kw")}`,
+    v: (value: number) => withUnit(axisN.format(value), msg("unit.v")),
+    a: (value: number) => withUnit(k1.format(value), msg("unit.a")),
+    w: kwText,
   };
 
   return (
@@ -59,7 +59,7 @@ function PhaseTable({
                 const value = phase[column];
                 return (
                   <td key={column} className={column === "w" ? "num is-power" : "num"}>
-                    {value == null ? "—" : format[column](value)}
+                    {valueText(value, format[column])}
                     {column === "w" && peak > 0 && value != null && (
                       <span className="phase-inline-bar" aria-hidden="true">
                         <i style={{ inlineSize: `${share(Math.abs(value), peak) * 100}%` }} />
@@ -90,8 +90,7 @@ export function PhasesTab({ model, offline }: { model: InverterModel; offline: b
     );
   const { grid, load, output } = model;
   const hasReadings = (phases: Phase[]) => phases.some(({ v, a, w }) => v != null || a != null || w != null);
-  const total = (watts: number | null) =>
-    watts == null ? null : msg("phase.total", { power: kw.format(watts / 1000) });
+  const total = (watts: number | null) => (watts == null ? null : msg("phase.total", { power: kw(watts) }));
   const gridStatus = grid.on == null ? msg("phase.noVoltage") : !grid.on ? msg("inverter.gridUnavailable") : null;
   const frequency =
     grid.on && grid.hz != null && grid.hz > 0 ? msg("phase.frequency", { value: k2.format(grid.hz) }) : null;

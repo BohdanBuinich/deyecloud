@@ -1,6 +1,7 @@
 /* The answer first: is there power, since when, and how long the battery lasts. A reading
    that is not current is always dated, and never worded as if it were. */
-import { dayOf, minutesUntil } from "../../domain/format";
+import { MINUTE_S } from "../../../shared/durations";
+import { dayOf, minutesUntil, valueText } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
 import type { Contact } from "../../live/link";
@@ -21,7 +22,7 @@ function useWhen(now: number): (ts: number | null) => string {
     format: { whenShort },
   } = useI18n();
   const today = dayOf(now);
-  return (ts) => (ts == null ? "—" : whenShort(ts, today));
+  return (ts) => valueText(ts, (at) => whenShort(at, today));
 }
 
 /** What was last known, while the page asks for news. */
@@ -41,7 +42,7 @@ function CheckingHero({ s, now }: Shown) {
       <div className="hero-body">
         <ChargeRing soc={s.soc} old />
         {s.observedAt != null && (
-          <Fact label={msg("now.lastData")} value={`${dur((now - s.observedAt) / 60)}${msg("app.ago")}`} />
+          <Fact label={msg("now.lastData")} value={`${dur((now - s.observedAt) / MINUTE_S)}${msg("app.ago")}`} />
         )}
       </div>
     </Hero>
@@ -96,7 +97,7 @@ function LiveHero({ s, now }: Shown) {
             {when(s.observedAt)}
           </>
         ) : (
-          msg("now.since", { time: when(s.since), duration: dur((now - s.since) / 60) })
+          msg("now.since", { time: when(s.since), duration: dur((now - s.since) / MINUTE_S) })
         )
       }
     >
