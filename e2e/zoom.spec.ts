@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { uk } from "../src/client/i18n/messages.uk";
+import { liveTitle } from "./support/page";
 
 const scale = (page: Page) => page.evaluate(() => visualViewport!.scale);
 
@@ -25,9 +27,7 @@ async function pinch(page: Page, factor = 2) {
 async function toggleZoom(page: Page) {
   const menu = page.locator("[aria-haspopup=menu]");
   await menu.evaluate((button: HTMLElement) => button.click());
-  await page
-    .getByRole("menuitemcheckbox", { name: "Масштабування жестом" })
-    .evaluate((item: HTMLElement) => item.click());
+  await page.getByRole("menuitemcheckbox", { name: uk["app.pinchZoom"] }).evaluate((item: HTMLElement) => item.click());
   await menu.evaluate((button: HTMLElement) => button.click());
 }
 
@@ -35,7 +35,7 @@ test("the page zooms only once the menu allows it, and can still be pinched back
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByText(/Світло є|Світла немає/)).toBeVisible();
+  await expect(liveTitle(page)).toBeVisible();
   await pinch(page);
   await page.touchscreen.tap(200, 300);
   await page.touchscreen.tap(200, 300);

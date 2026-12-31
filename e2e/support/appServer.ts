@@ -1,5 +1,6 @@
 /* The built app behind a server of the test's own, which can fail, go silent, or release
    a new version: the same app under another build id and other file names. */
+import { test } from "@playwright/test";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { API, BUILD_HEADER } from "../../src/shared/api";
@@ -9,7 +10,7 @@ const PAGES = ["/", "/history", "/inverter"];
 const NEXT_BUILD = "next-build",
   NEXT_ENTRY = "next-entry.js";
 
-export class AppServer {
+class AppServer {
   origin = "";
   /** Pages asked for since the test started. */
   asked: string[] = [];
@@ -101,4 +102,20 @@ export class AppServer {
   private version(text: string): string {
     return this.released ? text.replaceAll(this.build, NEXT_BUILD).replaceAll(this.entry, NEXT_ENTRY) : text;
   }
+}
+
+/** The server for the tests of a file. Each starts on a page the service worker already controls. */
+export function withAppServer(): AppServer {
+  const server = new AppServer();
+  test.beforeAll(() => server.start());
+  test.afterAll(() => {
+    server.stop();
+  });
+  test.beforeEach(async ({ page }) => {
+    server.reset();
+    await page.goto(server.origin);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    server.asked = [];
+  });
+  return server;
 }

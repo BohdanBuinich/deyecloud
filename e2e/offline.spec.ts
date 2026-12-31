@@ -1,21 +1,9 @@
 /* The service worker, on the built app behind a server that can fail or go silent. */
 import { expect, test, type Page } from "@playwright/test";
-import { AppServer } from "./support/appServer";
+import { withAppServer } from "./support/appServer";
 
 const PAGES = ["/", "/history"];
-const server = new AppServer();
-
-test.beforeAll(() => server.start());
-test.afterAll(() => {
-  server.stop();
-});
-
-test.beforeEach(async ({ page }) => {
-  server.reset();
-  await page.goto(server.origin);
-  await page.waitForFunction(() => navigator.serviceWorker.controller);
-  server.asked = [];
-});
+const server = withAppServer();
 
 async function opens(page: Page, path: string) {
   await page.goto(server.origin + path);

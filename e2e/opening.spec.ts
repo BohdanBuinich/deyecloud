@@ -4,7 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { PREVIEW_URL } from "../playwright.config";
 import { uk } from "../src/client/i18n/messages.uk";
 import { shellCatalog } from "../src/shared/locales/shell";
-import { ageSavedReading } from "./support/stationCache";
+import { API } from "../src/shared/api";
+import { HOUR_S } from "../src/shared/durations";
+import { ageSavedReading, forgetStation, liveTitle, to, toHistory } from "./support/page";
 
 interface Frame {
   at: number;
@@ -48,8 +50,6 @@ function record() {
 
 const frames = (page: Page) => page.evaluate(() => window.recorded);
 const shift = (page: Page) => page.evaluate(() => window.shift);
-const liveTitle = (page: Page) =>
-  page.locator(".hero-title", { hasText: new RegExp(`^(${uk["now.gridOn"]}|${uk["now.gridOff"]})$`) });
 const splash = (page: Page) => page.locator("#splash");
 
 /** Opens the main page once, so that this device has saved data. */
@@ -80,18 +80,15 @@ test("a returning page has its saved data under the splash from the first frame"
 
 test("after hours away and a slow answer, the last data is dated and never called offline", async ({ page }) => {
   await visit(page);
-  await ageSavedReading(page, 5 * 3600);
+  await ageSavedReading(page, 5 * HOUR_S);
   await page.addInitScript(record);
-  let answer = () => {};
-  const held = new Promise<void>((resolve) => {
-    answer = resolve;
-  });
-  await page.routeWebSocket(/\/api\/live/, async (ws) => {
+  const { promise: held, resolve: answer } = Promise.withResolvers<void>();
+  await page.routeWebSocket(to(API.live), async (ws) => {
     await held;
     ws.connectToServer();
   });
   // The page asks over HTTP when the socket stays silent.
-  await page.route("**/api/status**", async (route) => {
+  await page.route(to(API.status), async (route) => {
     await held;
     await route.continue();
   });
@@ -137,7 +134,7 @@ test("History keeps its content while another period loads, and opens a seen one
   await page.evaluate(record);
   await period("month").click();
   await expect(page.getByText(uk["period.longestOutages"])).toBeVisible();
-  await page.route("**/api/history?range=year**", async (route) => {
+  await page.route(toHistory("year"), async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 900));
     await route.continue();
   });
@@ -145,7 +142,7 @@ test("History keeps its content while another period loads, and opens a seen one
   await expect(content).toHaveAttribute("data-outgoing", "true");
   await expect(page.getByText(uk["period.longestOutages"])).toBeVisible();
   await expect(page.getByText(uk["period.monthsWithOutages"])).toBeVisible();
-  await page.route("**/api/history?range=month**", () => {}); // never answers
+  await page.route(toHistory("month"), () => {}); // never answers
   await period("month").click();
   await expect(page.getByText(uk["period.longestOutages"])).toBeVisible();
   await expect(content).toHaveAttribute("data-outgoing", "false");
@@ -167,20 +164,15 @@ for (const [device, width] of [
           return [Math.round(left), Math.round(across)];
         }),
       );
-    let answer = () => {};
-    const held = new Promise<void>((resolve) => {
-      answer = resolve;
-    });
-    await page.route("**/api/history?range=month**", async (route) => {
+    const { promise: held, resolve: answer } = Promise.withResolvers<void>();
+    await page.route(toHistory("month"), async (route) => {
       await held;
       await route.continue();
     });
     // The first period this page shows: today never comes, and the month is slow.
-    await page.routeWebSocket(/\/api\/live/, () => {});
-    await page.route("**/api/history?range=day**", () => {});
-    await page.evaluate(() => {
-      localStorage.removeItem("deye:station");
-    });
+    await page.routeWebSocket(to(API.live), () => {});
+    await page.route(toHistory("day"), () => {});
+    await forgetStation(page);
     await page.reload();
     await page.getByRole("button", { name: uk["period.month"], exact: true }).click();
     await expect(page.locator(".placeholder .bone").first()).toBeVisible();

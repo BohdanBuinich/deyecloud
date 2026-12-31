@@ -3,11 +3,12 @@ import { en } from "../src/client/i18n/messages.en";
 import { uk } from "../src/client/i18n/messages.uk";
 import { dayPatch, NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
 import type { Sample } from "../src/shared/power";
-import { ageSavedReading } from "./support/stationCache";
+import { API } from "../src/shared/api";
+import { HOUR_S as HOUR, MINUTE_S } from "../src/shared/durations";
+import { ageSavedReading, speak, to } from "./support/page";
 
-const HOUR = 3600;
 const LOCALES = { uk, en };
-const LIVE_SOCKET = /\/api\/live/;
+const LIVE_SOCKET = to(API.live);
 
 interface StatusChange {
   reading?: Partial<NonNullable<Status["reading"]>>;
@@ -176,18 +177,14 @@ function withScenario(sync: Sync, [, soc, status]: Scenario): Sync {
 async function openNow(page: Page, locale: keyof typeof LOCALES = "uk", whileLoading?: () => Promise<void>) {
   let scenario = CHARGING;
   let sendUpdate: ((next: Scenario) => void) | undefined;
-  let releaseSync: (() => void) | undefined;
-  const initialLoad =
-    whileLoading &&
-    new Promise<void>((resolve) => {
-      releaseSync = resolve;
-    });
+  const initialLoad = Promise.withResolvers<void>();
+  if (!whileLoading) initialLoad.resolve();
   await page.routeWebSocket(LIVE_SOCKET, (socket) => {
     socket.connectToServer().onMessage(async (message) => {
       if (typeof message !== "string" || !message.startsWith("{")) return socket.send(message);
       const sync = JSON.parse(message) as Sync;
       if (sync.t !== "sync") return socket.send(message);
-      await initialLoad;
+      await initialLoad.promise;
       // Keep the month and digit widths stable, including the long "14 груд, 22:20" subtitle.
       const fixed = dayWithOutages(sync);
       socket.send(JSON.stringify(withScenario(fixed, scenario)));
@@ -202,14 +199,12 @@ async function openNow(page: Page, locale: keyof typeof LOCALES = "uk", whileLoa
   }
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript((value) => {
-    localStorage.setItem("deye_language", value);
-  }, locale);
+  await speak(page, locale);
   await page.goto("/");
   try {
     await whileLoading?.();
   } finally {
-    releaseSync?.();
+    initialLoad.resolve();
   }
   await expectCharge(scenario);
   await expect(page.locator(".chart-box")).toBeVisible();
@@ -289,7 +284,7 @@ for (const width of [320, 390, 1280]) {
     await ageSavedReading(page, HOUR);
     await page.clock.install();
     await page.routeWebSocket(LIVE_SOCKET, () => {});
-    await page.route(/\/api\/status/, (route) => route.abort());
+    await page.route(to(API.status), (route) => route.abort());
     await page.reload();
 
     await expect(page.getByRole("heading", { name: uk["now.wasOn"] })).toBeVisible();
@@ -329,8 +324,8 @@ for (const width of [320, 360, 390, 400, 430]) {
 /** 26 December until 14:20 in Kyiv: off mains 00:00–01:22, and again since 08:15. */
 function dayWithOutages(sync: Sync): Sync {
   const start = Date.parse("2026-12-26T00:00:00+02:00") / 1000,
-    now = start + 14 * HOUR + 20 * 60;
-  const back = start + 82 * 60,
+    now = start + 14 * HOUR + 20 * MINUTE_S;
+  const back = start + 82 * MINUTE_S,
     lost = start + 8.25 * HOUR;
   const points = Array.from({ length: (now - start) / 180 }, (_, i): Sample => {
     const ts = start + i * 180,
@@ -363,9 +358,7 @@ for (const locale of ["uk", "en"] as const) {
         socket.send(sync?.t === "sync" ? JSON.stringify(dayWithOutages(sync)) : message);
       });
     });
-    await page.addInitScript((value) => {
-      localStorage.setItem("deye_language", value);
-    }, locale);
+    await speak(page, locale);
     await page.goto("/history");
     const list = page.locator(".outages");
     await expect(list.locator("li")).toHaveCount(2);

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2024", "DOM"], "types": ["node"] },
+  "compilerOptions": { "lib": ["ES2024", "DOM"], "types": ["vite/client", "node"] },
   "include": ["playwright.config.ts", "e2e"]
 }

@@ -1,14 +1,11 @@
 /* A new version is released while people have the app: the built app, in Chrome. */
 import { expect, test, type Page } from "@playwright/test";
 import { uk } from "../src/client/i18n/messages.uk";
-import { AppServer } from "./support/appServer";
+import { API } from "../src/shared/api";
+import { withAppServer } from "./support/appServer";
+import { asks } from "./support/page";
 
-const server = new AppServer();
-
-test.beforeAll(() => server.start());
-test.afterAll(() => {
-  server.stop();
-});
+const server = withAppServer();
 
 const entry = (page: Page) =>
   page.evaluate(() => document.querySelector<HTMLScriptElement>("script[src*='/static/']")!.src);
@@ -20,12 +17,9 @@ const askAgain = (page: Page) => page.evaluate(() => window.dispatchEvent(new Ev
 
 /** A page of the first version, with data, left open. */
 test.beforeEach(async ({ page }) => {
-  server.reset();
-  await page.goto(server.origin);
-  await page.waitForFunction(() => navigator.serviceWorker.controller);
   await expect(navigation(page)).toBeVisible();
   // Three refused sockets, then the page polls over HTTP.
-  await page.waitForRequest((request) => request.url().includes("/api/status"));
+  await page.waitForRequest((request) => asks(request, API.status));
 });
 
 async function meetRelease(page: Page) {

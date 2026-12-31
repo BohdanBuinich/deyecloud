@@ -8,9 +8,9 @@ const { APP_PIN = "" } = parseEnv(readFileSync(".dev.vars", "utf8"));
 
 async function signIn(page: Page) {
   await page.goto("/inverter");
-  await page.getByRole("textbox", { name: /PIN оператора/ }).fill(APP_PIN);
+  await page.getByRole("textbox", { name: uk["auth.pinLabel"] }).fill(APP_PIN);
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Налаштування", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: uk["common.settings"], exact: true })).toBeVisible();
 }
 
 test("the operator signs in, stays signed in and changes a setting", async ({ page }) => {
@@ -18,16 +18,16 @@ test("the operator signs in, stays signed in and changes a setting", async ({ pa
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await signIn(page);
   await page.reload();
-  const open = page.getByRole("button", { name: "Налаштування", exact: true });
+  const open = page.getByRole("button", { name: uk["common.settings"], exact: true });
   await open.click();
   const dialog = page.getByRole("dialog");
-  const low = dialog.getByLabel("Поріг низького заряду");
+  const low = dialog.getByLabel(uk["settings.lowCharge"]);
   await low.fill("90");
   await low.blur();
-  await expect(dialog.getByText("Ціле число від 5 до 60")).toBeVisible();
+  await expect(dialog.getByText(uk["settings.lowChargeError"])).toBeVisible();
   await low.fill("25");
-  await dialog.getByRole("button", { name: "Зберегти" }).click();
-  await expect(page.getByText("Налаштування збережено")).toBeVisible();
+  await dialog.getByRole("button", { name: uk["settings.save"] }).click();
+  await expect(page.getByText(uk["settings.saved"])).toBeVisible();
   await expect(dialog).toBeHidden();
   await open.click();
   await expect(low).toHaveValue("25");
@@ -36,10 +36,10 @@ test("the operator signs in, stays signed in and changes a setting", async ({ pa
 
 test("the settings dialog keeps focus, and closes by Escape and by its backdrop", async ({ page }) => {
   await signIn(page);
-  const open = page.getByRole("button", { name: "Налаштування", exact: true });
+  const open = page.getByRole("button", { name: uk["common.settings"], exact: true });
   const dialog = page.getByRole("dialog");
   await open.click();
-  await expect(dialog.getByRole("heading", { name: "Налаштування" })).toBeFocused();
+  await expect(dialog.getByRole("heading", { name: uk["common.settings"] })).toBeFocused();
   const view = page.viewportSize()!;
   // On a phone it is a sheet over the full width of the bottom edge, once it has slid in.
   await expect
@@ -61,7 +61,7 @@ test("the inverter overview and navigation fit the narrowest phone", async ({ pa
   await page.setViewportSize({ width: 320, height: 640 });
   await signIn(page);
   await expect(page.locator(".device-status")).toBeVisible(); // the card has its final height
-  const button = (await page.getByRole("button", { name: "Налаштування", exact: true }).boundingBox())!;
+  const button = (await page.getByRole("button", { name: uk["common.settings"], exact: true }).boundingBox())!;
   const name = (await page.locator(".device").boundingBox())!;
   expect(button.x).toBeGreaterThanOrEqual(name.x + name.width);
   expect(button.y + button.height / 2).toBeCloseTo(name.y + name.height / 2, 0);
