@@ -3,7 +3,14 @@ import { Hono } from "hono";
 import * as v from "valibot";
 import { API } from "../../../shared/api";
 import { getBuildingStatus } from "../../../shared/buildingStatus";
-import { DayDate, parseHolding, type MonthHistory, type Ping, type YearHistory } from "../../../shared/contract";
+import {
+  DayDate,
+  PERIODS,
+  parseHolding,
+  type MonthHistory,
+  type Ping,
+  type YearHistory,
+} from "../../../shared/contract";
 import { handleWebhook } from "../../telegram/webhook";
 import { readReading } from "../collection/store";
 import { readMonth, readPatch, readYear } from "../history/read";
@@ -12,7 +19,7 @@ import { problems, readFacts } from "../monitor/problems";
 import type { ApiContext, ApiEnv } from "./context";
 import { query } from "./validate";
 
-const HistoryQuery = v.object({ range: v.picklist(["day", "month", "year"]), date: DayDate });
+const HistoryQuery = v.object({ range: v.picklist(PERIODS), date: DayDate });
 
 export function publicRoutes({ sql, env, zone, now, deye, view, hub, telegram }: ApiContext) {
   return (

@@ -9,7 +9,8 @@
    a full pack stays at 100 % for three percents' worth of energy. A day's estimate is the
    median of its stretches; the capacity now is the median of the last RECENT_DAYS. */
 import type { BatteryHealth } from "../../../shared/contract";
-import type { Sample } from "../../../shared/power";
+import { MINUTE_S } from "../../../shared/durations";
+import { JOULES_PER_KWH, type Sample } from "../../../shared/power";
 import { dayAt, dayBounds } from "../../../shared/siteTime";
 import { mean, median } from "./stats";
 
@@ -35,7 +36,7 @@ const FLOWING_W = 100;
 const MIN_DROP = 15;
 /** The charge can slip back this much (%) on its way down. */
 const SLIP = 1;
-const MAX_GAP_S = 15 * 60;
+const MAX_GAP_S = 15 * MINUTE_S;
 const RECENT_DAYS = 10;
 const MIN_READINGS = 50;
 const LOW_SOC = 20;
@@ -43,7 +44,7 @@ const LOW_SOC = 20;
 const isKnown = (s: HealthSample): s is Known => s.soc != null && s.batt_power != null;
 /** Energy the battery gave between two readings (kWh), the power changing evenly from one to the other. */
 const givenBetween = (a: Known, b: Known) =>
-  (((Math.max(0, a.batt_power) + Math.max(0, b.batt_power)) / 2) * (b.ts - a.ts)) / 3.6e6;
+  (((Math.max(0, a.batt_power) + Math.max(0, b.batt_power)) / 2) * (b.ts - a.ts)) / JOULES_PER_KWH;
 
 /** Unbroken discharges deep enough to measure the capacity by. */
 export function discharges(samples: readonly HealthSample[]): Discharge[] {

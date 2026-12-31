@@ -23,7 +23,9 @@ const ReportsAnswer = v.object({
     ),
   ),
 });
-/** The measure points of one inverter at one time. `state`: 1 online, 2 in alarm, 3 offline. */
+/** What Deye's `deviceState` says of an inverter. */
+export const DEVICE_STATE = { online: 1, alarm: 2, offline: 3 } as const;
+/** The measure points of one inverter at one time; `state` is a `DEVICE_STATE`. */
 export type DeviceReport = v.InferOutput<typeof ReportsAnswer>["deviceDataList"][number];
 
 /** Deye answers for at most ten devices at a time. */

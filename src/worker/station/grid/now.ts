@@ -1,10 +1,11 @@
 /* Whether mains is there now, and since when. */
 import type { Status } from "../../../shared/contract";
+import { MINUTE_S } from "../../../shared/durations";
 import type { Sql } from "../storage/sql";
 import { newestSpans } from "./spans";
 
 /** A stretch broken by an unknown gap longer than this starts again. */
-const BRIDGED_S = 30 * 60;
+const BRIDGED_S = 30 * MINUTE_S;
 /** Spans read: a few answer nearly always, more only when one state came in many pieces. */
 const FEW = 20,
   MANY = 500;

@@ -1,5 +1,6 @@
 /* The log of mains lost and restored. */
 import type { PowerEvent } from "../../../shared/contract";
+import { MINUTE_S } from "../../../shared/durations";
 import { socNear } from "../storage/samples";
 import type { Sql } from "../storage/sql";
 import { spansFrom } from "./spans";
@@ -14,7 +15,7 @@ export function gridEvents(sql: Sql, fromTs: number): PowerEvent[] {
     if (a.on === b.on || b.from < fromTs) continue;
     events.push(
       b.on
-        ? { at: b.from, kind: "restored", soc: socNear(sql, b.from), offMin: Math.round((a.to - a.from) / 60) }
+        ? { at: b.from, kind: "restored", soc: socNear(sql, b.from), offMin: Math.round((a.to - a.from) / MINUTE_S) }
         : { at: b.from, kind: "lost", soc: socNear(sql, b.from) },
     );
   }

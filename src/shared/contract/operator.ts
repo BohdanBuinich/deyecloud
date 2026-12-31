@@ -33,6 +33,9 @@ export type Settings = v.InferOutput<typeof Settings>;
 
 /* ── Readings ── */
 
+/** The window battery wear is measured over. */
+export const WEAR_DAYS = 60;
+
 /** Battery wear measured from stored samples. */
 export interface BatteryHealth {
   /** The window analysed. */
@@ -56,6 +59,9 @@ export interface PowerEvent {
   soc: number | null;
   offMin?: number;
 }
+
+/** How far back the operator's log of outages and alarms goes. */
+export const LOG_DAYS = 7;
 
 export interface GridEvents {
   days: number;

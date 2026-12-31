@@ -1,6 +1,7 @@
 /* Synchronous SQLite access for the station object. The object's storage and the
    tests' in-memory database both implement `Sql`, so every module that stores data
    runs the same SQL in production and in tests. */
+import { unixNow } from "../../../shared/durations";
 
 export type SqlValue = string | number | null;
 
@@ -27,7 +28,7 @@ interface Usage {
 export function fromStorage(storage: DurableObjectStorage): Sql {
   const db = storage.sql;
   let depth = 0;
-  const counted = { since: Math.floor(Date.now() / 1000), rowsRead: 0, rowsWritten: 0 };
+  const counted = { since: unixNow(), rowsRead: 0, rowsWritten: 0 };
   const rows = <T>(q: string, b: SqlValue[]): T[] => {
     const cursor = db.exec(q, ...b);
     const out = cursor.toArray() as T[];

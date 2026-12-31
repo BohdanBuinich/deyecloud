@@ -2,11 +2,13 @@
    fresh, the station fills what it lacks, and sources minutes apart are not mixed.
    The oldest contributing source bounds the reading's time. */
 import type { DeviceSnapshot, Reading } from "../../../shared/contract";
+import { MINUTE_S } from "../../../shared/durations";
 import { isObservationTime, observedAtOf } from "../../../shared/freshness";
+import { percent } from "../../../shared/measures";
 import type { StationLatest } from "../../deye/station";
-import { FIELDS, measures, percent, type Field, type Values } from "../device/measures";
+import { FIELDS, measures, type Field, type Values } from "../device/measures";
 
-const SOURCE_WINDOW_S = 5 * 60;
+const SOURCE_WINDOW_S = 5 * MINUTE_S;
 
 export type Observation = Omit<Reading, "observedAt"> & { observedAt: number | null; genPower: number | null };
 

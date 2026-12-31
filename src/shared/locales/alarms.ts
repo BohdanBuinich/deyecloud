@@ -39,8 +39,17 @@ const en: typeof uk = {
   F64: "High heatsink temperature",
 };
 
+/** Deye's alarm name in parts: its code, and what it says, in words when the code is known. */
+export function readAlarm(name: string, locale = APP_LOCALE): { code?: string; known: boolean; title: string } {
+  const [, prefix, text] = /^([FW]\d{2})\b\s*[-:·]?\s*(.*)$/is.exec(name) ?? [];
+  if (!prefix) return { known: false, title: name };
+  const code = prefix.toUpperCase();
+  const title = (localized({ uk, en }, locale) as Partial<Record<string, string>>)[code];
+  return { code, known: title != null, title: title ?? (text || name) };
+}
+
+/** The whole name, followed by its meaning when the code is known. */
 export function deyeAlarmLabel(name: string, locale = APP_LOCALE): string {
-  const names: Record<string, string> = localized({ uk, en }, locale);
-  const code = name.match(/^([FW]\d{2})\b/i)?.[1].toUpperCase();
-  return code && names[code] ? `${name} · ${names[code]}` : name;
+  const { known, title } = readAlarm(name, locale);
+  return known ? `${name} · ${title}` : name;
 }

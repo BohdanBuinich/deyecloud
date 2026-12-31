@@ -1,5 +1,9 @@
 /* Stored history on the wire: energy (kWh) and minutes without mains, by day and by month. */
 
+/** What one request of the history covers. */
+export const PERIODS = ["day", "month", "year"] as const;
+export type Period = (typeof PERIODS)[number];
+
 interface PeriodTotals {
   use: number | null;
   buy: number | null;

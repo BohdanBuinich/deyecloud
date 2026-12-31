@@ -1,4 +1,5 @@
 /* Station readings, one row per minute that has one. */
+import { MINUTE_S } from "../../../shared/durations";
 import { SAMPLE_SPAN_S, socAt, type Sample } from "../../../shared/power";
 import type { Measured } from "../device/measures";
 import type { Sql } from "./sql";
@@ -13,7 +14,7 @@ export type SampleRow = { ts: number } & Record<(typeof MEASURES)[number], numbe
 export const SAMPLE_COLUMNS = "ts, use_power, grid_power, batt_power, soc, grid_v";
 export const SAMPLE_ROW_COLUMNS = ["ts", ...MEASURES].join(", ");
 
-export const sampleMinute = (at: number) => Math.floor(at / 60) * 60;
+export const sampleMinute = (at: number) => Math.floor(at / MINUTE_S) * MINUTE_S;
 
 /** Map live and historical readings to the same minute and storage columns. */
 export function sampleRow(at: number, m: Measured): SampleRow {

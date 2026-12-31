@@ -1,6 +1,6 @@
 /* What the station learns about its battery, once a day, from the stored samples: its wear,
    how far off the forecast usually is, and how long each percent of a charge takes. */
-import type { BatteryHealth } from "../../../shared/contract";
+import { WEAR_DAYS, type BatteryHealth } from "../../../shared/contract";
 import { DAY_S } from "../../../shared/durations";
 import { chargeTimes, type ChargeTimes } from "../battery/charging";
 import { withoutGlitches } from "../battery/glitches";
@@ -14,7 +14,6 @@ import type { Sql } from "../storage/sql";
 import { readJob } from "./store";
 import type { Job } from "./types";
 
-const HEALTH_DAYS = 60;
 /** The forecast follows how the building lives now, not two months ago. */
 const FORECAST_DAYS = 14;
 
@@ -31,10 +30,10 @@ export const batteryJob: Job<Learned> = {
   name: "battery",
   initial: NOTHING,
   async run({ sql, now, zone }, before) {
-    const samples = withoutGlitches(readSamples(sql, now - HEALTH_DAYS * DAY_S, now));
+    const samples = withoutGlitches(readSamples(sql, now - WEAR_DAYS * DAY_S, now));
     const recent = samples.filter(({ ts }) => ts >= now - FORECAST_DAYS * DAY_S);
     const ratedKwh = hasOneInverter(sql) ? ratedEnergy(readDevice(sql, now)) : null;
-    const health = batteryHealth(samples, ratedKwh, HEALTH_DAYS, zone);
+    const health = batteryHealth(samples, ratedKwh, WEAR_DAYS, zone);
     const capKwh = readSettings(sql).capKwh ?? health?.capKwh ?? ratedKwh;
     return {
       // A percent no recent charge went through keeps what an earlier one taught.

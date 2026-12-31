@@ -1,5 +1,6 @@
 /* What the stored samples (one per Deye reading) say about the mains and the battery: the
    rules the station stores by and the pages draw by. */
+import { MINUTE_S, HOUR_S } from "./durations";
 
 export interface Sample {
   ts: number;
@@ -18,9 +19,12 @@ export const GRID_ON_V = 150;
 /** Power below this (W) is noise, not a flow. */
 export const FLOW_W = 30;
 /** One sample stands for the time until the next one, but never longer than this. */
-export const SAMPLE_SPAN_S = 10 * 60;
+export const SAMPLE_SPAN_S = 10 * MINUTE_S;
 /** The newest sample has no next one yet: it stands for this long. */
 const LAST_SPAN_S = SAMPLE_SPAN_S / 2;
+
+/** Watt-seconds in a kilowatt-hour. */
+export const JOULES_PER_KWH = 1000 * HOUR_S;
 
 export type BatteryFlow = "charging" | "discharging" | "idle";
 
@@ -90,7 +94,7 @@ export function gridMinutes(stretches: readonly Span[], from: number, to: number
     known += seconds;
     if (!s.on) out += seconds;
   }
-  return { out: Math.round(out / 60), known: Math.round(known / 60) };
+  return { out: Math.round(out / MINUTE_S), known: Math.round(known / MINUTE_S) };
 }
 
 /** Battery charge at time `t`: linear between the samples around it, null across a gap. */

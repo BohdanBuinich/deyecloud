@@ -51,16 +51,18 @@ async function allPages<T>(
 
 /* ── Devices ── */
 
+/** `connectStatus` 0; 1 is online, 2 in alarm (and connected). */
+const DISCONNECTED = 0;
+
 const DevicesAnswer = v.object({
   total: Num,
   deviceListItems: list(
     v.pipe(
       v.object({ deviceSn: Name, deviceType: Text, connectStatus: Num }),
-      // 0 offline, 1 online, 2 in alarm (and connected).
       v.transform((x) => ({
         sn: x.deviceSn,
         type: x.deviceType,
-        connected: x.connectStatus == null ? null : x.connectStatus !== 0,
+        connected: x.connectStatus == null ? null : x.connectStatus !== DISCONNECTED,
       })),
     ),
   ),

@@ -1,8 +1,10 @@
 /* The station's calendar: days are labels ("2026-12-20"), times are unix seconds, and the
    zone's clock changes make some days 23 or 25 hours long. */
-import { DAY_S, HOUR_S } from "./durations";
+import { DAY_S, HOUR_S, MINUTE_S } from "./durations";
 
 export const KYIV = "Europe/Kyiv";
+
+export const pad2 = (n: number): string => String(n).padStart(2, "0");
 
 export function selectSiteTimeZone(value: unknown): string {
   if (typeof value === "string" && value) {
@@ -94,7 +96,7 @@ export function daysInMonth(ym: string): number {
 export function offsetMinutes(ts: number, zone: string): number {
   const whole = Math.floor(ts);
   const p = siteParts(whole, zone);
-  return (Date.parse(`${p.day}T${p.time}Z`) / 1000 - whole) / 60;
+  return (Date.parse(`${p.day}T${p.time}Z`) / 1000 - whole) / MINUTE_S;
 }
 
 /** When a wall-clock hour of a station day happens. The second offset lookup is for days
@@ -103,8 +105,8 @@ export function siteHourStart(day: string, hour: number, zone: string): number {
   const ms = calendarDayMs(day);
   if (ms == null) throw new RangeError(`Invalid calendar date ${day}`);
   const wall = ms / 1000 + hour * HOUR_S;
-  const rough = wall - offsetMinutes(wall, zone) * 60;
-  return wall - offsetMinutes(rough, zone) * 60;
+  const rough = wall - offsetMinutes(wall, zone) * MINUTE_S;
+  return wall - offsetMinutes(rough, zone) * MINUTE_S;
 }
 
 /** A station day as [start, end). */

@@ -4,6 +4,7 @@
    Each client may send a few reports a minute (Cloudflare's rate limiter, keyed by its
    address and never logged), so a flood cannot fill the day's log allowance. */
 import * as v from "valibot";
+import { MINUTE_S } from "../shared/durations";
 import { clientAddress } from "./clientAddress";
 
 const MAX_BYTES = 8192,
@@ -57,7 +58,7 @@ export async function clientReport(
 ): Promise<Response> {
   if (request.method !== "POST") return answer(405, { Allow: "POST" });
   if (limiter && !(await limiter.limit({ key: clientAddress(request) })).success) {
-    return answer(429, { "Retry-After": "60" });
+    return answer(429, { "Retry-After": String(MINUTE_S) });
   }
   if (Number(request.headers.get("Content-Length") ?? 0) > MAX_BYTES) return answer(413);
   const report = await readReport(request);

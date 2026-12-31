@@ -2,15 +2,16 @@
    minute until the next collection; further ones in a row double the pause. A server error
    pauses its own path, being over the call limit pauses every path. The pauses are stored,
    because the station object can leave memory between two collections. */
+import { MINUTE_S } from "../../shared/durations";
 import { backoff } from "../backoff";
 import type { Sql } from "../station/storage/sql";
 import { upsert } from "../station/storage/upsert";
 import { DeyeHold, type DeyeUnavailable } from "./errors";
 
 const EVERY_PATH = "*";
-const FIRST_S = 60;
+const FIRST_S = MINUTE_S;
 /** The longest pauses. A server that recovers should be noticed soon; a limit needs calls to stop. */
-const MAX_S = { serverError: 5 * 60, overLimit: 15 * 60 };
+const MAX_S = { serverError: 5 * MINUTE_S, overLimit: 15 * MINUTE_S };
 /** A pause ends a little early, so that the collection due at its end is made. */
 const EARLY_S = 10;
 

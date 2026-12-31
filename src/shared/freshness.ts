@@ -5,13 +5,14 @@
    (same values, same timestamp) for hours or days. So a reading counts only by the age
    of its own timestamp, never by whether that timestamp moved since the last poll, and
    a missing timestamp proves nothing. */
+import { MINUTE_S } from "./durations";
 
 /** The inverter publishes a reading this often. */
-export const READING_EVERY_S = 3 * 60;
+export const READING_EVERY_S = 3 * MINUTE_S;
 /** A reading older than this is not evidence about now. */
-export const STALE_AFTER_S = 12 * 60;
+export const STALE_AFTER_S = 12 * MINUTE_S;
 /** How far ahead of our clock a source's timestamp may be. */
-export const CLOCK_TOLERANCE_S = 60;
+export const CLOCK_TOLERANCE_S = MINUTE_S;
 
 export type Freshness = "current" | "stale" | "unavailable";
 

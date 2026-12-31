@@ -6,6 +6,7 @@
      the status only. A socket sending more than MESSAGES_PER_MINUTE is closed. */
 import * as v from "valibot";
 import { parseHolding, Resync } from "../../../shared/contract";
+import { MINUTE_S } from "../../../shared/durations";
 import type { LiveOut } from "../collection/collector";
 import type { StationView } from "./view";
 
@@ -42,7 +43,7 @@ export class LiveHub implements LiveOut {
   accept(request: Request): Response {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return refuse("upgrade required", 426);
     if (!sameSite(request)) return refuse("forbidden", 403);
-    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return refuse("busy", 503, { "Retry-After": "60" });
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return refuse("busy", 503, { "Retry-After": String(MINUTE_S) });
     const [client, server] = Object.values(new WebSocketPair());
     const now = this.now();
     this.ctx.acceptWebSocket(server);
@@ -81,7 +82,7 @@ export class LiveHub implements LiveOut {
   message(ws: WebSocket, data: string | ArrayBuffer): void {
     const now = this.now();
     const a = (ws.deserializeAttachment() ?? { resyncAt: 0, windowAt: now, count: 0 }) as Attachment;
-    if (now - a.windowAt >= 60) {
+    if (now - a.windowAt >= MINUTE_S) {
       a.windowAt = now;
       a.count = 0;
     }

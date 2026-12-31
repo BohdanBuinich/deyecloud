@@ -11,9 +11,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { WORKER_NAME } from "../cloudflare.config.ts";
 import { API, BUILD_HEADER, WEBHOOK_SECRET_HEADER } from "../src/shared/api.ts";
+import { MINUTE_MS } from "../src/shared/durations.ts";
 import { buildId } from "../tools/buildId.ts";
 import { main, readProduction, type Production, type Telegram } from "./production.ts";
-import { signIn } from "./station.ts";
+import { ANSWER_WITHIN_MS, signIn } from "./station.ts";
 import { registerWebhook } from "./telegram.ts";
 
 interface WaitOptions {
@@ -24,7 +25,7 @@ interface WaitOptions {
 
 /** Why a visitor would not get this build yet, or null when they would: the Worker, the page and its files reach Cloudflare's locations separately. */
 async function missingFrom(origin: URL, build: string, send: typeof fetch): Promise<string | null> {
-  const get = (path: string) => send(new URL(path, origin), { signal: AbortSignal.timeout(10_000) });
+  const get = (path: string) => send(new URL(path, origin), { signal: AbortSignal.timeout(ANSWER_WITHIN_MS) });
   const answering = (await get(API.ping)).headers.get(BUILD_HEADER);
   if (answering !== build) return `Production still answers with build ${answering ?? "(none)"}, not ${build}.`;
   const files = [...(await (await get("/")).text()).matchAll(/(?:src|href)="(\/[^"]+\.(js|css))"/g)];
@@ -43,7 +44,7 @@ async function missingFrom(origin: URL, build: string, send: typeof fetch): Prom
 export async function waitForBuild(
   origin: URL,
   build: string,
-  { fetch: send = fetch, timeoutMs = 180_000, everyMs = 3000 }: WaitOptions = {},
+  { fetch: send = fetch, timeoutMs = 3 * MINUTE_MS, everyMs = 3000 }: WaitOptions = {},
 ): Promise<void> {
   const until = Date.now() + timeoutMs;
   for (;;) {
@@ -63,7 +64,7 @@ export async function verifyStation(
   pin: string,
   send: typeof fetch = fetch,
 ): Promise<void> {
-  const res = await send(new URL(API.status, origin), { signal: AbortSignal.timeout(10_000) });
+  const res = await send(new URL(API.status, origin), { signal: AbortSignal.timeout(ANSWER_WITHIN_MS) });
   const sync = res.ok ? ((await res.json()) as { t?: string; build?: string; status?: unknown }) : null;
   if (sync?.t !== "sync" || sync.build !== build || !sync.status)
     throw new Error(`Dashboard verification failed (HTTP ${res.status}).`);
@@ -76,7 +77,7 @@ async function verifyWebhook({ webhook, webhookSecret }: Telegram): Promise<void
     headers: { "Content-Type": "application/json", [WEBHOOK_SECRET_HEADER]: webhookSecret },
     body: JSON.stringify({ update_id: 0 }),
     redirect: "error",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
   });
   if (!res.ok) throw new Error(`Telegram webhook verification failed (HTTP ${res.status}).`);
 }

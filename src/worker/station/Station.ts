@@ -4,6 +4,7 @@
    while a collection awaits Deye, requests do run in between. */
 import { DurableObject } from "cloudflare:workers";
 import { PING, PONG } from "../../shared/contract";
+import { unixNow } from "../../shared/durations";
 import { Deye } from "../deye/client";
 import type { Env } from "../env";
 import { telegram } from "../telegram/api";
@@ -15,7 +16,8 @@ import { buildApp } from "./http/app";
 import { migrate } from "./storage/schema";
 import { fromStorage, type Sql } from "./storage/sql";
 
-const now = () => Math.floor(Date.now() / 1000);
+/** How soon collection starts when no alarm is set. */
+const START_MS = 1000;
 
 export class Station extends DurableObject<Env> {
   private readonly sql: Sql;
@@ -33,17 +35,17 @@ export class Station extends DurableObject<Env> {
     // Heartbeats are answered by the runtime: they neither wake the object nor count as requests.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
-      migrate(this.sql, { id, zone }, now());
-      if ((await ctx.storage.getAlarm()) == null) await ctx.storage.setAlarm(Date.now() + 1000);
+      migrate(this.sql, { id, zone }, unixNow());
+      if ((await ctx.storage.getAlarm()) == null) await ctx.storage.setAlarm(Date.now() + START_MS);
     });
     const view = new StationView(this.sql, env, zone);
-    this.hub = new LiveHub(ctx, view, now);
+    this.hub = new LiveHub(ctx, view, unixNow);
     this.deye = new Deye(deyeConfig(env), this.sql);
     const parts = {
       sql: this.sql,
       env,
       zone,
-      now,
+      now: unixNow,
       deye: this.deye,
       telegram: env.TELEGRAM_BUILDING_BOT_TOKEN ? telegram(env.TELEGRAM_BUILDING_BOT_TOKEN) : null,
     };
@@ -81,7 +83,7 @@ export class Station extends DurableObject<Env> {
   /** The Worker's cron calls this; it restarts collection if the alarm was lost. */
   async ensureAlarm(): Promise<boolean> {
     if ((await this.ctx.storage.getAlarm()) != null) return false;
-    await this.ctx.storage.setAlarm(Date.now() + 1000);
+    await this.ctx.storage.setAlarm(Date.now() + START_MS);
     return true;
   }
 

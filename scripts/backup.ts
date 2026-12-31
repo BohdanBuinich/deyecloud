@@ -14,10 +14,11 @@ import { pipeline } from "node:stream/promises";
 import { parseArgs, parseEnv } from "node:util";
 import { API } from "../src/shared/api.ts";
 import { IMPORT_MAX_BYTES, TABLES, type Table } from "../src/shared/contract/backup.ts";
+import { MINUTE_MS } from "../src/shared/durations.ts";
 import { ENV_FILE, main } from "./production.ts";
 import { signIn } from "./station.ts";
 
-const TIMEOUT_MS = 300_000;
+const TIMEOUT_MS = 5 * MINUTE_MS;
 
 /** Build one bounded NDJSON request at a time. FileHandle.readLines strips line endings. */
 export async function* parts(

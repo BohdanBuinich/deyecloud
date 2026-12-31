@@ -2,7 +2,7 @@
    when it is recent and whole; the station's figures are asked for only to fill in for it.
    The rest changes slowly and is asked for when the stored copy is old. */
 import type { DeviceSnapshot, DeyeAlert } from "../../../shared/contract";
-import { HOUR_S } from "../../../shared/durations";
+import { HOUR_S, MINUTE_S } from "../../../shared/durations";
 import { isObservationTime } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
@@ -19,15 +19,14 @@ import {
 import { errorText } from "../../errorText";
 import { deviceChannels } from "../device/channels";
 import { buildSnapshot, monitoredDevices } from "../device/snapshot";
+import { TREND_EVERY_S } from "../device/trends";
 import type { Sql } from "../storage/sql";
 import { inverterSuffices } from "./observation";
 
 /** How long a stored copy is good for. */
 const DEVICES_FOR_S = HOUR_S,
-  ALARMS_FOR_S = 5 * 60,
-  ENERGY_FOR_S = 5 * 60;
-/** Inverter history (every measure point) is stored this often. */
-const TREND_EVERY_S = 15 * 60;
+  ALARMS_FOR_S = 5 * MINUTE_S,
+  ENERGY_FOR_S = 5 * MINUTE_S;
 
 interface FetchContext {
   deye: Deye;
@@ -87,7 +86,7 @@ async function fetchInverter(ctx: FetchContext, kept: Kept): Promise<Pick<Fetche
     primary = monitored.at(0);
   if (!primary) return { device: null, trendReports: [] };
   // A minute early: a report a few seconds late must not cost the whole next quarter.
-  const trendDue = due(kept.last_trend_at, TREND_EVERY_S - 60, now);
+  const trendDue = due(kept.last_trend_at, TREND_EVERY_S - MINUTE_S, now);
   const reports = (await latestReports(deye, trendDue ? monitored.map(({ sn }) => sn) : [primary.sn])).filter(
     ({ at, points }) => isObservationTime(at, now) && points.length,
   );

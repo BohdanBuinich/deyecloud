@@ -1,6 +1,6 @@
 /* Deye's energy totals of the station's days. */
 import * as v from "valibot";
-import { addDays, calendarDayMs, monthBounds } from "../../shared/siteTime";
+import { addDays, calendarDayMs, monthBounds, pad2 } from "../../shared/siteTime";
 import type { Deye } from "./client";
 import { list, Num } from "./values";
 
@@ -25,7 +25,7 @@ const DayItem = v.pipe(
     dischargeValue: Num,
   }),
   v.transform((x): DayEnergy => ({
-    day: [String(x.year).padStart(4, "0"), String(x.month).padStart(2, "0"), String(x.day).padStart(2, "0")].join("-"),
+    day: `${String(x.year).padStart(4, "0")}-${pad2(x.month)}-${pad2(x.day)}`,
     gen: x.generationValue,
     use: x.consumptionValue,
     buy: x.purchaseValue,

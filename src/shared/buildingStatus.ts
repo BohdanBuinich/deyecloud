@@ -2,6 +2,7 @@
    forecast, the bot and the alerts. */
 import type { Reading } from "./contract";
 import { freshness, type Freshness } from "./freshness";
+import { percent } from "./measures";
 import { batteryFlow, gridOn, type BatteryFlow } from "./power";
 
 export interface BuildingStatus {
@@ -22,7 +23,7 @@ export function getBuildingStatus(reading: Reading | null, now: number): Buildin
   const nothing = { charge: null, gridOn: null, flow: null, loadW: null };
   if (!reading || fresh === "unavailable") return { ...nothing, freshness: "unavailable", observedAt: null };
   const { observedAt, soc, battPower, usePower, gridPower, gridV } = reading;
-  const charge = soc != null && soc >= 0 && soc <= 100 ? soc : null;
+  const charge = percent(soc);
   if (fresh === "stale") return { ...nothing, freshness: "stale", observedAt, charge };
   const flow = batteryFlow(battPower ?? 0);
   return {

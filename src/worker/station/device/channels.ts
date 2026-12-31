@@ -4,6 +4,7 @@
    inverter model; one that has is a real channel. A channel, once known, stays known,
    and only a fresh reading from an online inverter can teach one. */
 import type { DeviceData } from "../../../shared/contract";
+import { channelOf } from "../../../shared/measures";
 import type { Sql } from "../storage/sql";
 import { upsert } from "../storage/upsert";
 
@@ -31,8 +32,8 @@ export function learnChannels(sql: Sql, sn: string, seen: Channels): boolean {
 export const liveChannels = (points: DeviceData[], at: number): Channels =>
   Object.fromEntries(
     points.flatMap(({ key, value }) => {
-      const channel = /^BatteryCurrent(\d+)$/.exec(key)?.[1];
-      return channel && Math.abs(Number(value)) >= LIVE_A ? [[channel, at]] : [];
+      const channel = channelOf(key);
+      return channel != null && Math.abs(Number(value)) >= LIVE_A ? [[channel, at]] : [];
     }),
   );
 

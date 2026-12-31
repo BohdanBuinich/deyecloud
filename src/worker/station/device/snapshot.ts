@@ -1,15 +1,12 @@
 /* The inverter's latest snapshot: what the operator's screens and the forecast read. */
-import type { DeviceSnapshot, DeyeAlert } from "../../../shared/contract";
+import { LOG_DAYS, type DeviceSnapshot, type DeyeAlert } from "../../../shared/contract";
 import { DAY_S } from "../../../shared/durations";
 import { isObservationTime, STALE_AFTER_S } from "../../../shared/freshness";
-import type { DeviceReport } from "../../deye/inverter";
+import { DEVICE_STATE, type DeviceReport } from "../../deye/inverter";
 import type { DeviceIdentity } from "../../deye/station";
 import type { Sql } from "../storage/sql";
 
-/** Deye's `deviceState` of an inverter: 1 online, 2 in alarm, 3 offline. */
-export const OFFLINE = 3;
-const RECENT_ALARMS_S = 7 * DAY_S,
-  RECENT_ALARMS_MAX = 20;
+const RECENT_ALARMS_MAX = 20;
 
 /** The inverters to monitor, primary first. A station without inverter types monitors every non-collector. */
 export function monitoredDevices(inventory: DeviceIdentity[]): DeviceIdentity[] {
@@ -26,9 +23,10 @@ export function buildSnapshot(
   nominal: { v?: number; hz?: number },
 ): DeviceSnapshot {
   const at = report.at!;
-  const offline = report.state === OFFLINE || device.connected === false;
+  const offline = report.state === DEVICE_STATE.offline || device.connected === false;
   const stale = now - at > STALE_AFTER_S;
-  const confirmed = (report.state != null && [1, 2].includes(report.state)) || device.connected === true;
+  const confirmed =
+    report.state === DEVICE_STATE.online || report.state === DEVICE_STATE.alarm || device.connected === true;
   const own = alarms?.filter((a) => !a.deviceSn || a.deviceSn === device.sn);
   return {
     sn: device.sn,
@@ -42,7 +40,7 @@ export function buildSnapshot(
       ? {
           active: own.filter((a) => a.end == null),
           recent: own
-            .filter((a): a is DeyeAlert & { end: number } => a.end != null && a.end >= now - RECENT_ALARMS_S)
+            .filter((a): a is DeyeAlert & { end: number } => a.end != null && a.end >= now - LOG_DAYS * DAY_S)
             .sort((a, b) => b.end - a.end)
             .slice(0, RECENT_ALARMS_MAX),
         }

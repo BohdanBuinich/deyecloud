@@ -6,12 +6,13 @@
      Only a request can see this (the cron watchdog restarts the alarm within 30 minutes).
    A problem is worth telling the operator once it has lasted ALERT_AFTER_S. */
 import type { Problem } from "../../../shared/contract";
+import { MINUTE_S } from "../../../shared/durations";
 import type { Sql } from "../storage/sql";
 
-export const ALERT_AFTER_S = 15 * 60;
+export const ALERT_AFTER_S = 15 * MINUTE_S;
 /** Successes are three to four minutes apart; one failed minute after that is noise, not a problem. */
-const FAILING_AFTER_S = 5 * 60;
-const STALLED_AFTER_S = 5 * 60;
+const FAILING_AFTER_S = 5 * MINUTE_S;
+const STALLED_AFTER_S = 5 * MINUTE_S;
 
 export interface HealthFacts {
   /** When this station's storage was created; "since" for a station that never collected. */

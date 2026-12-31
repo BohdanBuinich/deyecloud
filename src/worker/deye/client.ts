@@ -1,6 +1,7 @@
 /* The Deye Open API as the station uses it: one call that answers in the documented shape
    or throws (errors.ts). */
 import * as v from "valibot";
+import { unixNow } from "../../shared/durations";
 import type { Sql } from "../station/storage/sql";
 import { tokenDoubt, type Answer } from "./answer";
 import { DeyeRefusal } from "./errors";
@@ -11,7 +12,7 @@ export interface DeyeConfig extends TransportConfig, LoginConfig {
   stationId: number;
 }
 
-const world: Outside = { fetch, now: () => Math.floor(Date.now() / 1000) };
+const world: Outside = { fetch, now: unixNow };
 
 export class Deye {
   readonly stationId: number;

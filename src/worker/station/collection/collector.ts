@@ -2,6 +2,7 @@
    re-arm → read Deye when a new reading is due → store → rebuild grid state → note a gap → due jobs → alerts → push.
    Alerts see every cycle, failed collections included, so a stopped collection is noticed.
    Each step after the re-arm may fail without stopping the next minute. */
+import { MINUTE_S } from "../../../shared/durations";
 import { READING_EVERY_S } from "../../../shared/freshness";
 import { dayAt } from "../../../shared/siteTime";
 import type { Deye } from "../../deye/client";
@@ -23,7 +24,7 @@ import { fetchReading } from "./fetch";
 import { applyReading, readReading, type Applied } from "./store";
 
 /** How often the station checks whether there is something to do. */
-const CYCLE_S = 60;
+const CYCLE_S = MINUTE_S;
 /** A reading reaches Deye Cloud up to a minute after its own time.
     Asking sooner than this mostly finds the reading before it. */
 const ARRIVES_AFTER_S = 15;
