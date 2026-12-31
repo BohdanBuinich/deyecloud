@@ -6,7 +6,7 @@ import { upsert } from "./upsert";
 
 export const SAMPLES_RETENTION_DAYS = 90;
 
-const MEASURES = ["gen_power", "use_power", "grid_power", "batt_power", "soc", "grid_v"] as const;
+export const MEASURES = ["gen_power", "use_power", "grid_power", "batt_power", "soc", "grid_v"] as const;
 export type SampleRow = { ts: number } & Record<(typeof MEASURES)[number], number | null>;
 
 /** The columns of a `Sample`. */

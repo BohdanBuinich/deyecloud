@@ -5,7 +5,7 @@ import type { Sql } from "./sql";
 import { upsert } from "./upsert";
 
 const GRID_FIELDS = ["outage_min", "known_min"] as const;
-const DAY_FIELDS = [...ENERGY_FIELDS, ...GRID_FIELDS] as const;
+export const DAY_FIELDS = [...ENERGY_FIELDS, ...GRID_FIELDS] as const;
 export type DailyRow = { day: string } & Record<(typeof DAY_FIELDS)[number], number | null>;
 
 export const DAILY_COLUMNS = ["day", ...DAY_FIELDS].join(", ");

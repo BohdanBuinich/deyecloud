@@ -3,6 +3,7 @@ import { Hono, type Context } from "hono";
 import * as v from "valibot";
 import { API } from "../../../shared/api";
 import type { LoginResult } from "../../../shared/contract";
+import { clientAddress } from "../../clientAddress";
 import { hmacHex, sameSecret } from "../../crypto";
 import { operatorSecrets, type OperatorSecrets } from "../config";
 import type { ApiContext, ApiEnv } from "./context";
@@ -12,7 +13,7 @@ import { json } from "./validate";
 
 /** A stable, unreadable name for a client's address: the PIN guard never stores addresses. */
 const clientKey = (c: Context, { SESSION_SECRET }: OperatorSecrets) =>
-  hmacHex(SESSION_SECRET, `pin-guard|${c.req.header("CF-Connecting-IP") ?? "unknown"}`).slice(0, 20);
+  hmacHex(SESSION_SECRET, `pin-guard|${clientAddress(c.req.raw)}`).slice(0, 20);
 
 export function authRoutes({ sql, env, now, operator }: ApiContext) {
   return new Hono<ApiEnv>()

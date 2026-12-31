@@ -5,6 +5,7 @@
    unavailable is no refusal and holds nothing here (see pauses.ts). */
 import { DAY_S, HOUR_S } from "../../shared/durations";
 import * as v from "valibot";
+import { backoff } from "../backoff";
 import { sha256Hex } from "../crypto";
 import type { Sql } from "../station/storage/sql";
 import { DeyeHold, DeyeRefusal } from "./errors";
@@ -47,7 +48,7 @@ interface Stored {
 
 function holdFor(fails: number, msg: string | null): number {
   const attemptsLeft = /(\d+)\s*attempt/i.exec(msg ?? "")?.[1];
-  return attemptsLeft && Number(attemptsLeft) <= 2 ? HOLD_MAX_S : Math.min(HOLD_MAX_S, HOLD_BASE_S * 2 ** (fails - 1));
+  return attemptsLeft && Number(attemptsLeft) <= 2 ? HOLD_MAX_S : backoff(fails, HOLD_BASE_S, HOLD_MAX_S);
 }
 
 export class DeyeLogin {

@@ -5,9 +5,10 @@ import { DayDate, Settings } from "../../../shared/contract";
 import { MeasurePoint } from "../../deye/inverter";
 import { saveSettings } from "../settings";
 import { learnChannels } from "../device/channels";
+import { addTrend } from "../device/trends";
 import { replayGrid } from "../grid/spans";
-import { DAILY_COLUMNS, mergeDay, type DailyRow } from "../storage/daily";
-import { fillSample, SAMPLE_ROW_COLUMNS, type SampleRow } from "../storage/samples";
+import { DAILY_COLUMNS, DAY_FIELDS, mergeDay, type DailyRow } from "../storage/daily";
+import { fillSample, MEASURES, SAMPLE_ROW_COLUMNS, type SampleRow } from "../storage/samples";
 import type { Sql } from "../storage/sql";
 import type { Table } from "../../../shared/contract/backup";
 
@@ -66,15 +67,7 @@ const deviceData = v.pipe(
 
 const TRANSFERS = {
   samples: transfer<SampleRow>({
-    row: v.object({
-      ts: time,
-      gen_power: measure,
-      use_power: measure,
-      grid_power: measure,
-      batt_power: measure,
-      soc: measure,
-      grid_v: measure,
-    }),
+    row: v.object({ ts: time, ...v.entriesFromList(MEASURES, measure) }),
     read: (sql) =>
       paged((after) =>
         sql.all(`SELECT ${SAMPLE_ROW_COLUMNS} FROM samples WHERE ts > ? ORDER BY ts LIMIT ?`, after?.ts ?? -1, PAGE),
@@ -83,17 +76,7 @@ const TRANSFERS = {
     sampleTime: (sample) => sample.ts,
   }),
   daily: transfer<DailyRow>({
-    row: v.object({
-      day: DayDate,
-      gen: measure,
-      use: measure,
-      buy: measure,
-      sell: measure,
-      charge: measure,
-      discharge: measure,
-      outage_min: measure,
-      known_min: measure,
-    }),
+    row: v.object({ day: DayDate, ...v.entriesFromList(DAY_FIELDS, measure) }),
     read: (sql) =>
       paged((after) =>
         sql.all(`SELECT ${DAILY_COLUMNS} FROM daily WHERE day > ? ORDER BY day LIMIT ?`, after?.day ?? "", PAGE),
@@ -111,9 +94,7 @@ const TRANSFERS = {
           PAGE,
         ),
       ),
-    write: (sql, r) =>
-      sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", r.sn, r.ts, r.data) >
-      0,
+    write: (sql, r) => addTrend(sql, r.sn, r.ts, r.data) > 0,
   }),
   settings: transfer<{ cap_kwh: number | null; low_soc: number; cutoff_soc: number | null; rate: number | null }>({
     row: v.object({

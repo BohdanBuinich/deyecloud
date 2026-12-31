@@ -8,7 +8,10 @@ import { dayAt } from "../../../shared/siteTime";
 import type { StationEnv } from "../config";
 import { readPatch } from "../history/read";
 import type { Sql } from "../storage/sql";
+import { upsert } from "../storage/upsert";
 import { buildStatus } from "./status";
+
+const storeStatus = upsert("live_status", "id", ["build", "status"], "replace");
 
 export class StationView {
   private status: Status | null = null;
@@ -22,12 +25,7 @@ export class StationView {
   /** Rebuilds the status from storage and keeps it. */
   refresh(now: number): Status {
     this.status = buildStatus(this.sql, this.env, now);
-    this.sql.run(
-      `INSERT INTO live_status (id, build, status) VALUES (1, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET build = excluded.build, status = excluded.status`,
-      BUILD,
-      JSON.stringify(this.status),
-    );
+    storeStatus(this.sql, { id: 1, build: BUILD, status: JSON.stringify(this.status) });
     return this.status;
   }
 

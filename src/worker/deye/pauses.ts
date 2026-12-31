@@ -2,7 +2,9 @@
    minute until the next collection; further ones in a row double the pause. A server error
    pauses its own path, being over the call limit pauses every path. The pauses are stored,
    because the station object can leave memory between two collections. */
+import { backoff } from "../backoff";
 import type { Sql } from "../station/storage/sql";
+import { upsert } from "../station/storage/upsert";
 import { DeyeHold, type DeyeUnavailable } from "./errors";
 
 const EVERY_PATH = "*";
@@ -18,6 +20,8 @@ interface Pause {
   until: number;
   reason: string;
 }
+
+const savePause = upsert("deye_pauses", "path", ["fails", "until", "reason"], "replace");
 
 export class DeyePauses {
   constructor(
@@ -44,15 +48,8 @@ export class DeyePauses {
     if (last && last.until > now) return;
     const fails = (last?.fails ?? 0) + 1,
       max = overLimit ? MAX_S.overLimit : MAX_S.serverError;
-    const until =
-      now + Math.max(Math.min(max, FIRST_S * 2 ** (fails - 1)) - EARLY_S, Math.min(retryAfter, MAX_S.overLimit));
-    this.sql.run(
-      "INSERT INTO deye_pauses (path, fails, until, reason) VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET fails = excluded.fails, until = excluded.until, reason = excluded.reason",
-      scope,
-      fails,
-      until,
-      message.slice(0, 200),
-    );
+    const until = now + Math.max(backoff(fails, FIRST_S, max) - EARLY_S, Math.min(retryAfter, MAX_S.overLimit));
+    savePause(this.sql, { path: scope, fails, until, reason: message.slice(0, 200) });
   }
 
   /** An answer ends the pauses that had run out; one just set by a parallel call stays. */

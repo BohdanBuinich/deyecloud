@@ -5,6 +5,7 @@
    and only a fresh reading from an online inverter can teach one. */
 import type { DeviceData } from "../../../shared/contract";
 import type { Sql } from "../storage/sql";
+import { upsert } from "../storage/upsert";
 
 const LIVE_A = 1;
 
@@ -16,17 +17,14 @@ function seenChannels(sql: Sql, sn: string): Channels {
   return row ? (JSON.parse(row.channels) as Channels) : {};
 }
 
+const storeChannels = upsert("device", "sn", ["channels"], "replace");
+
 /** Adds channels to those the inverter has shown; false when they were all known as recently. */
 export function learnChannels(sql: Sql, sn: string, seen: Channels): boolean {
   const known = seenChannels(sql, sn);
   const newer = Object.entries(seen).filter(([n, at]) => at > (known[n] ?? 0));
   if (!newer.length) return false;
-  sql.run(
-    "INSERT INTO device (sn, channels) VALUES (?, ?) ON CONFLICT(sn) DO UPDATE SET channels = excluded.channels",
-    sn,
-    JSON.stringify({ ...known, ...Object.fromEntries(newer) }),
-  );
-  return true;
+  return storeChannels(sql, { sn, channels: JSON.stringify({ ...known, ...Object.fromEntries(newer) }) });
 }
 
 /** The channels a report shows carrying current. */

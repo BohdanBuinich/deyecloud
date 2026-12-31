@@ -19,8 +19,7 @@ interface Attachment {
   count: number;
 }
 
-const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
+const refuse = (error: string, status: number, headers?: HeadersInit) => Response.json({ error }, { status, headers });
 
 /** Browsers send Origin with a WebSocket upgrade; it must be this site. */
 function sameSite(request: Request): boolean {
@@ -41,9 +40,9 @@ export class LiveHub implements LiveOut {
   ) {}
 
   accept(request: Request): Response {
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "upgrade required" }, 426);
-    if (!sameSite(request)) return json({ error: "forbidden" }, 403);
-    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return json({ error: "busy" }, 503, { "Retry-After": "60" });
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return refuse("upgrade required", 426);
+    if (!sameSite(request)) return refuse("forbidden", 403);
+    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return refuse("busy", 503, { "Retry-After": "60" });
     const [client, server] = Object.values(new WebSocketPair());
     const now = this.now();
     this.ctx.acceptWebSocket(server);

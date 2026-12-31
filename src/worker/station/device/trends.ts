@@ -11,17 +11,16 @@ import { OFFLINE } from "./snapshot";
 
 export const DEVICE_RETENTION_DAYS = 180;
 
+/** Stores one history row, unless there is one of that time; returns how many were stored. */
+export const addTrend = (sql: Sql, sn: string, ts: number, data: string): number =>
+  sql.run("INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", sn, ts, data);
+
 /** Stores the history row of every fresh report and the channels it shows. Returns rows stored. */
 export function storeTrends(sql: Sql, reports: DeviceReport[], now: number): number {
   let stored = 0;
   for (const { sn, at, state, points } of reports) {
     if (at == null || now - at > STALE_AFTER_S || !isObservationTime(at, now) || state === OFFLINE) continue;
-    stored += sql.run(
-      "INSERT INTO device_samples (sn, ts, data) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-      sn,
-      sampleMinute(at),
-      JSON.stringify(points),
-    );
+    stored += addTrend(sql, sn, sampleMinute(at), JSON.stringify(points));
     learnChannels(sql, sn, liveChannels(points, at));
   }
   return stored;

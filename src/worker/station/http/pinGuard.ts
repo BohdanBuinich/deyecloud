@@ -5,6 +5,7 @@
    guessing together, GLOBAL_FAILS wrong PINs within 15 minutes hold every client until the
    oldest of them is 15 minutes old. */
 import { HOUR_S } from "../../../shared/durations";
+import { backoff } from "../../backoff";
 import type { Sql } from "../storage/sql";
 
 const FREE_FAILS = 3;
@@ -15,7 +16,7 @@ export const GLOBAL_FAILS = 100;
 const GLOBAL_WINDOW_S = 15 * 60;
 
 export const holdFor = (fails: number) =>
-  fails <= FREE_FAILS ? 0 : Math.min(HOLD_MAX_S, HOLD_BASE_S * 2 ** (fails - FREE_FAILS - 1));
+  fails <= FREE_FAILS ? 0 : backoff(fails - FREE_FAILS, HOLD_BASE_S, HOLD_MAX_S);
 
 function clientHold(sql: Sql, client: string, now: number): number {
   const { fails, last } = sql.one<{ fails: number; last: number | null }>(

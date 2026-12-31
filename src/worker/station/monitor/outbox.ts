@@ -1,6 +1,7 @@
 /* Alerts on their way to Telegram. Each is queued once per recipient in `alert_outbox`;
    delivery retries with backoff and gives up two hours after the alert was queued. */
 import { DAY_S, HOUR_S } from "../../../shared/durations";
+import { backoff } from "../../backoff";
 import { TelegramError, type TelegramCall } from "../../telegram/api";
 import { markdown } from "../../telegram/messages";
 import type { Sql } from "../storage/sql";
@@ -45,7 +46,7 @@ export function enqueue(sql: Sql, alerts: readonly Alert[], to: readonly string[
 function retryIn(error: unknown, attempts: number): number | null {
   const refused = error instanceof TelegramError ? error : null;
   if (refused?.code === 400 || refused?.code === 403) return null;
-  return Math.max(Math.min(RETRY_MAX_S, RETRY_BASE_S * 2 ** (attempts - 1)), refused?.retryAfter ?? 0);
+  return Math.max(backoff(attempts, RETRY_BASE_S, RETRY_MAX_S), refused?.retryAfter ?? 0);
 }
 
 /** Sends due messages to current recipients. */
