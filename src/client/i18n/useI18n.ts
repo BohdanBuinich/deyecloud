@@ -10,7 +10,7 @@ import { device } from "../app/storage";
 import { formatFor } from "../domain/format";
 import type { MessageId } from "./catalog";
 
-export type MessageValues = Record<string, PrimitiveType>;
+type MessageValues = Record<string, PrimitiveType>;
 
 const locale = signal<AppLocale>(selectLocale(device.get(STORAGE_KEYS.language) ?? APP_LOCALE));
 const setLocale = (next: AppLocale) => {

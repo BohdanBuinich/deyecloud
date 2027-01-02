@@ -1,9 +1,10 @@
-import { WEAR_DAYS, type BatteryHealth } from "../../../shared/contract";
+import { DEEP_DISCHARGE_SOC, WEAR_DAYS, type BatteryHealth } from "../../../shared/contract";
 import { batteryFlow } from "../../../shared/power";
 import { CELSIUS, NO_VALUE, valueText, withUnit } from "../../domain/format";
 import type { InverterModel } from "../../domain/inverter";
 import type { Loaded } from "../../hooks/useLoad";
 import { useI18n } from "../../i18n/useI18n";
+import { looksLow } from "../../ui/battery";
 import { Card } from "../../ui/Card";
 import { KeyValues, Meter, PeakBar, Value } from "../../ui/Measure";
 import { RowsPlaceholder } from "../../ui/Placeholder";
@@ -33,14 +34,15 @@ function BatteryStatus({ battery }: { battery: Battery }) {
   const mode = w == null ? null : batteryFlow(w);
   const modeLabel =
     mode === "discharging" ? "battery.dischargePower" : mode === "charging" ? "battery.chargePower" : "common.power";
+  const tone = looksLow(soc) ? "low" : "ok";
   return (
     <Card title={msg("battery.status")} aside="BMS">
-      <dl className="battery-level">
+      <dl className="battery-level" data-tone={tone}>
         <dt>{msg("common.charge")}</dt>
         <dd>{soc == null ? NO_VALUE : <Value v={k0.format(soc)} unit="%" />}</dd>
         {soc != null && (
           <dd>
-            <Meter value={soc} max={100} tone="ok" />
+            <Meter value={soc} max={100} tone={tone} />
           </dd>
         )}
       </dl>
@@ -96,7 +98,7 @@ function BatteryWear({ result: { data: health, failed, reload } }: { result: Loa
               { k: msg("battery.cycles"), v: valueText(health.cycles, k0) },
               { k: msg("battery.avgDischarge"), v: valueText(health.dod.avg, k0), unit: "%" },
               { k: msg("battery.lowestCharge"), v: valueText(health.dod.minSoc, k0), unit: "%" },
-              { k: msg("battery.daysBelow"), v: k0.format(health.dod.lowDays) },
+              { k: msg("battery.daysBelow", { limit: DEEP_DISCHARGE_SOC }), v: k0.format(health.dod.lowDays) },
             ]}
           />
           <p className="foot">{msg("battery.estimation")}</p>

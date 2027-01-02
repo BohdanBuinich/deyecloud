@@ -60,7 +60,7 @@ const HistoryAnswer = v.object({
   ),
 });
 /** Some of an inverter's measure points at one time. */
-export type PastReport = Pick<DeviceReport, "points"> & { at: number };
+type PastReport = Pick<DeviceReport, "points"> & { at: number };
 
 /** Deye takes five points at once (seven are "list too long") and at most five days. */
 const POINTS_PER_CALL = 5;

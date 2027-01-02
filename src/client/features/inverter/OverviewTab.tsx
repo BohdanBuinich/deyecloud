@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { batteryFlow } from "../../../shared/power";
 import type { AlertItem } from "../../domain/alerts";
 import { CELSIUS, NO_VALUE, valueText, withUnit } from "../../domain/format";
-import { heat, type InverterModel } from "../../domain/inverter";
+import { heat, HEAT_C, type InverterModel } from "../../domain/inverter";
 import { useI18n } from "../../i18n/useI18n";
 import { batteryIcon, looksLow } from "../../ui/battery";
 import { Card } from "../../ui/Card";
@@ -112,7 +112,7 @@ function Vitals({ model, offline }: { model: InverterModel; offline: boolean }) 
         icon="temp"
         label={msg("common.inverter")}
         value={temperature == null ? NO_VALUE : <Value v={k0.format(temperature)} unit={CELSIUS} />}
-        note={msg(temperatureState?.[1] ?? "chart.noDataLower")}
+        note={msg(temperatureState?.[1] ?? "chart.noDataLower", { limit: HEAT_C.warm })}
         visual={<Meter value={temperature} max={80} tone={temperatureState?.[0] ?? "stale"} />}
       />
     </div>

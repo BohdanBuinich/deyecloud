@@ -8,7 +8,7 @@
    MIN_DROP to mean anything. The percent it starts at is left out: it may be half used, and
    a full pack stays at 100 % for three percents' worth of energy. A day's estimate is the
    median of its stretches; the capacity now is the median of the last RECENT_DAYS. */
-import type { BatteryHealth } from "../../../shared/contract";
+import { DEEP_DISCHARGE_SOC, type BatteryHealth } from "../../../shared/contract";
 import { MINUTE_S } from "../../../shared/durations";
 import { JOULES_PER_KWH, type Sample } from "../../../shared/power";
 import { dayAt, dayBounds } from "../../../shared/siteTime";
@@ -39,7 +39,6 @@ const SLIP = 1;
 const MAX_GAP_S = 15 * MINUTE_S;
 const RECENT_DAYS = 10;
 const MIN_READINGS = 50;
-const LOW_SOC = 20;
 
 const isKnown = (s: HealthSample): s is Known => s.soc != null && s.batt_power != null;
 /** Energy the battery gave between two readings (kWh), the power changing evenly from one to the other. */
@@ -119,7 +118,7 @@ export function batteryHealth(
     dod: {
       avg: Math.round(mean(ranges.map((r) => r.max - r.min))),
       minSoc: Math.min(...ranges.map((r) => r.min)),
-      lowDays: ranges.filter((r) => r.min < LOW_SOC).length,
+      lowDays: ranges.filter((r) => r.min < DEEP_DISCHARGE_SOC).length,
     },
   };
 }

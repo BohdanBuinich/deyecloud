@@ -36,6 +36,9 @@ export type Settings = v.InferOutput<typeof Settings>;
 /** The window battery wear is measured over. */
 export const WEAR_DAYS = 60;
 
+/** A day whose charge falls below this (%) discharged the battery deeply. */
+export const DEEP_DISCHARGE_SOC = 20;
+
 /** Battery wear measured from stored samples. */
 export interface BatteryHealth {
   /** The window analysed. */
@@ -48,7 +51,7 @@ export interface BatteryHealth {
   soh: number | null;
   /** Equivalent full cycles in the window. */
   cycles: number | null;
-  /** Daily charge swing, the lowest charge, and the days below 20 %. */
+  /** Daily charge swing, the lowest charge, and the days below DEEP_DISCHARGE_SOC. */
   dod: { avg: number | null; minSoc: number | null; lowDays: number };
 }
 
