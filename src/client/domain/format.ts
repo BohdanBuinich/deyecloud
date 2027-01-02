@@ -19,6 +19,10 @@ export function valueText(
   return typeof format === "function" ? format(value) : format.format(value);
 }
 
+/** A tenth of a kWh, a hundredth below 0.1, so a small share never reads as "0". */
+const kwhDigits = (v: number) => (v < 0.005 ? 0 : v < 0.095 ? 2 : 1);
+export const roundKwh = (v: number) => Number(v.toFixed(kwhDigits(v)));
+
 const formatters = new Map<AppLocale, ReturnType<typeof createFormat>>();
 
 export function formatFor(locale: AppLocale) {
@@ -84,8 +88,8 @@ function createFormat(locale: AppLocale) {
     inputNumber: nf({ useGrouping: false, maximumFractionDigits: 12 }),
     measurement: (value: string) =>
       value.trim() && Number.isFinite(Number(value)) ? measurementNumber.format(Number(value)) : value,
-    /** Energy in kWh: one decimal, two below 0.1 so a small share never reads as "0". */
-    kwh: (v: number) => (v < 0.005 ? "0" : v < 0.095 ? k2.format(v) : k1.format(v)),
+    /** Energy in kWh, as `roundKwh` leaves it. */
+    kwh: (v: number) => [k0, k1, k2][kwhDigits(v)].format(v),
     kwText: (watts: number) => withUnit(kw(watts), kilowatt),
     dayShort,
     dayRangeShort: (from: string, to: string) => shortDay.formatRange(dayDate(from), dayDate(to)).replace(/\.$/, ""),

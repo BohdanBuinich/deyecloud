@@ -5,8 +5,8 @@ import { HOUR_S } from "../../shared/durations";
 import type { Sample } from "../../shared/power";
 import { pad2, type HourSlots } from "../../shared/siteTime";
 import type { DayModel } from "../domain/day";
-import { used } from "../domain/energy";
-import { endTime, hhmm, NO_VALUE, valueText } from "../domain/format";
+import { roundedEnergy, used } from "../domain/energy";
+import { endTime, hhmm, NO_VALUE, roundKwh, valueText } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { chargePlot } from "./chargePlot";
 import { DataTable, EnergyReadout, Legend, SocPill } from "./parts";
@@ -67,11 +67,12 @@ export function DayChart({
     const o = model.hours[i];
     return `${hhmm(o.from)}–${o.to > now ? hhmm(now) : endTime(o.to, end)}`;
   };
+  const written = model.hours.map((o) => roundedEnergy(o.energy, roundKwh));
   const slots: (Slot | null)[] = model.hours.map((o, i) =>
     o.future
       ? null
       : {
-          text: `${range(i)}: ${!o.known ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(used(o.energy)), grid: kwh(o.energy.grid), battery: kwh(o.energy.batt) })}${o.socTo != null ? msg("day.chargeA11y", { charge: Math.round(o.socTo) }) : ""}.`,
+          text: `${range(i)}: ${!o.known ? msg("chart.noDataLower") : msg("day.readoutA11y", { total: kwh(used(written[i])), grid: kwh(written[i].grid), battery: kwh(written[i].batt) })}${o.socTo != null ? msg("day.chargeA11y", { charge: Math.round(o.socTo) }) : ""}.`,
           dotY: o.socTo != null ? ySoc(o.socTo) : null,
         },
   );
@@ -96,7 +97,7 @@ export function DayChart({
             <EnergyReadout
               title={range(i) + (o.to > now ? msg("day.currentHour") : "")}
               aside={<SocPill from={o.socFrom} to={o.socTo} />}
-              energy={o.energy}
+              energy={written[i]}
               none={!o.known}
               fmt={kwh}
             />
@@ -196,6 +197,7 @@ export function DayChart({
         summary={msg("day.table")}
         head={[msg("day.hour"), msg("day.gridEnergy"), msg("day.batteryEnergy"), msg("common.charge")]}
         rows={model.hours
+          .map((o, i) => ({ ...o, energy: written[i] }))
           .filter((o) => !o.future)
           .map((o) => [
             hhmm(o.from),

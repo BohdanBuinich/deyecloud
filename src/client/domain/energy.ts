@@ -18,6 +18,15 @@ export const batteryShare = (energy: Energy) => share(energy.batt, used(energy))
 export const addUp = (parts: readonly Energy[]): Energy =>
   parts.reduce((sum, { grid, batt }) => ({ grid: sum.grid + grid, batt: sum.batt + batt }), NO_ENERGY);
 
+/** The energy as it is written: rounded so that the two sources add up to the total beside
+ *  them. The smaller one keeps its own figure, the larger one takes the difference. */
+export function roundedEnergy(energy: Energy, round: (kwh: number) => number): Energy {
+  const total = round(used(energy)),
+    small = round(Math.min(energy.grid, energy.batt)),
+    large = round(Math.max(0, total - small));
+  return energy.grid < energy.batt ? { grid: small, batt: large } : { grid: large, batt: small };
+}
+
 /** What fed the building (W) during the time one sample stands for. */
 interface Supply {
   from: number;

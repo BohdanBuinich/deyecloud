@@ -1,10 +1,11 @@
 /* A month (a bar per day) or a year (a bar per month): use by source with the
    average as a line. The readout has the same shape as the day chart's. */
-import { HOUR_MIN } from "../../shared/durations";
-import { used, type Energy } from "../domain/energy";
+import type { Route } from "../app/route";
+import { roundedEnergy, used, type Energy } from "../domain/energy";
 import { valueText } from "../domain/format";
 import { averageTotal, type PeriodItem } from "../domain/period";
 import { useI18n } from "../i18n/useI18n";
+import { Link } from "../ui/Link";
 import { DataTable, EnergyReadout, Legend, type LegendKey, OutagePill } from "./parts";
 import { ChartBox, LABELS_H, TimeLabel, usePlot, ValueLine } from "./plot";
 import { niceAxis } from "./scale";
@@ -15,11 +16,21 @@ function hasEnergy(o: PeriodItem | null): o is PeriodItem & { energy: Energy } {
   return o?.energy != null;
 }
 
-export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (PeriodItem | null)[] }) {
+export function PeriodChart({
+  kind,
+  items,
+  placeOf,
+}: {
+  kind: "month" | "year";
+  items: (PeriodItem | null)[];
+  /** Where a bar's own day or month is shown. */
+  placeOf: (item: PeriodItem) => Route;
+}) {
   const {
     t: msg,
-    format: { monthShort, k0, k1, axisN },
+    format: { monthShort, k0, axisN, dur },
   } = useI18n();
+  const written = ({ energy }: { energy: Energy }) => roundedEnergy(energy, Math.round);
   const plot = usePlot(38);
   const { box, w, x0, x1, roomy } = plot;
   const n = items.length,
@@ -48,9 +59,9 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
       ? {
           text: msg("period.readoutA11y", {
             label: o.label,
-            total: k0.format(used(o.energy)),
-            battery: k0.format(o.energy.batt),
-            outage: o.outMin ? msg("period.outageA11y", { hours: k1.format(o.outMin / HOUR_MIN) }) : "",
+            total: k0.format(used(written(o))),
+            battery: k0.format(written(o).batt),
+            outage: o.outMin ? msg("period.outageA11y", { duration: dur(o.outMin) }) : "",
           }),
         }
       : null,
@@ -72,9 +83,11 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
           if (!hasEnergy(o)) return null;
           return (
             <EnergyReadout
-              title={o.label + (o.current ? msg("common.inProgress") : "")}
+              title={o.label}
+              current={o.current}
+              to={placeOf(o)}
               aside={<OutagePill min={o.outMin} />}
-              energy={o.energy}
+              energy={written(o)}
               fmt={(v) => k0.format(v)}
             />
           );
@@ -101,15 +114,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
                   />
                 ),
             )}
-            {avg != null && (
-              <>
-                <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />
-                <text className="avg-label" x={x1} y={y(avg) - 6} text-anchor="end">
-                  {msg("chart.averageShort")}
-                  {k0.format(avg)}
-                </text>
-              </>
-            )}
+            {avg != null && <line className="avg-line" x1={x0} x2={x1} y1={y(avg)} y2={y(avg)} />}
             {ticks.map(([i, t]) => (
               <TimeLabel key={i} x={cx(i)} base={base}>
                 {t}
@@ -122,7 +127,7 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
         items={[
           ["ok", msg("chart.grid")],
           ["batt", msg("chart.battery")],
-          ...(avg == null ? [] : [["avg", msg("chart.average")] as [LegendKey, string]]),
+          ...(avg == null ? [] : [["avg", msg("chart.average", { value: k0.format(avg) })] as [LegendKey, string]]),
         ]}
         unit={msg("period.axisUnit", { period: kind === "month" ? msg("period.perDay") : msg("period.perMonth") })}
       />
@@ -132,13 +137,15 @@ export function PeriodChart({ kind, items }: { kind: "month" | "year"; items: (P
           kind === "month" ? msg("period.day") : msg("period.month"),
           msg("common.used"),
           msg("common.fromBattery"),
-          msg("period.outageTable"),
+          msg("common.withoutPower"),
         ]}
         rows={real.map((o) => [
-          o.label,
-          k0.format(used(o.energy)),
-          k0.format(o.energy.batt),
-          valueText(o.outMin, (min) => (min ? k1.format(min / HOUR_MIN) : "0")),
+          <Link key="label" to={placeOf(o)}>
+            {o.label}
+          </Link>,
+          k0.format(used(written(o))),
+          k0.format(written(o).batt),
+          valueText(o.outMin, (min) => (min ? dur(min) : "0")),
         ])}
       />
     </ChartBox>

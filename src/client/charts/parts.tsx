@@ -1,22 +1,30 @@
 /* Pieces around the plots: the energy readout, the legend, the data table toggle. */
 import type { ComponentChildren } from "preact";
-import { HOUR_MIN } from "../../shared/durations";
+import type { Route } from "../app/route";
 import { used, type Energy } from "../domain/energy";
-import { NO_VALUE, withUnit } from "../domain/format";
+import { NO_VALUE } from "../domain/format";
 import { useI18n } from "../i18n/useI18n";
 import { batteryIcon } from "../ui/battery";
 import { Icon } from "../ui/Icon";
+import { Link } from "../ui/Link";
 import { ChargeChange, Pill, SplitBar, Unit } from "../ui/Measure";
 
-/** Selected slot: its time, total use, the grid / battery split. */
+/** Selected slot: its time, total use, the grid / battery split. The readout is hidden from
+ *  screen readers, so its link is for pointers only: the table below has the same ones. */
 export function EnergyReadout({
   title,
+  to,
+  current,
   aside,
   energy,
   none,
   fmt,
 }: {
   title: string;
+  /** Where the slot is shown in full. */
+  to?: Route;
+  /** The slot is not over yet. */
+  current?: boolean;
   aside?: ComponentChildren;
   energy: Energy;
   none?: boolean;
@@ -26,7 +34,14 @@ export function EnergyReadout({
   return (
     <>
       <div className="readout-top">
-        <span className="readout-title num">{title}</span>
+        {to ? (
+          <Link to={to} className="readout-title num" tabIndex={-1}>
+            {title}
+            <Icon name="chevR" />
+          </Link>
+        ) : (
+          <span className="readout-title num">{title}</span>
+        )}
         {aside}
       </div>
       <p className="readout-value">
@@ -38,6 +53,7 @@ export function EnergyReadout({
             <Unit>{msg("unit.kwh")}</Unit>
           </span>
         )}
+        {current && <small>{msg("common.inProgress")}</small>}
       </p>
       {none ? <span className="split" aria-hidden="true" /> : <SplitBar energy={energy} />}
       <p className="readout-keys">
@@ -67,11 +83,11 @@ export function SocPill({ from, to }: { from: number | null; to: number | null }
   );
 }
 
-/** Hours without mains in the slot. */
+/** How long the slot was without mains. */
 export function OutagePill({ min }: { min: number | null }) {
   const {
     t: msg,
-    format: { k0, k1 },
+    format: { dur },
   } = useI18n();
   if (min == null) return <Pill>{msg("chart.noDataLower")}</Pill>;
   if (!min)
@@ -80,10 +96,9 @@ export function OutagePill({ min }: { min: number | null }) {
         {msg("chart.noOutages")}
       </Pill>
     );
-  const h = min / HOUR_MIN;
   return (
     <Pill icon="pylonOff" tone="batt">
-      <b className="num">{withUnit((h >= 10 ? k0 : k1).format(h), msg("unit.hour"))}</b>
+      <b className="num">{dur(min)}</b>
       {msg("chart.outageSuffix")}
     </Pill>
   );
@@ -105,14 +120,14 @@ export function Legend({ items, unit }: { items: [LegendKey, string][]; unit?: s
 }
 
 /** The same numbers as a table, behind a disclosure. */
-export function DataTable({ summary, head, rows }: { summary: string; head: string[]; rows: (string | number)[][] }) {
+export function DataTable({ summary, head, rows }: { summary: string; head: string[]; rows: ComponentChildren[][] }) {
   return (
     <details className="data-table">
       <summary>
         <Icon name="list" />
         {summary}
       </summary>
-      <div className="table-scroll">
+      <div className="table-scroll" role="region" aria-label={summary} tabIndex={0}>
         <table>
           <thead>
             <tr>

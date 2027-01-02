@@ -18,6 +18,7 @@ export function shiftPeriod(p: Period, date: string, d: number): string {
 
 /** One bar: a day of a month or a month of a year. */
 export interface PeriodItem {
+  start: string; // its first day
   label: string;
   energy: Energy | null; // null = unknown
   outMin: number | null; // minutes without mains, null = unknown
@@ -34,11 +35,17 @@ interface PeriodSummary {
   withOutages: number; // days / months that had an outage
 }
 
-const item = (label: string, row: MonthRow | YearRow, current: boolean, whole: boolean): PeriodItem | null => {
+const item = (
+  start: string,
+  label: string,
+  row: MonthRow | YearRow,
+  current: boolean,
+  whole: boolean,
+): PeriodItem | null => {
   const { outage_min, known_min } = row,
     energy = energyOfTotals(row);
   const outMin = outage_min != null && (outage_min > 0 || (known_min ?? 0) > 0) ? Math.round(outage_min) : null;
-  return energy == null && outMin == null ? null : { label, energy, outMin, current, whole };
+  return energy == null && outMin == null ? null : { start, label, energy, outMin, current, whole };
 };
 
 function summarize(
@@ -69,7 +76,7 @@ export function monthSummary(
   const items = Array.from({ length: daysInMonth(date) }, (_, i) => {
     const day = `${ym}-${pad2(i + 1)}`;
     const r = by.get(day);
-    return r ? item(dayLabel(day), r, day === todayStr, day < todayStr) : null;
+    return r ? item(day, dayLabel(day), r, day === todayStr, day < todayStr) : null;
   });
   return summarize(items, [...by.values()]);
 }
@@ -87,7 +94,7 @@ export function yearSummary(
   const items = Array.from({ length: 12 }, (_, i) => {
     const ym = `${y}-${pad2(i + 1)}`;
     const r = by.get(ym);
-    return r ? item(monthName(i + 1), r, ym === cur, ym < cur && r.days >= daysInMonth(ym)) : null;
+    return r ? item(monthStart(ym), monthName(i + 1), r, ym === cur, ym < cur && r.days >= daysInMonth(ym)) : null;
   });
   return summarize(items, [...by.values()]);
 }

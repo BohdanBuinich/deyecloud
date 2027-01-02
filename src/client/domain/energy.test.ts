@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Sample, Span } from "../../shared/power";
-import { addUp, batteryShare, energyBetween, energyOfTotals, supplies, used } from "./energy";
+import { addUp, batteryShare, energyBetween, energyOfTotals, roundedEnergy, supplies, used } from "./energy";
+import { roundKwh } from "./format";
 
 const T0 = 1_766_095_200; // a midnight-aligned base
 const MIN = 60;
@@ -20,6 +21,18 @@ const stretch = (from: number, to: number, on: boolean | null): Span => ({
 /** Watts over the 6 minutes one sample stands for, a tenth of an hour: 1000 W give 0.1 kWh. */
 const oneSample = (on: boolean | null, use: number | null, batt: number | null) =>
   energyBetween(supplies([sample(0, use, batt), sample(6, 0, 0)], [stretch(0, 6, on)]), T0, T0 + 6 * MIN);
+
+describe("energy as it is written", () => {
+  it.each([
+    [{ grid: 26.5, batt: 2.5 }, Math.round, { grid: 26, batt: 3 }],
+    [{ grid: 2.5, batt: 26.5 }, Math.round, { grid: 3, batt: 26 }],
+    [{ grid: 0.14, batt: 0.14 }, roundKwh, { grid: 0.2, batt: 0.1 }],
+    [{ grid: 5, batt: 0.03 }, roundKwh, { grid: 5, batt: 0.03 }],
+    [{ grid: 0, batt: 7.4 }, Math.round, { grid: 0, batt: 7 }],
+  ])("%o adds up once rounded", (energy, round, written) => {
+    expect(roundedEnergy(energy, round)).toEqual(written);
+  });
+});
 
 describe("where a sample's power came from", () => {
   it("off mains is all from the battery, though its own reading lags behind the load", () => {

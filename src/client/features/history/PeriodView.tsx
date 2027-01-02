@@ -1,10 +1,13 @@
 import type { MonthRow, YearRow } from "../../../shared/contract";
+import type { Route } from "../../app/route";
 import { PeriodChart } from "../../charts/PeriodChart";
 import { batteryShare, used } from "../../domain/energy";
 import { NO_VALUE, share } from "../../domain/format";
-import { longestOutages, monthSummary, yearSummary } from "../../domain/period";
+import { longestOutages, monthSummary, yearSummary, type PeriodItem } from "../../domain/period";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
+import { Icon } from "../../ui/Icon";
+import { Link } from "../../ui/Link";
 import { Duration, Meter, SplitBar, Tile, Value } from "../../ui/Measure";
 import { Empty } from "../../ui/States";
 
@@ -24,6 +27,12 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
       : yearSummary(date, data.points, currentDay, locale);
   const outShare = share(a.outMin, a.knownMin);
   const ranked = longestOutages(a.items);
+  /** A month opens into its days, a year into its months. */
+  const placeOf = ({ start, current }: PeriodItem): Route => ({
+    tab: "history",
+    period: kind === "month" ? "day" : "month",
+    date: current ? null : start,
+  });
 
   return (
     <>
@@ -69,7 +78,7 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
             })}
           </p>
         )}
-        <PeriodChart kind={kind} items={a.items} />
+        <PeriodChart kind={kind} items={a.items} placeOf={placeOf} />
       </Card>
       <Card
         title={kind === "month" ? msg("period.longestOutages") : msg("period.monthsWithOutages")}
@@ -79,17 +88,20 @@ export function PeriodView({ data, currentDay, rate }: { data: PeriodData; curre
           <ol className="ranking">
             {ranked.map((o, i) => (
               <li key={o.label}>
-                <span className="rank num">{i + 1}</span>
-                <div className="ranking-main">
-                  <div className="ranking-head">
-                    <span>
-                      {o.label}
-                      {o.current && <small>{msg("common.inProgress")}</small>}
+                <Link to={placeOf(o)}>
+                  <span className="rank num">{i + 1}</span>
+                  <span className="ranking-main">
+                    <span className="ranking-head">
+                      <span>
+                        {o.label}
+                        {o.current && <small>{msg("common.inProgress")}</small>}
+                      </span>
+                      <Duration min={o.outMin ?? 0} />
                     </span>
-                    <Duration min={o.outMin ?? 0} />
-                  </div>
-                  <Meter value={o.outMin} max={ranked[0].outMin} tone="batt" />
-                </div>
+                    <Meter value={o.outMin} max={ranked[0].outMin} tone="batt" />
+                  </span>
+                  <Icon name="chevR" />
+                </Link>
               </li>
             ))}
           </ol>

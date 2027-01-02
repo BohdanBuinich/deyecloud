@@ -102,12 +102,16 @@
 /* Ranking of the longest outages (month / year) */
 .ranking {
   display: grid;
-  gap: 14px;
 }
-.ranking li {
+.ranking a {
+  min-block-size: var(--tap);
   display: flex;
   align-items: center;
   gap: var(--s-3);
+}
+.ranking .i {
+  --icon: var(--icon-sm);
+  color: var(--ink-3);
 }
 .rank {
   inline-size: 28px;
