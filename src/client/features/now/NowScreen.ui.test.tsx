@@ -18,7 +18,7 @@ const twoDaysOld = status(NOW - 2 * 86_400 - 25 * 60);
 const view = (contact: Contact, saved: Status | null = twoDaysOld, onRetry = () => Promise.resolve()) => (
   <NowScreen s={nowState(saved, NOW)} now={NOW} contact={contact} day={null} onRetry={onRetry} />
 );
-const title = () => screen.getByRole("heading", { level: 2 }).textContent;
+const title = () => screen.getAllByRole("heading", { level: 2 })[0].textContent;
 const cards = (container: Element) => container.querySelectorAll(".hero, .card").length;
 
 it("dates a reading of another day, whether it is being checked or known to be old", () => {

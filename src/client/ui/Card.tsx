@@ -18,7 +18,7 @@ export function Card({
     <section className={`card ${className}`} aria-labelledby={title ? labelId : undefined}>
       {title != null && (
         <header className="card-head">
-          <h3 id={labelId}>{title}</h3>
+          <h2 id={labelId}>{title}</h2>
           {aside != null && <span className="card-aside">{aside}</span>}
         </header>
       )}

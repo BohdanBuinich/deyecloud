@@ -2,10 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { en } from "../src/client/i18n/messages.en";
 import { uk } from "../src/client/i18n/messages.uk";
 import { API } from "../src/shared/api";
-import { dayPatch, NO_FORECAST, type Status, type Sync } from "../src/shared/contract";
+import {
+  dayPatch,
+  NO_FORECAST,
+  type DeviceSnapshot,
+  type MonthHistory,
+  type Status,
+  type Sync,
+} from "../src/shared/contract";
 import { HOUR_S as HOUR, MINUTE_S } from "../src/shared/durations";
+import { PHASES, POINT, gridVoltageKey } from "../src/shared/measures";
 import type { Sample } from "../src/shared/power";
-import { ageSavedReading, speak, to } from "./support/page";
+import { ageSavedReading, signIn, speak, to, toHistory } from "./support/page";
 
 const LOCALES = { uk, en };
 const LIVE_SOCKET = to(API.live);
@@ -319,6 +327,94 @@ for (const width of [320, 360, 390, 400, 430]) {
       expect(await height(), `readout height at hour ${hour}`).toBe(baseline);
     }
   });
+}
+
+for (const locale of ["uk", "en"] as const) {
+  for (const width of [320, 360, 390, 430, 1280]) {
+    test(`the month readout keeps its height and holds its texts (${locale}, ${width} px)`, async ({ page }) => {
+      // Unknown, none, minutes, and the widest: two digits of both hours and minutes.
+      const outages = [null, 0, 2, 725];
+      await page.route(toHistory("month"), (route) =>
+        route.fulfill({
+          json: {
+            date: "2026-11-01",
+            points: outages.map((min, i) => ({
+              day: `2026-11-${25 + i}`,
+              use: 29,
+              buy: 20,
+              charge: 0,
+              discharge: 9,
+              outage_min: min ?? 0,
+              known_min: min == null ? 0 : 1440,
+            })),
+          } satisfies MonthHistory,
+        }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+      await speak(page, locale);
+      await page.goto("/history/month/2026-11-01");
+      const chart = page.getByRole("slider");
+      await chart.press("Home");
+      await page.evaluate(() => document.fonts.ready);
+      const shapes: { height: number; fits: boolean }[] = [];
+      for (const _ of outages) {
+        shapes.push(
+          await page.locator(".readout").evaluate((readout: HTMLElement) => ({
+            height: readout.offsetHeight,
+            fits: readout.scrollWidth <= readout.clientWidth,
+          })),
+        );
+        await chart.press("ArrowRight");
+      }
+      expect(shapes).toEqual(outages.map(() => ({ height: shapes[0].height, fits: true })));
+    });
+  }
+}
+
+const SUPPLIES = {
+  "on grid": { volts: "230", [POINT.batteryPower]: "0" },
+  charging: { volts: "231.5", [POINT.batteryPower]: "-5000" },
+  outage: { volts: "0", [POINT.batteryPower]: "10640", [POINT.inverterTemperature]: "50" },
+};
+
+for (const locale of ["uk", "en"] as const) {
+  for (const width of [320, 390, 1280]) {
+    test(`the Inverter overview keeps its place across power states (${locale}, ${width} px)`, async ({ page }) => {
+      let supply: Record<string, string> = SUPPLIES["on grid"];
+      await page.route(to(API.device), async (route) => {
+        const response = await route.fetch();
+        if (!response.ok()) return route.fulfill({ response });
+        const snapshot = (await response.json()) as DeviceSnapshot | null;
+        if (!snapshot) return route.fulfill({ response });
+        const voltages: string[] = PHASES.map(gridVoltageKey);
+        const dataList = snapshot.dataList.map((point) => ({
+          ...point,
+          value: voltages.includes(point.key) ? supply.volts : (supply[point.key] ?? point.value),
+        }));
+        return route.fulfill({ json: { ...snapshot, dataList } });
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page);
+      await speak(page, locale);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      // The station meets its inverter in the first collection.
+      await expect.poll(async () => (await page.request.get(API.device)).json()).not.toBeNull();
+      const shapes: Record<string, unknown> = {};
+      for (const [name, values] of Object.entries(SUPPLIES)) {
+        supply = values;
+        await page.goto("/inverter");
+        await expect(page.locator(".vitals")).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        shapes[name] = await page.evaluate(() =>
+          [".inverter-head", ".segmented.is-sections", ".vitals"].map((selector) => {
+            const { top, height } = document.querySelector(selector)!.getBoundingClientRect();
+            return [Math.round(top), Math.round(height)];
+          }),
+        );
+      }
+      expect(shapes).toEqual(Object.fromEntries(Object.keys(SUPPLIES).map((name) => [name, shapes["on grid"]])));
+    });
+  }
 }
 
 /** 26 December until 14:20 in Kyiv: off mains 00:00–01:22, and again since 08:15. */

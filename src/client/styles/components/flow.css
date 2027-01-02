@@ -113,7 +113,7 @@
   color: var(--tone);
   font-weight: 600;
 }
-@container (min-width: 480px) {
+@container (min-width: 30rem) {
   .flow-caption {
     min-block-size: 1lh;
   }

@@ -24,7 +24,7 @@
 .chart-controls .label-wide {
   display: none;
 }
-@container (min-width: 720px) {
+@container (min-width: 45rem) {
   .chart-controls .label-wide {
     display: inline;
   }
@@ -77,11 +77,18 @@ a.readout-title::after {
 }
 .readout-value {
   min-block-size: 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0.2em;
   font: 700 1.75rem/1 var(--font-display);
   letter-spacing: -0.03em;
 }
 .readout-value small {
   font-size: 0.5em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-2);
 }
 .readout-none {
   font-size: var(--text-lg);
@@ -107,12 +114,23 @@ a.readout-title::after {
   font-weight: 650;
 }
 /* Stack the keys before their values can push the second key to another row. */
-@container (max-width: 300px) {
+@container (max-width: 18.75rem) {
   .readout-keys {
     display: grid;
   }
   .readout-title {
     font-size: var(--text-xs);
+  }
+}
+
+/* Where a date and its outages may not fit side by side, each always has its own row. */
+@container (max-width: 22rem) {
+  .readout-top:has(> a) {
+    min-block-size: calc(2.25rem + 12px);
+    flex-direction: column;
+    align-items: start;
+    justify-content: start;
+    gap: var(--s-1);
   }
 }
 
@@ -332,7 +350,7 @@ html[data-pinch-zoom] .plot {
 .trend-readout .pill {
   white-space: normal;
 }
-@container (min-width: 560px) {
+@container (min-width: 35rem) {
   .trend-readout {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;

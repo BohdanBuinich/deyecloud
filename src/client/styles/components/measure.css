@@ -137,7 +137,7 @@
 .kv:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
-@container (min-width: 520px) {
+@container (min-width: 32.5rem) {
   .kv:has(> :nth-child(3)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -106,9 +106,10 @@
   background: var(--ink);
   color: var(--bg);
 }
-/* Sections: each as wide as its word, with an equal share of the rest. */
+/* Sections: each as wide as its word, with an equal share of the rest; enlarged text takes more rows. */
 .segmented.is-sections {
-  grid-auto-columns: auto;
+  display: flex;
+  flex-wrap: wrap;
   max-inline-size: 560px;
 }
 .segmented.is-sections > * {

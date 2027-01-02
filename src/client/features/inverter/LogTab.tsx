@@ -138,7 +138,7 @@ export function LogTab({
         return (
           <section key={day} className="log-day">
             <header className="log-day-head">
-              <h4>{label}</h4>
+              <h3>{label}</h3>
               {label !== date && <time dateTime={day}>{date}</time>}
             </header>
             <ul className="log">

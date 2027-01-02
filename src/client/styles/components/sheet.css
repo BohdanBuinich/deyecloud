@@ -31,6 +31,11 @@
 .sheet-head h2 {
   font: 700 var(--text-xl)/1.2 var(--font-display);
   letter-spacing: -0.02em;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-head > button {
+  flex: none;
 }
 html:has(.sheet[open]) {
   overflow: hidden;

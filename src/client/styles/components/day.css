@@ -35,6 +35,7 @@
 }
 .outage-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: var(--s-2);
@@ -85,7 +86,7 @@
   color: var(--ink);
   font-weight: 650;
 }
-@container (max-width: 285px) {
+@container (max-width: 17.8125rem) {
   /* "now" already says it: the dot alone stays beside it. */
   .outage-when .pill {
     padding: 0;
@@ -137,6 +138,7 @@
 }
 .ranking-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--s-2);
   font-size: var(--text-md);

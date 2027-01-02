@@ -146,7 +146,7 @@
 }
 
 /* A narrow card gives its label the whole width. */
-@container (max-width: 260px) {
+@container (max-width: 16.25rem) {
   .hero-icon {
     inline-size: 40px;
     block-size: 40px;
