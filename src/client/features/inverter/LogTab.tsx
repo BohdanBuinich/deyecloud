@@ -1,6 +1,6 @@
-import { useState } from "preact/hooks";
 import { MINUTE_MS, MINUTE_S } from "../../../shared/durations";
 import { getEvents } from "../../api/endpoints";
+import { adjust, LOG_FILTERS, type LogFilter } from "../../app/route";
 import { alarmTone, type AlertItem } from "../../domain/alerts";
 import { dayOf, hhmm, isoTime } from "../../domain/format";
 import { useLoad } from "../../hooks/useLoad";
@@ -11,12 +11,7 @@ import { Icon, type IconName } from "../../ui/Icon";
 import { RowsPlaceholder } from "../../ui/Placeholder";
 import { Empty, Failed } from "../../ui/States";
 
-export type LogFilter = "all" | "alerts" | "events";
-const FILTERS = [
-  ["all", "log.all"],
-  ["alerts", "common.alerts"],
-  ["events", "log.grid"],
-] as const;
+const FILTER_LABELS = { all: "log.all", alerts: "common.alerts", events: "log.grid" } as const;
 const EMPTY = { all: "log.noEvents", alerts: "log.noAlerts", events: "log.noOutages" } as const;
 
 interface LogEntry {
@@ -45,19 +40,18 @@ export function LogTab({
   active,
   ended,
   alarmsKnown,
-  initialFilter = "all",
+  filter = "all",
 }: {
   now: number;
   active: AlertItem[];
   ended: AlertItem[];
   alarmsKnown: boolean;
-  initialFilter?: LogFilter;
+  filter?: LogFilter;
 }) {
   const {
     t: msg,
     format: { dur, relDay, dayLabel, whenText },
   } = useI18n();
-  const [filter, setFilter] = useState<LogFilter>(initialFilter);
   const currentDay = dayOf(now);
   const showGrid = filter !== "alerts";
   const showAlarms = filter !== "events";
@@ -130,9 +124,9 @@ export function LogTab({
     <Card title={msg("common.log")} className="log-card">
       <Segmented
         label={msg("log.filter")}
-        options={FILTERS.map(([id, label]) => [id, msg(label)] as const)}
+        options={LOG_FILTERS.map((id) => [id, msg(FILTER_LABELS[id])] as const)}
         value={filter}
-        onChange={setFilter}
+        onChange={(next) => adjust({ tab: "inverter", section: "log", filter: next })}
         className="is-quiet"
       />
       {waitingForGrid && (failed ? <Failed text={msg("log.loadFailed")} retry={reload} /> : <RowsPlaceholder />)}

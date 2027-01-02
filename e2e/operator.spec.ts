@@ -1,17 +1,6 @@
-import { readFileSync } from "node:fs";
-import { parseEnv } from "node:util";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { uk } from "../src/client/i18n/messages.uk";
-
-/** The PIN the local Worker is given. */
-const { APP_PIN = "" } = parseEnv(readFileSync(".dev.vars", "utf8"));
-
-async function signIn(page: Page) {
-  await page.goto("/inverter");
-  await page.getByRole("textbox", { name: uk["auth.pinLabel"] }).fill(APP_PIN);
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: uk["common.settings"], exact: true })).toBeVisible();
-}
+import { signIn } from "./support/page";
 
 test("the operator signs in, stays signed in and changes a setting", async ({ page }) => {
   const pageErrors: string[] = [];
@@ -72,9 +61,9 @@ test("the inverter overview and navigation fit the narrowest phone", async ({ pa
 
   const navigation = page.getByRole("navigation", { name: uk["inverter.navigation"] });
   expect(await navigation.evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true);
-  const phases = navigation.getByRole("button", { name: uk["common.phases"] });
+  const phases = navigation.getByRole("link", { name: uk["common.phases"] });
   await phases.click();
-  await expect(phases).toHaveAttribute("aria-current", "true");
+  await expect(phases).toHaveAttribute("aria-current", "page");
 });
 
 test("the phase voltages stand in three equal cells that fill their tile", async ({ page }) => {

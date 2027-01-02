@@ -5,6 +5,7 @@ import { dayOf } from "../../domain/format";
 import { useI18n } from "../../i18n/useI18n";
 import { Card } from "../../ui/Card";
 import { Icon } from "../../ui/Icon";
+import { Link } from "../../ui/Link";
 import { Empty } from "../../ui/States";
 
 const SEVERITY = { fault: "alarm.fault", warn: "alarm.warning", done: "alarm.ended" } as const;
@@ -58,14 +59,14 @@ export function AlertsCard({
   alerts,
   ended,
   now,
-  openLog,
+  onOpenLog,
 }: {
   offline: boolean;
   alarmsKnown: boolean;
   alerts: AlertItem[];
   ended: number;
   now: number;
-  openLog: () => void;
+  onOpenLog: () => void;
 }) {
   const { t: msg } = useI18n();
   const active = alerts.filter(isActiveAlert).length;
@@ -74,36 +75,37 @@ export function AlertsCard({
       {msg("alarm.activeCount", { count: active })}
     </span>
   );
-  const link = (
-    <button type="button" className="row-link" onClick={openLog}>
-      {active ? msg("alarm.showAll") : ended ? msg("alarm.recentCount", { count: ended }) : msg("alarm.log")}
-      <Icon name="chevR" />
-    </button>
-  );
+  if (offline)
+    return (
+      <Card title={msg("common.alerts")} aside={count || undefined}>
+        <Empty icon="offline">{msg("alarm.stale")}</Empty>
+      </Card>
+    );
   return (
     <Card title={msg("common.alerts")} aside={count || undefined}>
-      {offline ? (
-        <Empty icon="offline">{msg("alarm.stale")}</Empty>
-      ) : alerts.length ? (
+      {alerts.length > 0 && (
         <ul className="alerts">
           {alerts.map((a, i) => (
             <AlertRow key={a.id} a={a} now={now} open={i === 0} />
           ))}
         </ul>
+      )}
+      {!alarmsKnown ? (
+        <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>
       ) : (
-        alarmsKnown && (
+        !alerts.length && (
           <div className="all-clear">
             <span className="alert-icon" data-tone="ok">
               <Icon name="check" />
             </span>
-            <div>
-              <b>{msg("alarm.noneActive")}</b>
-            </div>
+            <b>{msg("alarm.noneActive")}</b>
           </div>
         )
       )}
-      {!offline && !alarmsKnown && <Empty icon="offline">{msg("alarm.logUnavailable")}</Empty>}
-      {!offline && link}
+      <Link to={{ tab: "inverter", section: "log", filter: "alerts" }} className="row-link" onClick={onOpenLog}>
+        {active ? msg("alarm.showAll") : ended ? msg("alarm.recentCount", { count: ended }) : msg("alarm.log")}
+        <Icon name="chevR" />
+      </Link>
     </Card>
   );
 }

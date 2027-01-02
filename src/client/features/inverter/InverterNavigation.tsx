@@ -1,18 +1,15 @@
+import { SECTIONS, type InverterSection } from "../../app/route";
 import { alarmTone } from "../../domain/alerts";
 import { useI18n } from "../../i18n/useI18n";
-
-const SECTIONS = ["overview", "phases", "battery", "trends", "log"] as const;
-export type InverterSection = (typeof SECTIONS)[number];
+import { Link } from "../../ui/Link";
 
 export function InverterNavigation({
   section,
-  select,
   alertCount,
   fault,
   panelId,
 }: {
   section: InverterSection;
-  select: (section: InverterSection) => void;
   alertCount: number;
   fault: boolean;
   panelId: string;
@@ -23,13 +20,12 @@ export function InverterNavigation({
       {SECTIONS.map((id) => {
         const alerts = id === "overview" ? alertCount : 0;
         return (
-          <button
+          <Link
             key={id}
             id={`${panelId}-${id}`}
-            type="button"
-            aria-current={section === id ? "true" : undefined}
-            aria-controls={panelId}
-            onClick={() => select(id)}
+            to={{ tab: "inverter", section: id }}
+            stays
+            aria-current={section === id ? "page" : undefined}
           >
             {msg(`common.${id}`)}
             {alerts > 0 && (
@@ -43,7 +39,7 @@ export function InverterNavigation({
                 </span>
               </>
             )}
-          </button>
+          </Link>
         );
       })}
     </nav>

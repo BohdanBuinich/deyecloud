@@ -1,5 +1,7 @@
 /* What the browser tests do with a page of the app. */
-import { type Page, type Request } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { expect, type Page, type Request } from "@playwright/test";
 import { uk } from "../../src/client/i18n/messages.uk";
 import { API } from "../../src/shared/api";
 import type { Period } from "../../src/shared/contract/history";
@@ -36,3 +38,14 @@ export const ageSavedReading = (page: Page, seconds: number) =>
   );
 
 export const forgetStation = (page: Page) => page.evaluate((key) => localStorage.removeItem(key), STORAGE_KEYS.station);
+
+/** The PIN the local Worker is given. */
+const { APP_PIN = "" } = parseEnv(readFileSync(".dev.vars", "utf8"));
+
+/** Signs the operator in at an address of the Inverter screen. */
+export async function signIn(page: Page, address = "/inverter") {
+  await page.goto(address);
+  await page.getByRole("textbox", { name: uk["auth.pinLabel"] }).fill(APP_PIN);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: uk["common.settings"], exact: true })).toBeVisible();
+}

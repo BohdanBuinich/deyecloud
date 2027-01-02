@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from "preact/hooks";
 import { MINUTE_MS } from "../../../shared/durations";
 import { getBatteryHealth, getDevice } from "../../api/endpoints";
+import type { InverterPlace } from "../../app/route";
 import { activeAlerts, endedAlerts, hasFault, isActiveAlert } from "../../domain/alerts";
 import { readInverter, reporting } from "../../domain/inverter";
 import { useLoad } from "../../hooks/useLoad";
@@ -10,18 +11,17 @@ import { RowsPlaceholder } from "../../ui/Placeholder";
 import { Empty, FailedCard } from "../../ui/States";
 import { BatteryTab } from "./BatteryTab";
 import { InverterHeader } from "./InverterHeader";
-import { InverterNavigation, type InverterSection } from "./InverterNavigation";
-import { LogTab, type LogFilter } from "./LogTab";
+import { InverterNavigation } from "./InverterNavigation";
+import { LogTab } from "./LogTab";
 import { OverviewTab } from "./OverviewTab";
 import { PhasesTab } from "./PhasesTab";
 import { SettingsSheet } from "./SettingsSheet";
 import { TrendsTab } from "./TrendsTab";
 
-export function InverterScreen({ now }: { now: number }) {
+export function InverterScreen({ now, place }: { now: number; place: InverterPlace }) {
+  const { section } = place;
   const { t: msg, locale } = useI18n();
   const panelId = useId();
-  const [section, setSection] = useState<InverterSection>("overview");
-  const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const device = useLoad("device", getDevice, { everyMs: MINUTE_MS });
   const health = useLoad("battery-health", getBatteryHealth);
@@ -34,17 +34,8 @@ export function InverterScreen({ now }: { now: number }) {
   const resolved = useMemo(() => (snapshot ? endedAlerts(snapshot, locale) : []), [snapshot, locale]);
   const currentAlerts = offline ? [] : alerts;
 
-  function selectSection(next: InverterSection) {
-    if (next === section) return;
-    setLogFilter("all");
-    setSection(next);
-  }
-
-  function openAlertLog() {
-    document.getElementById(`${panelId}-log`)?.focus();
-    setLogFilter("alerts");
-    setSection("log");
-  }
+  /** The link to the log leaves with its section: the focus goes on from the log's own tab. */
+  const focusLogTab = () => document.getElementById(`${panelId}-log`)?.focus();
 
   function renderSection() {
     if (!model) {
@@ -61,7 +52,7 @@ export function InverterScreen({ now }: { now: number }) {
         </Card>
       );
     }
-    switch (section) {
+    switch (place.section) {
       case "overview":
         return (
           <OverviewTab
@@ -70,7 +61,7 @@ export function InverterScreen({ now }: { now: number }) {
             alerts={currentAlerts}
             resolvedCount={resolved.length}
             now={now}
-            openLog={openAlertLog}
+            onOpenLog={focusLogTab}
           />
         );
       case "phases":
@@ -78,16 +69,10 @@ export function InverterScreen({ now }: { now: number }) {
       case "battery":
         return <BatteryTab model={model} offline={offline} health={health} />;
       case "trends":
-        return <TrendsTab sn={model.sn} now={now} />;
+        return <TrendsTab sn={model.sn} now={now} metric={place.metric} days={place.days} phases={place.phases} />;
       case "log":
         return (
-          <LogTab
-            now={now}
-            active={alerts}
-            ended={resolved}
-            alarmsKnown={model.alarmsKnown}
-            initialFilter={logFilter}
-          />
+          <LogTab now={now} active={alerts} ended={resolved} alarmsKnown={model.alarmsKnown} filter={place.filter} />
         );
     }
   }
@@ -103,7 +88,6 @@ export function InverterScreen({ now }: { now: number }) {
       />
       <InverterNavigation
         section={section}
-        select={selectSection}
         panelId={panelId}
         alertCount={currentAlerts.filter(isActiveAlert).length}
         fault={hasFault(currentAlerts)}

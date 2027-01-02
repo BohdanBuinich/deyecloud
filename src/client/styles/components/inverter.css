@@ -169,16 +169,8 @@
   border-radius: var(--r-md);
   background: var(--ok-bg);
 }
-.all-clear div {
-  display: grid;
-  gap: 2px;
-}
 .all-clear b {
   font-weight: 650;
-}
-.all-clear span:not(.alert-icon) {
-  font-size: var(--text-sm);
-  color: var(--ink-2);
 }
 
 /* Live readings. On phones the grid and the load take a row each, the battery and the

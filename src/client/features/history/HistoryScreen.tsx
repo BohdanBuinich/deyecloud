@@ -1,8 +1,9 @@
 /* Recorded days, months and years. The period on screen stays until the chosen one is ready. */
-import { useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import { PERIODS, type Day, type Period } from "../../../shared/contract";
 import { MINUTE_MS } from "../../../shared/durations";
 import { getDay, getMonth, getYear } from "../../api/endpoints";
+import { adjust } from "../../app/route";
 import { dayOf } from "../../domain/format";
 import { periodKey, shiftPeriod } from "../../domain/period";
 import { useLoad } from "../../hooks/useLoad";
@@ -31,18 +32,25 @@ async function loadPeriod(kind: Period, date: string): Promise<Shown> {
   }
 }
 
-export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day | null }) {
+export function HistoryScreen({
+  now,
+  today: liveDay,
+  period,
+  selected,
+}: {
+  now: number;
+  today: Day | null;
+  period: Period;
+  selected: string | null;
+}) {
   const {
     t: msg,
     format: { dayLabelWeek, monthLabel },
   } = useI18n();
   // The tariff is an operator setting: residents see no cost.
   const { data: settings } = useSettings(role.value === "operator");
-  const [period, setPeriod] = useState<Period>("day");
-  // A null selection follows the station calendar across midnight.
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const currentDay = dayOf(now);
-  const date = selectedDate ?? currentDay;
+  const date = selected && selected < currentDay ? selected : currentDay;
   const currentKey = periodKey(period, currentDay);
   const current = periodKey(period, date) === currentKey;
   // Today is already here: the live link keeps it.
@@ -61,7 +69,7 @@ export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day
 
   function step(by: -1 | 1) {
     const next = shiftPeriod(period, date, by);
-    setSelectedDate(periodKey(period, next) >= currentKey ? null : next);
+    adjust({ tab: "history", period, date: periodKey(period, next) >= currentKey ? null : next });
   }
 
   return (
@@ -71,7 +79,7 @@ export function HistoryScreen({ now, today: liveDay }: { now: number; today: Day
           label={msg("common.period")}
           options={PERIODS.map((p) => [p, msg(`period.${p}`)] as const)}
           value={period}
-          onChange={setPeriod}
+          onChange={(next) => adjust({ tab: "history", period: next, date: selected })}
         />
         <Stepper
           title={title}

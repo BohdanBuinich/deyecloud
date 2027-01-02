@@ -125,14 +125,14 @@ export function OverviewTab({
   alerts,
   resolvedCount,
   now,
-  openLog,
+  onOpenLog,
 }: {
   model: InverterModel;
   offline: boolean;
   alerts: AlertItem[];
   resolvedCount: number;
   now: number;
-  openLog: () => void;
+  onOpenLog: () => void;
 }) {
   const {
     t: msg,
@@ -150,7 +150,7 @@ export function OverviewTab({
         alerts={alerts}
         ended={resolvedCount}
         now={now}
-        openLog={openLog}
+        onOpenLog={onOpenLog}
       />
       <Card title={msg("inverter.energyToday")} aside={msg("unit.kwh")}>
         <KeyValues

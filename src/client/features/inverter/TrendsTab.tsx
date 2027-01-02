@@ -1,9 +1,9 @@
 /* Choose a metric and time range. Grid voltage compares three phases. */
-import { useState } from "preact/hooks";
 import { MINUTE_MS, MINUTE_S, HOUR_MIN } from "../../../shared/durations";
 import { gridVoltageKey, PHASES, POINT, type PhaseName } from "../../../shared/measures";
 import { GRID_ON_V } from "../../../shared/power";
 import { getDeviceHistory } from "../../api/endpoints";
+import { adjust, TREND_DAYS, type TrendDays, type TrendMetric } from "../../app/route";
 import { PhaseMark, TrendChart, type TrendTrace } from "../../charts/TrendChart";
 import { CELSIUS, hhmm, valueText } from "../../domain/format";
 import { summarizeTrends } from "../../domain/trends";
@@ -25,9 +25,9 @@ type Metric = {
   range?: [number, number];
   offBelow?: number;
   decimals?: 1;
-} & ({ id: "grid"; key?: never } | { id: "soc" | "bv" | "temp"; key: string });
+} & ({ id: "grid"; key?: never } | { id: Exclude<TrendMetric, "grid">; key: string });
 const METRICS: Metric[] = [
-  { id: "soc", key: POINT.soc, chip: "common.charge", name: "trend.batteryCharge", unit: "%", range: [0, 100] },
+  { id: "charge", key: POINT.soc, chip: "common.charge", name: "trend.batteryCharge", unit: "%", range: [0, 100] },
   {
     id: "grid",
     chip: "common.grid",
@@ -38,7 +38,7 @@ const METRICS: Metric[] = [
     decimals: 1,
   },
   {
-    id: "bv",
+    id: "battery",
     key: POINT.batteryVoltage,
     chip: "common.battery",
     name: "trend.batteryVoltage",
@@ -46,7 +46,7 @@ const METRICS: Metric[] = [
     decimals: 1,
   },
   {
-    id: "temp",
+    id: "temperature",
     key: POINT.inverterTemperature,
     chip: "trend.tempShort",
     wide: "common.temperature",
@@ -58,20 +58,27 @@ const KEYS = [
   ...METRICS.flatMap((metric) => (metric.key ? [metric.key] : PHASES.map(gridVoltageKey))),
   POINT.batteryTemperature,
 ];
-const RANGES = [
-  [1, "trend.lastDay"],
-  [7, "trend.lastWeek"],
-  [30, "trend.lastMonth"],
-] as const;
+const RANGE_LABELS = { 1: "trend.lastDay", 7: "trend.lastWeek", 30: "trend.lastMonth" } as const;
 
-export function TrendsTab({ sn, now }: { sn: string; now: number }) {
+export function TrendsTab({
+  sn,
+  now,
+  metric = "charge",
+  days: range = 1,
+  phases = PHASES,
+}: {
+  sn: string;
+  now: number;
+  metric?: TrendMetric;
+  days?: TrendDays;
+  phases?: readonly PhaseName[];
+}) {
   const {
     t: msg,
     format: { k0, k1 },
   } = useI18n();
-  const [range, setRange] = useState<number>(1);
-  const [id, setId] = useState<Metric["id"]>("soc");
-  const [visiblePhases, setVisiblePhases] = useState<readonly PhaseName[]>(PHASES);
+  const show = (next: { metric?: TrendMetric; days?: TrendDays; phases?: readonly PhaseName[] }) =>
+    adjust({ tab: "inverter", section: "trends", metric, days: range, phases, ...next });
   const {
     data: wanted,
     failed,
@@ -81,7 +88,7 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
   });
   const { shown: data, outgoing } = useOutgoing(wanted, failed),
     days = data?.days ?? range;
-  const m = METRICS.find((x) => x.id === id)!;
+  const m = METRICS.find((x) => x.id === metric)!;
   const name = msg(m.name),
     unit = m.unit === "volts" ? msg("unit.v") : m.unit;
   const s = (key: string) => data?.series[key];
@@ -98,12 +105,12 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
       ? PHASES.map((phase) => ({
           phase,
           points: s(gridVoltageKey(phase))?.points ?? [],
-          hidden: !visiblePhases.includes(phase),
+          hidden: !phases.includes(phase),
         }))
       : [{ points: s(m.key)?.points ?? [] }];
 
   function togglePhase(phase: PhaseName) {
-    setVisiblePhases((shown) => (shown.includes(phase) ? shown.filter((entry) => entry !== phase) : [...shown, phase]));
+    show({ phases: PHASES.filter((entry) => phases.includes(entry) !== (entry === phase)) });
   }
 
   return (
@@ -126,15 +133,15 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
                   ),
                 ] as const,
             )}
-            value={id}
-            onChange={setId}
+            value={metric}
+            onChange={(next) => show({ metric: next })}
             className="is-quiet"
           />
           <Segmented
             label={msg("common.period")}
-            options={RANGES.map(([days, label]) => [days, msg(label)] as const)}
+            options={TREND_DAYS.map((days) => [days, msg(RANGE_LABELS[days])] as const)}
             value={range}
-            onChange={setRange}
+            onChange={(next) => show({ days: next })}
             className="is-quiet"
           />
         </div>
@@ -144,7 +151,7 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
               <button
                 key={phase}
                 type="button"
-                aria-pressed={visiblePhases.includes(phase)}
+                aria-pressed={phases.includes(phase)}
                 onClick={() => togglePhase(phase)}
               >
                 <PhaseMark phase={phase} />
@@ -163,7 +170,7 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
           )
         ) : (
           <div data-outgoing={outgoing}>
-            {m.id === "grid" && !visiblePhases.length ? (
+            {m.id === "grid" && !phases.length ? (
               <Empty>{msg("trend.selectPhase")}</Empty>
             ) : (
               <TrendChart
@@ -187,7 +194,7 @@ export function TrendsTab({ sn, now }: { sn: string; now: number }) {
         )}
       </Card>
       {summary && (
-        <Card title={msg("trend.summary", { period: msg(RANGES.find(([d]) => d === days)![1]) })} className="span-all">
+        <Card title={msg("trend.summary", { period: msg(RANGE_LABELS[days as TrendDays]) })} className="span-all">
           <KeyValues
             rows={[
               {

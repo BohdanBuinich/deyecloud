@@ -180,6 +180,21 @@ After three wrong PINs, each further try waits: 5 s at first, doubling up to 15 
 
 Browsers report failed connections, loading times and errors to `/api/_client`. The Worker only logs them.
 
+## Addresses
+
+The address keeps the place, so reloading, sharing a link and going Back all work.
+
+| Address | Opens |
+| --- | --- |
+| `/` | **Now** |
+| `/history`, `/history/month`, `/history/year` | The day, month or year running now |
+| `/history/day/2026-12-19` | That day; `month` and `year` open the ones around it |
+| `/inverter/battery` | A section: `phases`, `battery`, `trends` or `log` |
+| `/inverter/trends/grid/7` | A trend and its days: `charge`, `grid`, `battery` or `temperature`, over 1, 7 or 30; `/L1-L3` at the end of `grid` keeps those phases |
+| `/inverter/log/alerts` | The log with a filter: `alerts` or `events` |
+
+[`route.ts`](src/client/app/route.ts) reads and writes them. Tabs, sections and days are links and add a step for Back; choosing a period, a trend or a filter does not.
+
 ## Source map
 
 ```text

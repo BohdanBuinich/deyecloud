@@ -1,7 +1,7 @@
 /* The bar on every screen: the building, the navigation, how old the data is, preferences. */
 import type { Status } from "../../../shared/contract";
 import { shellCatalog } from "../../../shared/locales/shell";
-import type { Tab } from "../../app/router";
+import type { Tab } from "../../app/route";
 import { NBSP } from "../../domain/format";
 import type { NowState } from "../../domain/now";
 import { useI18n } from "../../i18n/useI18n";
@@ -21,14 +21,12 @@ export function useBuildingName(status: Status | null): string {
 
 export function AppBar({
   tab,
-  go,
   status,
   state,
   now,
   offline,
 }: {
   tab: Tab;
-  go: (tab: Tab) => void;
   status: Status | null;
   state: NowState;
   now: number;
@@ -49,7 +47,7 @@ export function AppBar({
           {address && <small>{unbroken(address)}</small>}
         </div>
       </div>
-      <Navigation tab={tab} go={go} state={state} />
+      <Navigation tab={tab} state={state} />
       <div className="appbar-tools">
         <Freshness state={state} now={now} offline={offline} />
         <SettingsMenu />

@@ -82,9 +82,11 @@
   border-radius: var(--r-md);
   background: var(--surface);
 }
-.segmented button {
+.segmented > * {
   position: relative;
   min-block-size: var(--tap);
+  display: grid;
+  place-items: center;
   padding: var(--s-1);
   border: 0;
   border-radius: var(--r-sm);
@@ -97,10 +99,10 @@
     background var(--t-fast) var(--ease),
     color var(--t-fast) var(--ease);
 }
-.segmented button:not([aria-pressed="true"], [aria-current="true"]):hover {
+.segmented > :not([aria-pressed="true"], [aria-current="page"]):hover {
   color: var(--ink);
 }
-.segmented button:is([aria-pressed="true"], [aria-current="true"]) {
+.segmented > :is([aria-pressed="true"], [aria-current="page"]) {
   background: var(--ink);
   color: var(--bg);
 }
@@ -109,14 +111,17 @@
   grid-auto-columns: auto;
   max-inline-size: 560px;
 }
-.segmented.is-sections button {
+.segmented.is-sections > * {
+  flex: 1 0 auto;
   white-space: nowrap;
 }
-@media (max-width: 359px) {
-  .segmented.is-sections {
+/* Little room for words: they share it by their length. */
+@media (max-width: 22.4375rem) {
+  .segmented {
+    grid-auto-columns: auto;
     gap: 0;
   }
-  .segmented.is-sections button {
+  .segmented > * {
     font-size: var(--text-xs);
     padding-inline: 2px;
   }
@@ -141,7 +146,7 @@
   border: 0;
   background: var(--surface-2);
 }
-.segmented.is-quiet button[aria-pressed="true"] {
+.segmented.is-quiet > [aria-pressed="true"] {
   background: var(--surface);
   color: var(--ink);
   box-shadow:

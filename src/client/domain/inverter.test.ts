@@ -64,7 +64,7 @@ describe("inverter phase readings", () => {
   it("shows individual readings, including zero and a missing phase, instead of an average", () => {
     const m = read({ GridVoltageL1: "218", GridVoltageL2: "0", GridFrequency: "50.04" });
     const html = renderToStaticMarkup(
-      createElement(OverviewTab, { model: m, offline: false, alerts: [], resolvedCount: 0, now, openLog() {} }),
+      createElement(OverviewTab, { model: m, offline: false, alerts: [], resolvedCount: 0, now, onOpenLog() {} }),
     );
     const text = html.replace(/<[^>]*>/g, "").replaceAll("\u00a0", " ");
     expect(text).toContain("L1 218 ВL2 0 ВL3 —");

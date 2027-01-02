@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/preact";
+import { render, screen } from "@testing-library/preact";
 import { describe, expect, it, vi } from "vitest";
 import { LogTab } from "./LogTab";
 
@@ -10,6 +10,7 @@ describe("LogTab", () => {
       <LogTab
         now={Date.parse("2020-01-05T10:00:00Z") / 1000}
         alarmsKnown
+        filter="alerts"
         active={[]}
         ended={[
           {
@@ -24,7 +25,6 @@ describe("LogTab", () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Сповіщення" }));
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.getByRole("heading", { name: "3 січня" })).toBeTruthy();
     expect(screen.getByText(/Завершено.*2 січня, 23:55/)).toBeTruthy();
